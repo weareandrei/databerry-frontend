@@ -34,6 +34,9 @@ interface CommonProps {
   size?: keyof typeof SIZES
   /** Stretch across the container — forms and pricing cards. */
   fullWidth?: boolean
+  /** The tinted ring around the button. Off only for the navbar's button,
+   *  which stays a plain solid button. */
+  ring?: boolean
   /** Trailing icon. Defaults to the hero's arrow; `null` for none. */
   icon?: React.ReactNode
   /** Classes for the outer ring: its placement in the layout. */
@@ -60,6 +63,7 @@ export const CtaButton = (props: CtaButtonProps) => {
     tone = 'black',
     size = 'md',
     fullWidth = false,
+    ring = true,
     icon = <ArrowRight size={size === 'sm' ? 14 : 18} weight="bold" />,
     className,
     children,
@@ -69,9 +73,9 @@ export const CtaButton = (props: CtaButtonProps) => {
   return (
     <span
       className={cn(
-        'items-center rounded-2xl p-1',
+        'items-center rounded-2xl',
         fullWidth ? 'flex w-full' : 'inline-flex',
-        colours.ring,
+        ring && ['p-1', colours.ring],
         className,
       )}
     >

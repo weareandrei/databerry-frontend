@@ -128,7 +128,7 @@ function AuthCta({
   if (signedIn === null) {
     return (
       <span aria-hidden className={`invisible ${className ?? ''}`}>
-        <CtaButton href="/signup" size="sm">
+        <CtaButton href="/signup" size="sm" ring={false}>
           Get started
         </CtaButton>
       </span>
@@ -139,7 +139,7 @@ function AuthCta({
     <CtaButton
       href={signedIn ? '/hub/home' : '/signup'}
       onClick={onNavigate}
-      size="sm"
+      size="sm" ring={false}
       className={className}
     >
       {signedIn ? 'Dashboard' : 'Get started'}
