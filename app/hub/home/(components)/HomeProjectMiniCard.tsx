@@ -1,13 +1,16 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ArrowsClockwise, DotsThreeVertical } from '@phosphor-icons/react'
+import { useState } from 'react'
+import { ArrowsClockwise, DotsThreeVertical, Plugs, Warning } from '@phosphor-icons/react'
 import { useSelector } from 'react-redux'
 import { ProjectIcon } from '@/app/hub/(components)/icons/ProjectIcon'
 import { WidgetHeader } from '@/app/hub/(components)/widgets/(components)/WidgetHeader'
 import { useOverviewChartData } from '@/app/hub/(components)/widgets/data/useOverviewChartData'
 import { projectDisplayLabel } from '@/app/hub/project/(components)/projectViewUtils'
 import { MiniMixedChart } from '@/components/charts/MiniMixedChart'
+import { TrafficConnectionPicker } from '@/app/hub/(components)/modals/(components)/TrafficConnectionPicker'
+import { useDashboard } from '@/contexts/DashboardContext'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,6 +52,18 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
     primaryMetric: 'visitors',
     secondaryMetric: 'revenue',
   })
+
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const { connections } = useDashboard()
+  // The chart reports which tool its visitors come from; `null` means the
+  // project has none, so "0 visitors" would be a lie — say so instead.
+  const noTrafficSource = !loading && chart != null && chart.trafficProvider == null
+  // An analytics connection the user already has but hasn't given to this
+  // project (Common, or another project's) — the fix is linking, not
+  // connecting something new.
+  const hasUnlinkedAnalytics = connections.connections.some(
+    c => (c.type === 'google_analytics' || c.type === 'posthog') && c.projectId !== project.id,
+  )
 
   const visitorsTotal = chart?.totalPrimary ?? 0
   const revenueTotal = chart?.totalSecondary ?? 0
@@ -117,7 +132,9 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
         ) : (
           <>
             <p className="text-foreground">
-              <span className="font-semibold">{formatVisitors(visitorsTotal)}</span>{' '}
+              <span className="font-semibold">
+                {noTrafficSource ? '—' : formatVisitors(visitorsTotal)}
+              </span>{' '}
               <span className="text-subtle">visitors</span>
             </p>
             <p className="text-foreground">
@@ -127,6 +144,32 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
           </>
         )}
       </div>
+
+      {noTrafficSource && (
+        <div className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <Warning size={14} weight="bold" className="shrink-0 text-amber-600" />
+          <p className="min-w-0 flex-1 leading-snug">
+            {hasUnlinkedAnalytics
+              ? "Your analytics isn't linked to this project, so visitors aren't counted."
+              : 'No analytics connected, so visitors aren\'t counted.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-white px-2 py-1 font-medium text-foreground shadow-control transition-colors hover:bg-hover-fill"
+          >
+            <Plugs size={12} weight="bold" />
+            {hasUnlinkedAnalytics ? 'Link' : 'Connect'}
+          </button>
+        </div>
+      )}
+
+      <TrafficConnectionPicker
+        projectId={project.id}
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onLinked={refreshChart}
+      />
 
       {loading || !chart ? (
         <div className="h-[180px] w-full animate-pulse rounded-lg bg-black/[0.04]" aria-hidden />

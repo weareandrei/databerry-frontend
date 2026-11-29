@@ -36,6 +36,7 @@ import { BaseWidget } from '../(components)/BaseWidget'
 import { OverviewSourcesPanel } from './OverviewSourcesPanel'
 import { OverviewCountriesPanel } from './OverviewCountriesPanel'
 import { OverviewPagesPanel } from './OverviewPagesPanel'
+import { useDashboardOptional } from '@/contexts/DashboardContext'
 import { TrafficConnectionPicker } from '../../modals/(components)/TrafficConnectionPicker'
 import type { OverviewSource, OverviewCountry, OverviewPage } from '@/lib/api'
 import type { ProjectOverviewSourcesConfig, Widget } from '@/types/widget'
@@ -338,32 +339,6 @@ function renderCountries(
   if (state.error) return <ErrorState message={state.error} />
   if (state.loading || !state.fetched) return <LoadingState />
 
-  // GA is explicitly unsupported (its country dimension uses display
-  // names not ISO codes — flag rendering would be ambiguous). Surface
-  // a tailored CTA so users understand *why* the tab is empty.
-  if (state.provider === 'google_analytics') {
-    return (
-      <div className="flex flex-col items-center justify-center gap-2 text-center py-6 px-4">
-        <p className="text-sm text-muted-foreground">
-          Country breakdown requires PostHog.
-        </p>
-        <p className="text-xs text-subtle max-w-[280px]">
-          Google Analytics&apos; country dimension uses display names rather
-          than ISO codes, which makes flag rendering ambiguous. Connect a
-          PostHog project to see country-level traffic.
-        </p>
-        <button
-          type="button"
-          onClick={onConnectClick}
-          className="inline-flex items-center gap-1.5 rounded-md border border-stroke bg-white px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface transition-colors mt-1 cursor-pointer"
-        >
-          <Plugs size={12} weight="bold" />
-          Connect PostHog
-        </button>
-      </div>
-    )
-  }
-
   // No provider at all (e.g. Common/unscoped with nothing connected).
   if (state.provider == null && (!state.data || state.data.length === 0)) {
     return <NoConnectionState onConnectClick={onConnectClick} />
@@ -416,12 +391,25 @@ interface NoConnectionStateProps {
 // traffic for the range — that case renders each panel's own quiet
 // "No … recorded for this range." message instead.
 function NoConnectionState({ onConnectClick }: NoConnectionStateProps) {
+  // If the user already has GA or PostHog connected, the problem is only
+  // that it isn't linked to this project — telling them to "connect" it
+  // again reads as if their connection were broken. (Optional context: the
+  // demo renders this widget without a dashboard provider.)
+  const dashboard = useDashboardOptional()
+  const linkOnly =
+    dashboard?.connections.connections.some(
+      c => c.type === 'google_analytics' || c.type === 'posthog',
+    ) ?? false
+
   return (
     <div className="flex flex-col items-center justify-center gap-2 text-center py-6 px-4">
-      <p className="text-sm text-muted-foreground">No analytics tool connected yet.</p>
+      <p className="text-sm text-muted-foreground">
+        {linkOnly ? 'Your analytics isn’t linked to this project.' : 'No analytics tool connected yet.'}
+      </p>
       <p className="text-xs text-subtle max-w-[280px]">
-        Connect Google Analytics or PostHog to see where your traffic is coming
-        from.
+        {linkOnly
+          ? 'Pick which Google Analytics or PostHog connection this project uses to see its traffic.'
+          : 'Connect Google Analytics or PostHog to see where your traffic is coming from.'}
       </p>
       <button
         type="button"
@@ -429,7 +417,7 @@ function NoConnectionState({ onConnectClick }: NoConnectionStateProps) {
         className="inline-flex items-center gap-1.5 rounded-md border border-stroke bg-white px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface transition-colors mt-1 cursor-pointer"
       >
         <Plugs size={12} weight="bold" />
-        Connect analytics
+        {linkOnly ? 'Link analytics' : 'Connect analytics'}
       </button>
     </div>
   )

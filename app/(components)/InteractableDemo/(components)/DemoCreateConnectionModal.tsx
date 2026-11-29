@@ -33,8 +33,7 @@ import {
   PostHogForm,
   StripeManualForm,
   WebhookForm,
-  PrerequisitesCard,
-  SetupStep,
+  SetupGuide,
 } from '@/components/connections/ConnectionForms'
 import { POSTHOG_HOSTS } from '@/lib/connections/connectionFlows'
 import { cn } from '@/lib/utils'
@@ -66,24 +65,24 @@ interface Props {
   onOpenChange: (v: boolean) => void
 }
 
-/** OAuth integrations have no form — show what authorizing will do. */
+/** OAuth integrations have no form — just the guide to what authorizing does. */
 function OAuthInstructions({ label }: { label: string }) {
   return (
-    <div className="space-y-6 max-w-md">
-      <PrerequisitesCard
-        items={[
+    <div className="max-w-sm">
+      <SetupGuide
+        prerequisites={[
           `You have a ${label} account`,
           `You're an admin who can authorize access on it`,
         ]}
+        steps={[
+          <>
+            Click <span className="font-semibold">Connect</span> — {label}&apos;s secure
+            authorization screen opens in a new tab.
+          </>,
+          `Approve read access, and you're sent back here.`,
+        ]}
+        note={`Databerry only ever reads — it never writes anything back to your ${label} account.`}
       />
-      <SetupStep n={1} title={`Authorize Databerry to read your ${label} data`}>
-        <p className="text-sm text-muted-foreground">
-          Clicking <span className="font-semibold">Connect</span> opens{' '}
-          {label}&apos;s secure authorization screen in a new tab. Databerry
-          only ever <span className="font-semibold">reads</span> — it never
-          writes anything back to your {label} account.
-        </p>
-      </SetupStep>
     </div>
   )
 }
@@ -175,7 +174,7 @@ export function DemoCreateConnectionModal({ open, onOpenChange }: Props) {
           titleIcon={<ConnectionIcon type={picked.type} size={22} />}
           pageKey={`connection-${picked.type}`}
           onBack={backToList}
-          bodyMaxWidth="42rem"
+          bodyMaxWidth="56rem"
         >
           {picked.flow === 'posthog' && (
             <PostHogForm

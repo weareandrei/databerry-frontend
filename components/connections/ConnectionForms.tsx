@@ -13,13 +13,12 @@
  * wire the two together however their UI demands (modal header
  * Save/Cancel cluster vs onboarding's bottom Done button).
  *
- * The instruction primitives (`PrerequisitesCard`, `SetupStep`)
- * exist because session replays showed users connecting correctly
+ * The guide card (`SetupGuide`) exists because session replays showed users connecting correctly
  * but with nothing to show (no events flowing yet), or stumbling on
  * silent failure modes (PostHog personal-vs-project key, wrong
  * region). Each form leads with "what you need" and then walks the
- * key-creation steps inline, with the inputs INSIDE the relevant
- * step so the page reads top-to-bottom as one sequence.
+ * key-creation steps — beside the inputs when there's room, above
+ * them when there isn't (see `SetupLayout`).
  */
 
 import { useState } from 'react'
@@ -34,27 +33,100 @@ import {
   type VercelProjectOption,
 } from '@/lib/connections/connectionFlows'
 
-// ── Setup-instruction primitives ────────────────────────────────────────────
+// ── Layout primitives ───────────────────────────────────────────────────────
+//
+// Every setup form is the same two parts: the fields the user fills in,
+// and a guide card telling them how to get what goes in those fields. When
+// there's room (≥42rem — the dashboard modal) the guide sits beside the
+// fields; in narrow hosts (phones, onboarding's centred column) it stacks
+// above them, since you need the key before you can paste it.
 
-export function PrerequisitesCard({ items }: { items: React.ReactNode[] }) {
-  // `max-w-md` keeps the card from stretching the full form width — it
-  // sizes to a comfortable reading column instead.
+export function SetupLayout({
+  guide,
+  children,
+}: {
+  guide: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
-    <div className="max-w-md rounded-2xl border border-stroke bg-surface/40 p-3 md:p-4">
-      <p className="text-sm font-medium text-subtle mb-2.5">Pre-requisites</p>
-      <div className="space-y-2">
-        {items.map((it, i) => (
-          <PrerequisiteItem key={i}>{it}</PrerequisiteItem>
-        ))}
+    <div className="@container">
+      <div className="flex flex-col gap-6 @2xl:grid @2xl:grid-cols-[minmax(0,28rem)_18rem] @2xl:items-start @2xl:justify-between @2xl:gap-10">
+        <div className="order-2 space-y-5 @2xl:order-1">{children}</div>
+        <aside className="order-1 @2xl:order-2">{guide}</aside>
       </div>
     </div>
   )
 }
 
+/** A labelled input (or group of controls) on the fields side. */
+export function SetupField({
+  label,
+  hint,
+  children,
+}: {
+  label: string
+  hint?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 text-sm font-semibold text-foreground">{label}</p>
+      {children}
+      {hint ? <p className="mt-1.5 text-xs text-subtle">{hint}</p> : null}
+    </div>
+  )
+}
+
 /**
- * One pre-requisite row. The circle is a real toggle the user can
- * tick — purely cosmetic ("let me check these off"), it gates
- * nothing and isn't read anywhere. Local state only.
+ * The side card: what you need before starting (a list you can tick off),
+ * then the numbered steps to get the key, then an optional reassurance.
+ */
+export function SetupGuide({
+  prerequisites,
+  steps,
+  note,
+}: {
+  prerequisites: React.ReactNode[]
+  steps?: React.ReactNode[]
+  note?: React.ReactNode
+}) {
+  return (
+    <div className="rounded-xl border border-stroke bg-surface p-4">
+      <p className="text-xs font-semibold text-subtle">Before you start</p>
+      <div className="mt-2 space-y-1.5">
+        {prerequisites.map((item, i) => (
+          <PrerequisiteItem key={i}>{item}</PrerequisiteItem>
+        ))}
+      </div>
+
+      {steps && steps.length > 0 && (
+        <>
+          <p className="mt-4 text-xs font-semibold text-subtle">How to set it up</p>
+          <ol className="mt-2 space-y-3">
+            {steps.map((step, i) => (
+              <li key={i} className="flex gap-2.5 text-sm leading-snug text-foreground">
+                <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-muted-foreground shadow-control">
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1">{step}</div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      {note ? (
+        <p className="mt-4 border-t border-stroke pt-3 text-xs leading-relaxed text-subtle">
+          {note}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * One prerequisite. The circle is a real toggle the user can tick — purely
+ * for them ("let me check these off"); it gates nothing and isn't read.
  */
 function PrerequisiteItem({ children }: { children: React.ReactNode }) {
   const [checked, setChecked] = useState(false)
@@ -63,42 +135,35 @@ function PrerequisiteItem({ children }: { children: React.ReactNode }) {
       type="button"
       onClick={() => setChecked(c => !c)}
       aria-pressed={checked}
-      className="flex w-full items-center gap-3 rounded-xl border border-stroke bg-white px-3 py-2.5 text-left transition-colors hover:bg-hover-fill cursor-pointer"
+      className="flex w-full cursor-pointer items-start gap-2.5 rounded-lg bg-white px-2.5 py-2 text-left shadow-control transition-colors hover:bg-hover-fill"
     >
       <span
         className={cn(
-          'shrink-0 grid place-items-center w-4 h-4 rounded-full border-2 transition-colors',
+          'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 transition-colors',
           checked ? 'border-primary bg-primary text-white' : 'border-stroke',
         )}
       >
         {checked && <Check size={10} weight="bold" />}
       </span>
-      <span className="text-sm font-semibold text-foreground leading-snug">
-        {children}
-      </span>
+      <span className="text-[13px] font-medium leading-snug text-foreground">{children}</span>
     </button>
   )
 }
 
-export function SetupStep({
-  n,
-  title,
-  children,
-}: {
-  n: number
-  title: React.ReactNode
-  children?: React.ReactNode
-}) {
-  return (
-    <div>
-      <p className="text-sm font-medium text-subtle mb-1">Step {n}</p>
-      <div className="text-sm font-semibold text-foreground leading-snug">
-        {title}
-      </div>
-      {children ? <div className="mt-2.5">{children}</div> : null}
-    </div>
-  )
-}
+const GuideLink = ({ href, children }: { href: string; children: React.ReactNode }) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="font-semibold underline underline-offset-2 transition-colors hover:text-primary"
+  >
+    {children}
+  </a>
+)
+
+const Code = ({ children }: { children: React.ReactNode }) => (
+  <code className="rounded bg-white px-1 text-[12px]">{children}</code>
+)
 
 // ── PostHog ─────────────────────────────────────────────────────────────────
 
@@ -121,53 +186,37 @@ export function PostHogForm({
   onHostChange: (v: string) => void
 }) {
   return (
-    <div className="space-y-6 max-w-md">
-      <PrerequisitesCard
-        items={[
-          'You have a PostHog account with a project set up',
-          "You've added PostHog to your code and it's capturing events",
-        ]}
-      />
-
-      <SetupStep
-        n={1}
-        title={
-          <>
-            Create an API key under{' '}
-            <a
-              href="https://app.posthog.com/settings/user-api-keys"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-foreground transition-colors"
-            >
-              Personal API Keys
-            </a>
-            .
-          </>
-        }
-      >
-        <p className="text-sm text-muted-foreground">Give it the following access:</p>
-        <ul className="mt-1 list-disc pl-5 text-sm text-foreground space-y-1">
-          <li>
-            <span className="font-semibold">Read</span> access to Project,
-            Query, Event definition, and Person (
-            <code className="bg-muted px-1 rounded">person:read</code>) —
-            required to sync people.
-          </li>
-          <li>
-            <span className="font-semibold">Write</span> access to Hog function
-            (<code className="bg-muted px-1 rounded">hog_function:write</code>) —
-            so your views update live. Without it they still work, just with no
-            automatic updates.
-          </li>
-        </ul>
-        <p className="mt-2 text-xs text-subtle">
-          We only register a destination that forwards matching events to your
-          dashboard — your events and other PostHog data are never modified.
-        </p>
-      </SetupStep>
-
-      <SetupStep n={2} title="Paste your API key below">
+    <SetupLayout
+      guide={
+        <SetupGuide
+          prerequisites={[
+            'You have a PostHog account with a project set up',
+            "You've added PostHog to your code and it's capturing events",
+          ]}
+          steps={[
+            <>
+              Open{' '}
+              <GuideLink href="https://app.posthog.com/settings/user-api-keys">
+                Personal API keys
+              </GuideLink>{' '}
+              in PostHog and create a key. It starts with <Code>phx_</Code> — not the project key (
+              <Code>phc_</Code>).
+            </>,
+            <>
+              Give it <span className="font-semibold">Read</span> access to Project, Query, Event
+              definition and Person.
+            </>,
+            <>
+              Optionally, <span className="font-semibold">Write</span> access to Hog function, so
+              your views update live.
+            </>,
+            'Paste the key here and pick the region from your PostHog URL.',
+          ]}
+          note="We only add a destination that forwards matching events to your dashboard — your events and other PostHog data are never modified."
+        />
+      }
+    >
+      <SetupField label="Personal API key" hint="Starts with phx_">
         <Input
           type="password"
           placeholder="phx_xxxxxxxxxxxxxxxxxxxx"
@@ -178,17 +227,16 @@ export function PostHogForm({
           autoCapitalize="off"
           autoComplete="off"
         />
-      </SetupStep>
+      </SetupField>
 
-      <SetupStep n={3} title="Select your region">
-        <p className="text-xs text-subtle mb-2.5">
-          Find it in your PostHog URL —{' '}
-          <code className="bg-muted px-1 rounded">us.posthog.com</code> or{' '}
-          <code className="bg-muted px-1 rounded">eu.posthog.com</code>.
-        </p>
-        {/* Content-width row (not a full-width 2-col grid) so the two
-            region buttons sit compactly side by side instead of
-            stretching across the form. */}
+      <SetupField
+        label="Region"
+        hint={
+          <>
+            In your PostHog URL — <Code>us.posthog.com</Code> or <Code>eu.posthog.com</Code>.
+          </>
+        }
+      >
         <div className="flex flex-wrap gap-2">
           {POSTHOG_HOSTS.map(h => (
             <Button
@@ -204,10 +252,10 @@ export function PostHogForm({
             </Button>
           ))}
         </div>
-      </SetupStep>
+      </SetupField>
 
       <InlineErrorBanner message={error} />
-    </div>
+    </SetupLayout>
   )
 }
 
@@ -242,9 +290,7 @@ export function PostHogProjectSelectForm({
             <div className="flex flex-col items-start gap-0.5 text-left">
               <span className="font-medium">{p.name}</span>
               {p.organization && (
-                <span className="text-xs text-muted-foreground">
-                  {p.organization}
-                </span>
+                <span className="text-xs text-muted-foreground">{p.organization}</span>
               )}
             </div>
           </Button>
@@ -271,41 +317,32 @@ export function StripeManualForm({
   onApiKeyChange: (v: string) => void
 }) {
   return (
-    <div className="space-y-6 max-w-md">
-      <PrerequisitesCard
-        items={[
-          'You have a Stripe account with charges or customers',
-          "You're an admin who can create API keys on it",
-        ]}
-      />
-
-      <SetupStep
-        n={1}
-        title={
-          <>
-            Create a{' '}
-            <a
-              href="https://dashboard.stripe.com/apikeys/create"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-foreground transition-colors"
-            >
-              Stripe Restricted Key
-            </a>
-            .
-          </>
-        }
-      >
-        <p className="text-sm text-muted-foreground">Give it Read access to:</p>
-        <ul className="mt-1 list-disc pl-5 text-sm text-foreground">
-          <li>Charges, Customers, Subscriptions, and Products.</li>
-        </ul>
-        <p className="mt-2 text-xs text-subtle">
-          It&apos;s read-only. We never write anything to your Stripe account.
-        </p>
-      </SetupStep>
-
-      <SetupStep n={2} title="Paste your Restricted Key below">
+    <SetupLayout
+      guide={
+        <SetupGuide
+          prerequisites={[
+            'You have a Stripe account with charges or customers',
+            "You're an admin who can create API keys on it",
+          ]}
+          steps={[
+            <>
+              Create a{' '}
+              <GuideLink href="https://dashboard.stripe.com/apikeys/create">
+                Restricted key
+              </GuideLink>{' '}
+              in Stripe.
+            </>,
+            <>
+              Give it <span className="font-semibold">Read</span> access to Charges, Customers,
+              Subscriptions and Products.
+            </>,
+            'Paste it here and give the connection a name.',
+          ]}
+          note="It's read-only. We never write anything to your Stripe account."
+        />
+      }
+    >
+      <SetupField label="Restricted key" hint="Starts with rk_live_">
         <Input
           type="password"
           placeholder="rk_live_xxxxxxxxxxxxxxxxxxxx"
@@ -316,21 +353,14 @@ export function StripeManualForm({
           autoCapitalize="off"
           autoComplete="off"
         />
-      </SetupStep>
+      </SetupField>
 
-      <SetupStep n={3} title="Name this connection">
-        <Input
-          placeholder="Stripe"
-          value={name}
-          onChange={e => onNameChange(e.target.value)}
-        />
-        <p className="mt-1.5 text-xs text-subtle">
-          Helps you tell multiple Stripe accounts apart later.
-        </p>
-      </SetupStep>
+      <SetupField label="Name" hint="Helps you tell multiple Stripe accounts apart later.">
+        <Input placeholder="Stripe" value={name} onChange={e => onNameChange(e.target.value)} />
+      </SetupField>
 
       <InlineErrorBanner message={error} />
-    </div>
+    </SetupLayout>
   )
 }
 
@@ -349,36 +379,28 @@ export function VercelTokenForm({
   onTokenChange: (v: string) => void
 }) {
   return (
-    <div className="space-y-6 max-w-md">
-      <PrerequisitesCard
-        items={['You have a Vercel account with at least one project']}
-      />
-
-      <SetupStep
-        n={1}
-        title={
-          <>
-            Create a Personal Access Token at{' '}
-            <a
-              href="https://vercel.com/account/tokens"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-foreground transition-colors"
-            >
-              vercel.com/account/tokens
-            </a>
-            .
-          </>
-        }
-      >
-        <p className="text-xs text-subtle">
-          Make sure it&apos;s a{' '}
-          <span className="font-semibold text-foreground">Personal</span>{' '}
-          token — not Team or Project scope.
-        </p>
-      </SetupStep>
-
-      <SetupStep n={2} title="Paste your token below">
+    <SetupLayout
+      guide={
+        <SetupGuide
+          prerequisites={['You have a Vercel account with at least one project']}
+          steps={[
+            <>
+              Create a token at{' '}
+              <GuideLink href="https://vercel.com/account/tokens">
+                vercel.com/account/tokens
+              </GuideLink>
+              .
+            </>,
+            <>
+              Make it a <span className="font-semibold">Personal</span> token — not Team or Project
+              scope.
+            </>,
+            "Paste it here, then pick the project you'd like to track.",
+          ]}
+        />
+      }
+    >
+      <SetupField label="Personal access token">
         <Input
           type="password"
           placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -389,10 +411,10 @@ export function VercelTokenForm({
           autoCapitalize="off"
           autoComplete="off"
         />
-      </SetupStep>
+      </SetupField>
 
       <InlineErrorBanner message={error} />
-    </div>
+    </SetupLayout>
   )
 }
 
@@ -443,27 +465,30 @@ export function WebhookForm({
   onNameChange: (v: string) => void
 }) {
   return (
-    <div className="space-y-6 max-w-md">
-      <PrerequisitesCard
-        items={[
-          'You have a tool or service that can send HTTP POST requests (Zapier, a cron job, your backend…)',
-        ]}
-      />
-
-      <SetupStep n={1} title="Name this webhook">
+    <SetupLayout
+      guide={
+        <SetupGuide
+          prerequisites={[
+            'You have a tool or service that can send HTTP POST requests (Zapier, a cron job, your backend…)',
+          ]}
+          steps={[
+            'Name the webhook and create it.',
+            "You'll get a unique URL and an API key — shown once, so save them.",
+            'Point your tool at that URL and send it data.',
+          ]}
+        />
+      }
+    >
+      <SetupField label="Name">
         <Input
           placeholder="My Webhook"
           value={name}
           onChange={e => onNameChange(e.target.value)}
           autoFocus
         />
-        <p className="mt-1.5 text-xs text-subtle">
-          After connecting you&apos;ll get a unique webhook URL + API key.
-          Point your tool at that URL and send it data.
-        </p>
-      </SetupStep>
+      </SetupField>
 
       <InlineErrorBanner message={error} />
-    </div>
+    </SetupLayout>
   )
 }

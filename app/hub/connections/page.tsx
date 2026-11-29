@@ -1,38 +1,21 @@
 'use client'
 
 import { Suspense, useState, useEffect } from 'react'
-import {
-  CardsThree,
-  Trash,
-  Plus,
-  ArrowsClockwise,
-  CaretRight,
-  Check,
-  DotsThreeVertical,
-} from '@phosphor-icons/react'
+import { CardsThree, Plus, CaretRight, Check } from '@phosphor-icons/react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useDashboard } from '@/contexts/DashboardContext'
-import { ConnectionIcon } from '@/app/hub/(components)/connections/(components)/ConnectionIcon'
 import { ConnectionsList } from '@/app/hub/(components)/connections/ConnectionsList'
 import { SectionHeader } from '@/app/hub/(components)/layout/SectionHeader'
 import { MobileTopBar } from '@/app/hub/(components)/mobile/MobileTopBar/MobileTopBar'
 import { useOAuthCallback } from '@/hooks/useOAuthCallback'
-import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
 import { ConnectionDetailModal } from '@/app/hub/(components)/modals/ConnectionDetailModal'
 import { AddMcpConnectionModal } from '@/app/hub/connections/(components)/AddMcpConnectionModal'
-import { ProjectScopePill } from '@/app/hub/connections/(components)/ProjectScopePill'
 import { Cpu } from '@phosphor-icons/react'
 import { ALGORITHM, type GAProperty } from '@/lib/api'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { BottomDialog } from '@/components/ui/Dialog/BottomDialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import type { Connection } from '@/types/connection'
 
 function OAuthCallbacks() {
@@ -376,80 +359,18 @@ export default function ConnectionsPage() {
             `/hub/connections/mcp` page now owns the mobile UX, with
             its own `<MobileTopBar>` carrying the title + add button.) */}
 
-        {connections.loading ? (
-          <div className="flex items-center justify-center py-8">
-            <ArrowsClockwise
-              size={16}
-              weight="bold"
-              className="text-muted-foreground animate-spin"
-            />
-          </div>
-        ) : mcpConnections.length === 0 ? (
-          <p className="text-sm text-subtle px-4 py-5">
-            No MCP connections yet.
-          </p>
-        ) : (
-          <div className="divide-y divide-stroke">
-            {mcpConnections.map(connection => {
-              const projectName = connection.projectId
-                ? projectsCtx.projects.find(p => p.id === connection.projectId)?.name ?? 'Project'
-                : 'Common'
-              return (
-                <div
-                  key={connection.id}
-                  onClick={() => setSelectedConnection(connection)}
-                  className="group flex items-center justify-between gap-3 px-4 py-3 transition-colors cursor-pointer hover:bg-surface"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <ConnectionIcon
-                      type={connection.type}
-                      size={20}
-                      className="text-muted-foreground shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium text-muted-foreground truncate">
-                          {connection.name}
-                        </p>
-                        <ProjectScopePill
-                          connection={connection}
-                          projectName={projectName}
-                          projects={projectsCtx.projects}
-                          onReassign={id =>
-                            connections.reassignProject(connection.id, id)
-                          }
-                        />
-                      </div>
-                      {/* MCP row shows the server URL underneath the
-                          name (instead of the generic "Connected on …"
-                          line) — the URL is the identifying piece of
-                          info for an MCP connection, much more useful
-                          than the creation date. */}
-                      <p className="text-xs text-subtle truncate">
-                        {connection.mcpServerUrl ?? 'MCP'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation()
-                        if (confirm(`Delete "${connection.name}"?`)) {
-                          connections.deleteConnection(connection.id)
-                        }
-                      }}
-                      aria-label="Delete connection"
-                      className="md:opacity-0 md:group-hover:opacity-100 flex items-center justify-center w-7 h-7 rounded text-subtle hover:text-foreground hover:bg-black/[0.06] transition-colors"
-                    >
-                      <Trash size={14} weight="bold" />
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
+        <ConnectionsList
+          connections={mcpConnections}
+          projects={projectsCtx.projects}
+          loading={connections.loading}
+          emptyText="No MCP connections yet."
+          onSelect={setSelectedConnection}
+          onDelete={id => {
+            const name = mcpConnections.find(c => c.id === id)?.name ?? 'this connection'
+            if (confirm(`Delete "${name}"?`)) connections.deleteConnection(id)
+          }}
+          onReassign={connections.reassignProject}
+        />
       </div>
 
       <AddMcpConnectionModal open={mcpModalOpen} onOpenChange={setMcpModalOpen} />

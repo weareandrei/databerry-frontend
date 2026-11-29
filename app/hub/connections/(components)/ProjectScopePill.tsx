@@ -44,12 +44,14 @@ export function ProjectScopePill({
     <DropdownMenu>
       <DropdownMenuTrigger
         onClick={e => e.stopPropagation()}
-        className="flex items-center gap-1 text-[10px] border border-stroke rounded-full px-2 py-0.5 text-subtle leading-tight shrink-0 hover:bg-surface hover:text-foreground transition-colors cursor-pointer aria-expanded:bg-surface aria-expanded:text-foreground"
+        // Same badge shape as the details beside it — this one is a
+        // select, so it darkens on hover and carries a caret.
+        className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-medium leading-tight text-muted-foreground transition-colors hover:bg-hover-fill hover:text-foreground aria-expanded:bg-hover-fill aria-expanded:text-foreground"
         title="Click to reassign to a different project"
       >
-        <Cube size={9} weight="bold" />
+        <Cube size={10} weight="bold" />
         <span>{projectName}</span>
-        <CaretDown size={9} weight="bold" className="opacity-60" />
+        <CaretDown size={10} weight="bold" className="opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
