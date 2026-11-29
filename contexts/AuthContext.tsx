@@ -225,7 +225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     //      would leave them around until each consumer refetches —
     //      briefly leaking the previous user's data into the login
     //      screen if they sign back in as a different account.
-    //   2. The middleware that protects `/hub/*` only fires on
+    //   2. The proxy (proxy.ts) that protects `/hub/*` only fires on
     //      navigation; this *is* the navigation that triggers it.
     // `replace` (not `assign`) so Back doesn't return to a now-401'd
     // /hub page.

@@ -42,7 +42,7 @@ const UNIVERSAL_PUBLIC_PATHS = [
 const DEFAULT_AUTHENTICATED = '/hub/home'
 const DEFAULT_UNAUTHENTICATED = '/login'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const response = NextResponse.next({
     request: { headers: request.headers },
@@ -71,7 +71,7 @@ export async function middleware(request: NextRequest) {
     const { data } = await supabase.auth.getUser()
     user = data.user
   } catch {
-    // Edge runtime error — fail open so the page can handle it
+    // Auth lookup failed — fail open so the page can handle it
   }
 
   // Match against both lists for the "is this path public at all"

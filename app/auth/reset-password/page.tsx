@@ -60,7 +60,7 @@ function ResetPasswordPageInner() {
   // SDK automatically (we just have to wait a tick for it to settle).
   //
   // The moment a recovery session is established, we IMMEDIATELY mark
-  // `user_metadata.password_reset_pending = true`. The middleware
+  // `user_metadata.password_reset_pending = true`. The proxy
   // reads that flag on every request and bounces the user back to
   // this page until they actually set a new password — closing the
   // "click the link, get full access without ever changing your
@@ -129,7 +129,7 @@ function ResetPasswordPageInner() {
     setLoading(true)
     const supabase = createClient()
     // Clear the `password_reset_pending` flag in the same call that
-    // sets the new password. The middleware reads this flag on every
+    // sets the new password. The proxy reads this flag on every
     // request and bounces protected routes to /auth/reset-password
     // while it's true; flipping it to false in the same write means
     // the redirect that follows lands cleanly at /hub/home.
@@ -145,7 +145,7 @@ function ResetPasswordPageInner() {
     }
 
     // Password set — user now has a normal session, flag cleared.
-    // Hard navigate (not router.push) so the middleware revalidates
+    // Hard navigate (not router.push) so the proxy revalidates
     // the session on a fresh request — same reasoning as the signOut
     // hard-navigate.
     if (typeof window !== 'undefined') {
