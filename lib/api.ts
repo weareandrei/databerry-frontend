@@ -287,13 +287,55 @@ function tzParam(tz?: string | null): string {
   return `&tz=${encodeURIComponent(tz)}`
 }
 
+/**
+ * Error for any non-OK API response that isn't one of the typed
+ * integration errors above. Carries the HTTP `status` so callers (and the
+ * query client's retry policy) can tell a 4xx the server meant from a
+ * transient failure. `message` stays the backend's `message` field, so
+ * existing `err.message` readers are unchanged.
+ */
+export class ApiError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+/**
+ * Signal handed to the next `apiFetch` call made synchronously inside
+ * `withSignal`. Lets TanStack Query pass its per-query `AbortSignal` down
+ * to `ALGORITHM.*` helpers without every helper growing a `signal` param:
+ *
+ *   queryFn: ({ signal }) => withSignal(signal, () => ALGORITHM.getPeople(id))
+ *
+ * Works because `apiFetch` reads it before its first `await`, and every
+ * helper calls `apiFetch` synchronously. A helper that awaited something
+ * first would simply not be cancellable (never wrong, just not aborted).
+ */
+let pendingSignal: AbortSignal | undefined
+
+export function withSignal<T>(signal: AbortSignal | undefined, call: () => Promise<T>): Promise<T> {
+  const previous = pendingSignal
+  pendingSignal = signal
+  try {
+    return call()
+  } finally {
+    pendingSignal = previous
+  }
+}
+
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  // Must stay above the first `await` — see `withSignal`.
+  const signal = options.signal ?? pendingSignal
   const auth = await getAuthHeader()
 
   let res: Response
   try {
     res = await fetch(`${BASE}${path}`, {
       ...options,
+      signal,
       headers: {
         'Content-Type': 'application/json',
         Authorization: auth,
@@ -301,6 +343,8 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
       },
     })
   } catch (err) {
+    // Cancelled on purpose (a superseded query) — not a server problem.
+    if (signal?.aborted) throw err
     // The fetch itself rejected — connection refused / DNS / timeout /
     // CORS-on-down. The server is unreachable; flip the global flag so
     // `<ServerStatusGate>` can surface the "server is down" screen, then
@@ -334,7 +378,10 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     if (res.status === 410 && isConnectionMissingBody(body)) {
       throw new ConnectionMissingError(body.integration, body.connectionId, body.detail)
     }
-    throw new Error((body as { message?: string })?.message ?? `API error ${res.status}`)
+    throw new ApiError(
+      res.status,
+      (body as { message?: string })?.message ?? `API error ${res.status}`,
+    )
   }
   const text = await res.text()
   if (!text) return undefined as T

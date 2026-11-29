@@ -31,6 +31,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAccount, broadcastAccountRefresh } from '@/hooks/useAccount'
+import { setAccountData } from '@/lib/queries/account'
 import { ALGORITHM } from '@/lib/api'
 import { trackEvent, captureError, EVENT } from '@/lib/posthog'
 import { Button } from '@/components/ui/button'
@@ -76,7 +77,9 @@ export function TrialKickoff() {
         if (account.trialStartedAt === null) return
         trackEvent(EVENT.TRIAL_STARTED, { trialEndsAt: account.trialEndsAt })
         // Flip every mounted useAccount to effectivePlanId='starter'
-        // (sidebar badge, plan limits) without a page reload.
+        // (sidebar badge, plan limits) without a page reload: write the
+        // returned row into the shared cache, then refetch to be sure.
+        setAccountData(account)
         broadcastAccountRefresh()
         setOpen(true)
         setBursting(true)

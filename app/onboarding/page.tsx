@@ -67,6 +67,7 @@ import {
   type PosthogProjectOption,
 } from '@/lib/connections/connectionFlows'
 import { ALGORITHM } from '@/lib/api'
+import { setAccountData } from '@/lib/queries/account'
 import { EVENT, trackEvent } from '@/lib/posthog'
 import { cn } from '@/lib/utils'
 import type { Connection } from '@/types/connection'
@@ -215,7 +216,11 @@ export default function OnboardingPage() {
     props: Record<string, unknown>,
   ) => {
     try {
-      await ALGORITHM.completeOnboarding()
+      const account = await ALGORITHM.completeOnboarding()
+      // Put the fresh row in the shared account cache before navigating —
+      // the hub's OnboardingGate may otherwise read a cached `false` from
+      // its earlier redirect here and bounce straight back.
+      setAccountData(account)
       trackEvent(event, props)
       clearProgress()
       toast.info(

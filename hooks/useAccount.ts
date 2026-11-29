@@ -14,23 +14,24 @@
  *     anything). The previous direct-Supabase read returned PGRST116
  *     and silently fell back to `'free'`, which masked the bug for
  *     months — a paid user with a missing row saw the free tier.
- *   - The plan is read in exactly one place today (the sidebar
- *     profile). If more callers show up later we can promote this
- *     to a context without changing the API.
+ *
+ * Every instance reads the same TanStack Query cache entry
+ * (`lib/queries/account`), so the sidebar, the gates and the plan
+ * limits share one `/accounts/me` request instead of one each.
  *
  * Returns `'free'` as the safe fallback whenever:
  *   - The user isn't signed in (no `user.id` to query by).
  *   - The query is still in flight.
- *   - The query errored (network, transient backend issue, whatever).
+ *   - The first fetch errored (network, transient backend issue,
+ *     whatever). A failed *re*fetch keeps the last good account.
  * — meaning consumers never have to deal with `null` plan IDs.
  * Worst case, a paid-tier user sees free chrome for a render or
  * two; better than crashing the sidebar or showing "undefined".
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
-import { ALGORITHM } from '@/lib/api'
-import { captureError, EVENT } from '@/lib/posthog'
+import { invalidateAccount, useAccountQuery } from '@/lib/queries/account'
 import { asPlanId, type PlanId } from '@/constants/plans'
 
 interface UseAccountResult {
@@ -73,114 +74,59 @@ interface UseAccountResult {
 }
 
 /**
- * Module-level subscriber set. Every mounted `useAccount` instance
- * registers its private `refresh` here; `broadcastAccountRefresh()`
- * (exported below) calls them all.
+ * Re-fetch the account for every mounted `useAccount` consumer.
  *
  * Why: after a Stripe Checkout redirect lands on `/hub?upgraded=…`,
- * the `<BillingReturnHandler>` needs to nudge the sidebar's
- * `<SidebarUserProfile>` (also using `useAccount`) to refetch.
- * Without this bus, the two hook instances would each have their
- * own copy of `planId` state and a refresh in one wouldn't affect
- * the other — so the user would see the success toast but the
- * sidebar would keep showing the stale "Upgrade" label until a full
- * page reload. The bus is intentionally tiny: no context surgery,
- * no Redux slice, just a Set of callbacks invoked synchronously.
+ * the `<BillingReturnHandler>` needs the sidebar's plan badge (also
+ * using `useAccount`) to pick up the new plan without a page reload.
+ * All consumers share one query, so this is just an invalidation of
+ * that cache entry — active consumers refetch immediately.
  */
-const REFRESH_LISTENERS = new Set<() => void>()
-
 export function broadcastAccountRefresh(): void {
-  for (const listener of REFRESH_LISTENERS) listener()
+  void invalidateAccount()
 }
 
 export function useAccount(): UseAccountResult {
   const { user } = useAuth()
   const userId = user?.id ?? null
+  const query = useAccountQuery(userId)
+  const account = query.data
 
-  const [planId, setPlanId] = useState<PlanId>('free')
-  const [rawPlanId, setRawPlanId] = useState<PlanId>('free')
-  const [onboardingComplete, setOnboardingComplete] = useState<boolean | null>(null)
-  const [trialStartedAt, setTrialStartedAt] = useState<string | null>(null)
-  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  // Manual refresh trigger — bumped by `refresh()`, watched by the
-  // effect below. Keeps the API tiny (no `mutate` function exposed).
-  const [refreshTick, setRefreshTick] = useState(0)
+  const { refetch } = query
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
 
-  useEffect(() => {
-    if (!userId) {
-      // Signed out — keep the safe default, mark loaded so consumers
-      // don't sit in a perpetual loading state on the public pages.
-      setPlanId('free')
-      setRawPlanId('free')
-      setOnboardingComplete(null)
-      setTrialStartedAt(null)
-      setTrialEndsAt(null)
-      setLoading(false)
-      return
+  if (!account) {
+    // Signed out, first fetch in flight, or first fetch errored: the safe
+    // defaults. `null` reads as "unknown" for the onboarding / trial
+    // fields — the gate must never bounce a user into onboarding because
+    // of a network blip.
+    return {
+      planId: 'free',
+      rawPlanId: 'free',
+      onboardingComplete: null,
+      trialStartedAt: null,
+      trialEndsAt: null,
+      // Signed out → not loading, so public pages don't sit in a
+      // perpetual loading state.
+      loading: !!userId && query.isPending,
+      refresh,
     }
+  }
 
-    let cancelled = false
-    setLoading(true)
-
-    // Backend upserts the row if missing — so this never returns 0
-    // rows the way the old direct-Supabase select could. Any error
-    // here is transient (network / auth blip) and we fall back to
-    // 'free' for the same reason the old code did: better to render
-    // free chrome briefly than to crash the sidebar with `null`.
-    void ALGORITHM.getMyAccount()
-      .then(account => {
-        if (cancelled) return
-        // EFFECTIVE plan for all feature gating — `?? account.planId`
-        // keeps a backend that predates the field working unchanged.
-        setPlanId(asPlanId(account.effectivePlanId ?? account.planId))
-        setRawPlanId(asPlanId(account.planId))
-        // `=== true` guard: a backend that predates the field (or a
-        // missing column) reads as `false`, not `undefined`, so the
-        // gate's `=== false` check stays meaningful.
-        setOnboardingComplete(account.onboardingComplete === true)
-        setTrialStartedAt(account.trialStartedAt ?? null)
-        setTrialEndsAt(account.trialEndsAt ?? null)
-        setLoading(false)
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        // REPORT the failure before degrading. The old silent
-        // `catch → 'free'` masked a months-long prod regression
-        // (almost no signups got an accounts row, and nothing ever
-        // said so). The fallback chrome still renders — but now the
-        // error lands in PostHog + the console where we can see it.
-        captureError(EVENT.ACCOUNT_ENSURE_FAILED, err, { source: 'useAccount' })
-        console.error('[useAccount] /accounts/me failed:', err)
-        setPlanId('free')
-        setRawPlanId('free')
-        // Error → UNKNOWN, not false. The gate must never bounce a
-        // user into onboarding because of a network blip. Same idea
-        // for the trial fields: `null` reads as "unknown" and both
-        // trial consumers stay inert on it.
-        setOnboardingComplete(null)
-        setTrialStartedAt(null)
-        setTrialEndsAt(null)
-        setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [userId, refreshTick])
-
-  const refresh = useCallback(() => setRefreshTick(t => t + 1), [])
-
-  // Subscribe to broadcasts from `broadcastAccountRefresh()`.
-  // Triggered by the post-Checkout return handler so every mounted
-  // `useAccount` consumer (sidebar, billing handler itself, future
-  // pricing CTAs) sees the new plan without a page reload.
-  useEffect(() => {
-    REFRESH_LISTENERS.add(refresh)
-    return () => {
-      REFRESH_LISTENERS.delete(refresh)
-    }
-  }, [refresh])
-
-  return { planId, rawPlanId, onboardingComplete, trialStartedAt, trialEndsAt, loading, refresh }
+  return {
+    // EFFECTIVE plan for all feature gating — `?? account.planId`
+    // keeps a backend that predates the field working unchanged.
+    planId: asPlanId(account.effectivePlanId ?? account.planId),
+    rawPlanId: asPlanId(account.planId),
+    // `=== true` guard: a backend that predates the field (or a
+    // missing column) reads as `false`, not `undefined`, so the
+    // gate's `=== false` check stays meaningful.
+    onboardingComplete: account.onboardingComplete === true,
+    trialStartedAt: account.trialStartedAt ?? null,
+    trialEndsAt: account.trialEndsAt ?? null,
+    loading: false,
+    refresh,
+  }
 }

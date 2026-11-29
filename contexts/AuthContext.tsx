@@ -2,17 +2,21 @@
 
 import { createContext, useContext, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { captureError, identifyUser, resetUser, trackEvent, EVENT } from '@/lib/posthog'
-import { ALGORITHM } from '@/lib/api'
+import { identifyUser, resetUser, trackEvent, EVENT } from '@/lib/posthog'
+import { accountQueryOptions } from '@/lib/queries/account'
+import { getQueryClient } from '@/lib/queries/queryClient'
 import type { User } from '@supabase/supabase-js'
 
 /**
  * Per-page-load dedupe for the ensure-account call. `INITIAL_SESSION`
  * fires on every mount and `SIGNED_IN` can follow it — one upsert per
- * user per page load is plenty (the dashboard's `useAccount` calls
- * the same endpoint again anyway).
+ * user per page load is plenty. It goes through the shared account
+ * query, so the dashboard's `useAccount` reuses this same request.
  */
 let ensuredForUserId: string | null = null
+
+/** User whose data the shared query cache currently holds (see below). */
+let cachedForUserId: string | null = null
 
 /**
  * sessionStorage key — set while this browser tab already has an active
@@ -41,18 +45,20 @@ const SESSION_ACTIVE_KEY = 'db_session_active_user'
 function ensureAccountRow(userId: string): void {
   if (ensuredForUserId === userId) return
   ensuredForUserId = userId
-  void ALGORITHM.getMyAccount().catch(err => {
-    // Allow a retry on the next auth event this page load — the
-    // failure might be a transient network blip.
-    ensuredForUserId = null
-    captureError(EVENT.ACCOUNT_ENSURE_FAILED, err, { userId })
-    // "Failed to fetch" means the API couldn't be reached at all — in local
-    // dev, usually just a backend that isn't running. Still reported above,
-    // but as a warning here so it doesn't raise Next.js's error badge.
-    const unreachable = err instanceof TypeError
-    const log = unreachable ? console.warn : console.error
-    log('[auth] Failed to ensure accounts row:', err)
-  })
+  void getQueryClient()
+    .fetchQuery(accountQueryOptions(userId))
+    .catch(err => {
+      // Allow a retry on the next auth event this page load — the
+      // failure might be a transient network blip. (The query itself
+      // reports it to PostHog — see `accountQueryOptions`.)
+      ensuredForUserId = null
+      // "Failed to fetch" means the API couldn't be reached at all — in local
+      // dev, usually just a backend that isn't running. Still reported,
+      // but as a warning here so it doesn't raise Next.js's error badge.
+      const unreachable = err instanceof TypeError
+      const log = unreachable ? console.warn : console.error
+      log('[auth] Failed to ensure accounts row:', err)
+    })
 }
 
 interface AuthContextValue {
@@ -79,6 +85,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user ?? null
       setUser(u)
+      // Signed out, or a different user signed in on this tab: drop every
+      // cached server response so nobody sees the previous user's
+      // projects, people or plan. (Not on the first event of a signed-out
+      // visit — nothing user-specific is cached yet, and the landing
+      // page's public plan catalog may be mid-flight.)
+      if (cachedForUserId && cachedForUserId !== u?.id) getQueryClient().clear()
+      cachedForUserId = u?.id ?? null
       if (!u) {
         resetUser()
         try {
