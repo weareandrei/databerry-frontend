@@ -38,7 +38,7 @@ export function useStripeTopCustomers(
           .then(res => (res.unavailable ? [] : res.customers))
     : null
 
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('stripe-top-customers', fetcher, [
     view.connectionId,
     view.type,
     dateFrom,

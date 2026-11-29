@@ -135,7 +135,7 @@ export function useWidgetLiveValue(
       }
     : null
 
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('widget-live-value', fetcher, [
     view.connectionId,
     view.type,
     view.id,

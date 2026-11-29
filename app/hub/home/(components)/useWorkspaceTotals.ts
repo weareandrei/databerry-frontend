@@ -2,14 +2,14 @@
 
 /**
  * Workspace-wide visitors + revenue for the hub home greeting.
- * Refetches when the global date range changes or a view refresh
- * is broadcast (same bus the per-project mini cards listen to).
+ * Keyed by the global date range in the shared query cache, and
+ * re-fetched by the dashboard's "Refresh all" like every view tile.
  */
 
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useSelector } from 'react-redux'
-import { PROJECT_OVERVIEW } from '@/lib/api'
-import { useViewRefreshNonce } from '@/lib/viewRefreshBus'
+import { PROJECT_OVERVIEW, withSignal } from '@/lib/api'
+import { viewDataKeys } from '@/lib/queries/viewData'
 import type { RootState } from '@/store'
 
 function formatVisitors(value: number): string {
@@ -23,35 +23,21 @@ function formatRevenue(value: number): string {
 export function useWorkspaceTotals() {
   const dateFrom = useSelector((s: RootState) => s.ui.globalDateFrom)
   const dateTo = useSelector((s: RootState) => s.ui.globalDateTo)
-  const refreshNonce = useViewRefreshNonce()
 
-  const [revenueLabel, setRevenueLabel] = useState('$XXX')
-  const [visitorsLabel, setVisitorsLabel] = useState('XXX')
-  const [loading, setLoading] = useState(true)
+  const query = useQuery({
+    queryKey: viewDataKeys.workspaceTotals(dateFrom, dateTo),
+    queryFn: ({ signal }) =>
+      withSignal(signal, () => PROJECT_OVERVIEW.getWorkspaceTotals(dateFrom, dateTo)),
+  })
 
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-
-    PROJECT_OVERVIEW.getWorkspaceTotals(dateFrom, dateTo)
-      .then(res => {
-        if (cancelled) return
-        setRevenueLabel(formatRevenue(res.totalRevenue))
-        setVisitorsLabel(formatVisitors(res.totalVisitors))
-      })
-      .catch(() => {
-        if (cancelled) return
-        setRevenueLabel('$0')
-        setVisitorsLabel('0')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
+  if (query.data) {
+    return {
+      revenueLabel: formatRevenue(query.data.totalRevenue),
+      visitorsLabel: formatVisitors(query.data.totalVisitors),
+      loading: query.isFetching,
     }
-  }, [dateFrom, dateTo, refreshNonce])
-
-  return { revenueLabel, visitorsLabel, loading }
+  }
+  if (query.isError) return { revenueLabel: '$0', visitorsLabel: '0', loading: query.isFetching }
+  // Placeholder labels while the first fetch runs.
+  return { revenueLabel: '$XXX', visitorsLabel: 'XXX', loading: true }
 }

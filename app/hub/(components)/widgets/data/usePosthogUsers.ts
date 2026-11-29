@@ -41,7 +41,7 @@ export function usePosthogUsers(
         ).then(res => (res.unavailable ? [] : res.users))
     : null
 
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('posthog-users', fetcher, [
     view.connectionId,
     view.id,
     dateFrom,

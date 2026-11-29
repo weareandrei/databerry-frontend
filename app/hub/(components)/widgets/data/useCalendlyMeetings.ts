@@ -35,7 +35,7 @@ export function useCalendlyMeetings(
           .then(res => res.meetings)
     : null
 
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('calendly-meetings', fetcher, [
     view.connectionId,
     view.type,
     dateFrom,

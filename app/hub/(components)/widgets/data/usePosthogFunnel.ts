@@ -42,7 +42,7 @@ export function usePosthogFunnel(
         ).then(res => (res.unavailable ? [] : res.steps))
     : null
 
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('posthog-funnel', fetcher, [
     view.connectionId,
     view.id,
     dateFrom,

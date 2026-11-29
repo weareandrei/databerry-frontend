@@ -54,7 +54,7 @@ export function usePosthogRetention(
         }))
     : null
 
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('posthog-retention', fetcher, [
     view.connectionId,
     view.id,
     dateFrom,

@@ -20,10 +20,15 @@
  * the same `<OverviewChartWidget>` with static mock data instead of
  * a network fetch — the chart component reads everything via props
  * and is provider-free.
+ *
+ * Backed by the shared query cache (`viewDataKeys.overviewChart`): the
+ * project chart, a pinned copy and the home mini card for the same
+ * project + range + metrics share one request.
  */
-import { useEffect, useState } from 'react'
-import { PROJECT_OVERVIEW, type OverviewChartResponse } from '@/lib/api'
-import { useViewRefreshNonce } from '@/lib/viewRefreshBus'
+import { useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { PROJECT_OVERVIEW, withSignal, type OverviewChartResponse } from '@/lib/api'
+import { viewDataKeys } from '@/lib/queries/viewData'
 import type {
   OverviewPrimaryMetric,
   OverviewSecondaryMetric,
@@ -46,67 +51,68 @@ interface UseOverviewChartDataOpts {
   secondaryMetric: OverviewSecondaryMetric
 }
 
+/**
+ * Empty primary → nothing to fetch. Synthesize the same shape the backend
+ * returns for a missing traffic provider so the chart renders its "connect
+ * an analytics tool" empty state instead of a perpetual loading skeleton.
+ * Picking any metric from the dropdown flips `primaryMetric` and fetches
+ * normally.
+ */
+const NO_PRIMARY_CHART: OverviewChartResponse = {
+  buckets: [],
+  totalPrimary: 0,
+  totalSecondary: null,
+  primaryUnavailable: true,
+  trafficProvider: null,
+}
+
 export function useOverviewChartData(
   projectId: string,
   opts: UseOverviewChartDataOpts,
 ): OverviewChartDataResource {
   const { dateFrom, dateTo, mode, primaryMetric, secondaryMetric } = opts
-  const [chart, setChart] = useState<OverviewChartResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshTick, setRefreshTick] = useState(0)
-  const globalRefreshNonce = useViewRefreshNonce()
 
-  useEffect(() => {
-    let cancelled = false
-
-    // Empty primary → nothing to fetch. Synthesize the same shape
-    // the backend returns for a missing traffic provider so the
-    // chart renders its "connect an analytics tool" empty state
-    // instead of a perpetual loading skeleton. Picking any metric
-    // from the dropdown flips `primaryMetric` and fetches normally.
-    if (primaryMetric === null) {
-      setChart({
-        buckets: [],
-        totalPrimary: 0,
-        totalSecondary: null,
-        primaryUnavailable: true,
-        trafficProvider: null,
-      })
-      setLoading(false)
-      setError(null)
-      return
-    }
-
-    setLoading(true)
-    setError(null)
-    PROJECT_OVERVIEW.getChart(
+  const query = useQuery({
+    queryKey: viewDataKeys.overviewChart({
       projectId,
       dateFrom,
       dateTo,
       mode,
-      primaryMetric,
+      primaryMetric: primaryMetric ?? 'none',
       secondaryMetric,
-    )
-      .then(chartRes => {
-        if (!cancelled) setChart(chartRes)
-      })
-      .catch(err => {
-        if (!cancelled)
-          setError(err instanceof Error ? err.message : 'Failed to load overview')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [projectId, dateFrom, dateTo, mode, primaryMetric, secondaryMetric, refreshTick, globalRefreshNonce])
+    }),
+    queryFn: ({ signal }) =>
+      withSignal(signal, () =>
+        PROJECT_OVERVIEW.getChart(
+          projectId,
+          dateFrom,
+          dateTo,
+          mode,
+          primaryMetric!,
+          secondaryMetric,
+        ),
+      ),
+    enabled: primaryMetric !== null,
+  })
+
+  const { refetch } = query
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  if (primaryMetric === null) {
+    return { chart: NO_PRIMARY_CHART, loading: false, error: null, refresh }
+  }
 
   return {
-    chart,
-    loading,
-    error,
-    refresh: () => setRefreshTick(t => t + 1),
+    chart: query.data ?? null,
+    loading: query.isFetching,
+    error:
+      query.error && !query.isFetching
+        ? query.error instanceof Error
+          ? query.error.message
+          : 'Failed to load overview'
+        : null,
+    refresh,
   }
 }

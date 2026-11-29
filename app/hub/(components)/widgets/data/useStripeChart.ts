@@ -107,7 +107,7 @@ export function useStripeChart(
   // so the hook stayed on the previous render's `fetcher = null`
   // result and the chart kept rendering "no data" until the next
   // hard page reload.
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('stripe-chart', fetcher, [
     view.connectionId,
     view.type,
     dateFrom,

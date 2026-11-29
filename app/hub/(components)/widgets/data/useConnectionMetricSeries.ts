@@ -27,9 +27,9 @@
  * sub-flow inside the dropdown.
  */
 
-import { useEffect, useState } from 'react'
-import { ALGORITHM } from '@/lib/api'
-import { useViewRefreshNonce } from '@/lib/viewRefreshBus'
+import { useQuery } from '@tanstack/react-query'
+import { ALGORITHM, withSignal } from '@/lib/api'
+import { viewDataKeys } from '@/lib/queries/viewData'
 import type { ConnectionMetricRef } from '@/types/widget'
 
 /**
@@ -71,117 +71,95 @@ interface Opts {
   enabled?: boolean
 }
 
+/**
+ * Route by provider. Stripe Connect and Stripe Manual share the same
+ * chart endpoint — both stored under `connections_stripe*` and surfaced
+ * via `/stripe/views/chart-data`. PostHog uses the dedicated
+ * `event-chart-data` endpoint which takes the event name directly (no
+ * stored viewId needed for an ad-hoc cascade pick); the `eventName` on
+ * the metric ref is filled by `<PosthogEventPickerDialog>` before the ref
+ * is committed.
+ */
+async function fetchSeries(
+  metric: ConnectionMetricRef,
+  dateFrom: string,
+  dateTo: string,
+  mode: 'daily' | 'weekly' | 'monthly',
+  tz: string | null,
+): Promise<ConnectionSeriesPoint[]> {
+  let res: { points: { label: string; value: number }[]; unavailable?: boolean }
+  if (metric.connectionType === 'google_analytics') {
+    res = await ALGORITHM.getGoogleAnalyticsChartData(
+      metric.connectionId,
+      metric.viewType,
+      dateFrom,
+      dateTo,
+      mode,
+      tz,
+    )
+  } else if (metric.connectionType === 'posthog') {
+    if (!metric.eventName) {
+      // The picker dialog should always set this before persisting the
+      // ref — if we get here, something committed an incomplete ref.
+      // Surface as error so the chart shows a clear "no overlay" state
+      // rather than rendering an empty line.
+      throw new Error('PostHog metric is missing its event name — re-pick it from the dropdown.')
+    }
+    res = await ALGORITHM.getPosthogEventChartData(
+      metric.connectionId,
+      metric.eventName,
+      dateFrom,
+      dateTo,
+      mode,
+      tz,
+    )
+  } else {
+    res = await ALGORITHM.getStripeManualChartData(
+      metric.connectionId,
+      metric.viewType,
+      dateFrom,
+      dateTo,
+      mode,
+      tz,
+    )
+  }
+
+  // GA's response includes an `unavailable: true` soft-failure signal
+  // (e.g. property scope revoked); Stripe's doesn't.
+  if (res.unavailable) return []
+  // Stripe currency metrics arrive in cents; convert here so downstream
+  // display logic (which assumes dollars) renders correctly. See
+  // STRIPE_CENTS_VIEW_TYPES at the top.
+  const needsCentsConversion =
+    (metric.connectionType === 'stripe' || metric.connectionType === 'stripe_manual') &&
+    STRIPE_CENTS_VIEW_TYPES.has(metric.viewType)
+  return needsCentsConversion ? res.points.map(p => ({ ...p, value: p.value / 100 })) : res.points
+}
+
 export function useConnectionMetricSeries(opts: Opts): ConnectionSeriesResource {
   const { metric, dateFrom, dateTo, mode, tz = null, enabled = true } = opts
-  const [points, setPoints] = useState<ConnectionSeriesPoint[] | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const globalRefreshNonce = useViewRefreshNonce()
 
-  // Serialise the metric ref for the deps array — the object itself
-  // changes identity every render and would trigger an infinite
-  // re-fetch loop. Stringification is cheap (refs are tiny).
-  const metricKey = metric ? JSON.stringify(metric) : null
+  // Serialise the metric ref for the query key — refs are tiny, and the
+  // object itself changes identity every render.
+  const metricKey = metric ? JSON.stringify(metric) : 'none'
+  const active = enabled && !!metric
 
-  useEffect(() => {
-    if (!enabled || !metric) {
-      setPoints(null)
-      setLoading(false)
-      setError(null)
-      return
-    }
+  const query = useQuery({
+    queryKey: viewDataKeys.connectionSeries({ metricKey, dateFrom, dateTo, mode, tz }),
+    queryFn: ({ signal }) =>
+      withSignal(signal, () => fetchSeries(metric!, dateFrom, dateTo, mode, tz)),
+    enabled: active,
+  })
 
-    let cancelled = false
-    setLoading(true)
-    setError(null)
-
-    // Route by provider. Stripe Connect and Stripe Manual share the
-    // same chart endpoint — both stored under `connections_stripe*`
-    // and surfaced via `/stripe/views/chart-data`. PostHog uses the
-    // dedicated `event-chart-data` endpoint which takes the event
-    // name directly (no stored viewId needed for an ad-hoc cascade
-    // pick); the `eventName` on the metric ref is filled by
-    // `<PosthogEventPickerDialog>` before the ref is committed.
-    let promise: Promise<{ points: { label: string; value: number }[] }>
-    if (metric.connectionType === 'google_analytics') {
-      promise = ALGORITHM.getGoogleAnalyticsChartData(
-        metric.connectionId,
-        metric.viewType,
-        dateFrom,
-        dateTo,
-        mode,
-        tz,
-      )
-    } else if (metric.connectionType === 'posthog') {
-      if (!metric.eventName) {
-        // The picker dialog should always set this before persisting
-        // the ref — if we get here, something committed an
-        // incomplete ref. Surface as error so the chart shows a clear
-        // "no overlay" state rather than rendering an empty line.
-        setPoints(null)
-        setLoading(false)
-        setError('PostHog metric is missing its event name — re-pick it from the dropdown.')
-        return
-      }
-      promise = ALGORITHM.getPosthogEventChartData(
-        metric.connectionId,
-        metric.eventName,
-        dateFrom,
-        dateTo,
-        mode,
-        tz,
-      )
-    } else {
-      promise = ALGORITHM.getStripeManualChartData(
-        metric.connectionId,
-        metric.viewType,
-        dateFrom,
-        dateTo,
-        mode,
-        tz,
-      )
-    }
-
-    promise
-      .then(res => {
-        if (cancelled) return
-        // GA's response includes an `unavailable: true` soft-failure
-        // signal (e.g. property scope revoked); Stripe's doesn't.
-        // Cast through `unknown` because only one of the two
-        // promise branches has that field — TS narrows the union to
-        // the lowest common denominator.
-        const maybeUnavailable = (res as { unavailable?: boolean }).unavailable
-        if (maybeUnavailable) {
-          setPoints([])
-          return
-        }
-        // Stripe currency metrics arrive in cents; convert here so
-        // downstream display logic (which assumes dollars) renders
-        // correctly. See STRIPE_CENTS_VIEW_TYPES at the top.
-        const needsCentsConversion =
-          (metric.connectionType === 'stripe' ||
-            metric.connectionType === 'stripe_manual') &&
-          STRIPE_CENTS_VIEW_TYPES.has(metric.viewType)
-        if (needsCentsConversion) {
-          setPoints(res.points.map(p => ({ ...p, value: p.value / 100 })))
-        } else {
-          setPoints(res.points)
-        }
-      })
-      .catch(err => {
-        if (cancelled) return
-        setError(err instanceof Error ? err.message : 'Failed to fetch metric')
-        setPoints(null)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metricKey, dateFrom, dateTo, mode, tz, enabled, globalRefreshNonce])
-
-  return { points, loading, error }
+  if (!active) return { points: null, loading: false, error: null }
+  const failed = query.isError && !query.isFetching
+  return {
+    points: failed ? null : (query.data ?? null),
+    loading: query.isFetching,
+    error: failed
+      ? query.error instanceof Error
+        ? query.error.message
+        : 'Failed to fetch metric'
+      : null,
+  }
 }

@@ -56,7 +56,7 @@ export function useSentryIssues(
         )
     : null
 
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('sentry-issues', fetcher, [
     view.connectionId,
     view.type,
     period,

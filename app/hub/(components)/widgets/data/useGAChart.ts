@@ -81,7 +81,7 @@ export function useGAChart(view: Widget, options: GAChartOptions = {}): GAChartR
   // and the hook would stay on the previous render's `fetcher = null`
   // result — chart renders "no data" until a hard reload re-mounts
   // it with displayMode already 'chart'.
-  const { data, loading, error, refresh } = useViewResource(fetcher, [
+  const { data, loading, error, refresh } = useViewResource('ga-chart', fetcher, [
     view.connectionId,
     view.type,
     dateFrom,
