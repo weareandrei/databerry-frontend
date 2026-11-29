@@ -3,6 +3,18 @@ import type { NextConfig } from "next";
 const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com'
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      // Legacy plural folder URLs → the singular `folder` route. Done here
+      // rather than in a client page so it's one server hop, not a render +
+      // `router.replace`. Temporary (307) so browsers don't cache it forever.
+      {
+        source: '/hub/project/:projectId/folders/:folderId',
+        destination: '/hub/project/:projectId/folder/:folderId',
+        permanent: false,
+      },
+    ]
+  },
   async rewrites() {
     return [
       {
