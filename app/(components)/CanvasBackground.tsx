@@ -1,47 +1,12 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { ShaderGradientCanvas, ShaderGradient } from '@shadergradient/react'
+import dynamic from 'next/dynamic'
 
-const GradientProps = {
-  animate: 'on',
-  brightness: 1.2,
-  cAzimuthAngle: 180,
-  cDistance: 2.4,
-  cPolarAngle: 95,
-  cameraZoom: 1,
-  color1: '#ff6a1a',
-  color2: '#c73c00',
-  color3: '#FD4912',
-  destination: 'onCanvas',
-  embedMode: 'off',
-  envPreset: 'city',
-  format: 'gif',
-  fov: 45,
-  frameRate: 10,
-  gizmoHelper: 'hide',
-  grain: 'off',
-  lightType: '3d',
-  pixelDensity: 1,
-  positionX: 0,
-  positionY: -2.1,
-  positionZ: 0,
-  range: 'disabled',
-  rangeEnd: 40,
-  rangeStart: 0,
-  reflection: 0.1,
-  rotationX: 0,
-  rotationY: 0,
-  rotationZ: 225,
-  shader: 'defaults',
-  type: 'waterPlane',
-  uAmplitude: 0,
-  uDensity: 1.8,
-  uFrequency: 5.5,
-  uSpeed: 0.2,
-  uStrength: 3,
-  uTime: 0.2,
-  wireframe: false,
-} as any
+// Client-only and code-split: the shader pulls in three.js, which is heavy
+// and useless during SSR. Until it arrives the static gradient below shows.
+const ShaderGradientLayer = dynamic(() => import('./ShaderGradientLayer'), {
+  ssr: false,
+})
 
 /**
  * Sections that let this fixed backdrop show through mark themselves with
@@ -60,11 +25,7 @@ export function CanvasBackground() {
     // The static gradient is what shows while the shader is stopped or
     // still starting up — same three colours, so the swap is not a flash.
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[linear-gradient(135deg,#ff6a1a_0%,#FD4912_55%,#c73c00_100%)]">
-      {visible && (
-        <ShaderGradientCanvas style={{ width: '100%', height: '100%' }} pixelDensity={1.5} fov={45}>
-          <ShaderGradient {...GradientProps} />
-        </ShaderGradientCanvas>
-      )}
+      {visible && <ShaderGradientLayer />}
     </div>
   )
 }

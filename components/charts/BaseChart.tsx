@@ -1,11 +1,39 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { BarChart, FunnelChart as EchartsFunnelChart, LineChart } from 'echarts/charts'
+import {
+  AxisPointerComponent,
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TooltipComponent,
+} from 'echarts/components'
+import { LabelLayout } from 'echarts/features'
+import { SVGRenderer } from 'echarts/renderers'
 import type { ECharts, EChartsOption } from 'echarts'
 import { cn } from '@/lib/utils'
 import { mergeChartOptions } from './chartTheme'
 import type { BaseChartProps } from './types'
+
+// Tree-shaken ECharts: register only what our charts use instead of the
+// full `echarts` bundle. Series in use: bar, line (SimpleChart, MixedChart,
+// OverviewChart, agent-chat renderables) and funnel (FunnelChart). Adding a
+// new series type or option component (dataZoom, markArea, title, …)
+// means registering it here too, or ECharts silently skips it.
+echarts.use([
+  BarChart,
+  LineChart,
+  EchartsFunnelChart,
+  GridComponent,
+  TooltipComponent,
+  AxisPointerComponent,
+  LegendComponent,
+  MarkLineComponent,
+  LabelLayout,
+  SVGRenderer,
+])
 
 export function BaseChart({
   option,

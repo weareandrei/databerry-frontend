@@ -2,8 +2,17 @@
 import { useRef, useEffect, useState } from 'react'
 import { motion, useScroll, useTransform, easeOut } from 'framer-motion'
 import Image from 'next/image'
+import dynamic from 'next/dynamic'
 import { CtaButton } from '@/components/ui/CtaButton'
-import InteractableDemo from '@/app/(components)/InteractableDemo/InteractableDemo'
+
+// Client-only and code-split: the demo renders real hub tiles (echarts and
+// all), which would otherwise land in the landing page's first bundle. The
+// placeholder fills the same fixed-height body box the demo does (see
+// `DemoCard`), so the card's measured height doesn't change when it swaps in.
+const InteractableDemo = dynamic(
+  () => import('@/app/(components)/InteractableDemo/InteractableDemo'),
+  { ssr: false, loading: () => <div className="h-full w-full bg-surface" aria-hidden /> },
+)
 
 /** Scale the card settles at once docked — the demo runs slightly under
  *  true CSS size so the denser hub UI fits the landing card. */
