@@ -32,6 +32,7 @@ import { FilteredPointerSensor } from '@/app/hub/(components)/widgets/(component
 import { SortableTile } from '@/app/hub/(components)/widgets/(components)/dnd/SortableTile'
 import { OverviewChartWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewChartWidgetConnected'
 import { OverviewSourcesWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewSourcesWidgetConnected'
+import { WidgetTileBoundary } from '@/app/hub/(components)/widgets/(components)/WidgetTileBoundary'
 import { ProjectUsersWidget } from '@/app/hub/(components)/widgets/users/ProjectUsersWidget'
 import {
   WidePosthogWidgetRenderer,
@@ -226,7 +227,9 @@ export function WidgetsGrid({
             >
               {dispatchTiles.map(view => (
                 <SortableTile key={view.id} id={view.id} className={tileWrapperClass(view)}>
-                  {renderTileBody(view)}
+                  <WidgetTileBoundary resetKeys={[view.id, dateFrom, dateTo]}>
+                    {renderTileBody(view)}
+                  </WidgetTileBoundary>
                 </SortableTile>
               ))}
             </SortableContext>
@@ -235,7 +238,9 @@ export function WidgetsGrid({
           // Auto-positioned: same cells, no drag wrappers.
           dispatchTiles.map(view => (
             <div key={view.id} className={tileWrapperClass(view)}>
-              {renderTileBody(view)}
+              <WidgetTileBoundary resetKeys={[view.id, dateFrom, dateTo]}>
+                {renderTileBody(view)}
+              </WidgetTileBoundary>
             </div>
           ))
         )}
@@ -287,28 +292,32 @@ export function OverviewComposite({
     <div className={PROJECT_OVERVIEW_LAYOUT_GRID}>
       <div className={PROJECT_OVERVIEW_CHART_PANE}>
         <div className="flex min-h-0 flex-1 flex-col">
-          <OverviewChartWidgetConnected
-            view={chartView}
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-            mode={mode}
-            onUntrack={() => handleUntrack(chartView.id)}
-            externalHoveredSourceKey={hoveredSourceKey}
-            hiddenSourceKeys={hiddenSourceKeys}
-          />
+          <WidgetTileBoundary resetKeys={[chartView.id, dateFrom, dateTo]}>
+            <OverviewChartWidgetConnected
+              view={chartView}
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              mode={mode}
+              onUntrack={() => handleUntrack(chartView.id)}
+              externalHoveredSourceKey={hoveredSourceKey}
+              hiddenSourceKeys={hiddenSourceKeys}
+            />
+          </WidgetTileBoundary>
         </div>
       </div>
       <div className={PROJECT_OVERVIEW_SOURCES_PANE}>
         <div className="flex min-h-0 flex-1 flex-col">
-          <OverviewSourcesWidgetConnected
-            view={sourcesView}
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-            onUntrack={() => handleUntrack(sourcesView.id)}
-            onSourceHover={setHoveredSourceKey}
-            hiddenSourceKeys={hiddenSourceKeys}
-            onSourceToggle={handleSourceToggle}
-          />
+          <WidgetTileBoundary resetKeys={[sourcesView.id, dateFrom, dateTo]}>
+            <OverviewSourcesWidgetConnected
+              view={sourcesView}
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              onUntrack={() => handleUntrack(sourcesView.id)}
+              onSourceHover={setHoveredSourceKey}
+              hiddenSourceKeys={hiddenSourceKeys}
+              onSourceToggle={handleSourceToggle}
+            />
+          </WidgetTileBoundary>
         </div>
       </div>
     </div>

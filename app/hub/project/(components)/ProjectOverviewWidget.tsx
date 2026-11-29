@@ -3,6 +3,7 @@
 import { OverviewComposite } from '@/app/hub/(components)/views/WidgetsView'
 import { ViewWrapper } from '@/app/hub/(components)/views/ViewWrapper'
 import { OverviewChartWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewChartWidgetConnected'
+import { WidgetTileBoundary } from '@/app/hub/(components)/widgets/(components)/WidgetTileBoundary'
 import {
   PROJECT_OVERVIEW_CHART_PANE,
   PROJECT_OVERVIEW_LAYOUT_GRID,
@@ -52,14 +53,16 @@ export function ProjectOverviewWidget({
       ) : chartOnly ? (
         chartView && (
           <div className={PROJECT_OVERVIEW_CHART_PANE}>
-            <OverviewChartWidgetConnected
-              view={chartView}
-              dateFrom={dateFrom}
-              dateTo={dateTo}
-              mode={mode}
-              onUntrack={() => onUntrack(chartView.id)}
-              fillHeight={false}
-            />
+            <WidgetTileBoundary resetKeys={[chartView.id, dateFrom, dateTo]}>
+              <OverviewChartWidgetConnected
+                view={chartView}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                mode={mode}
+                onUntrack={() => onUntrack(chartView.id)}
+                fillHeight={false}
+              />
+            </WidgetTileBoundary>
           </div>
         )
       ) : (

@@ -35,7 +35,8 @@
  * throw in them is a real bug we want to see, not silently swallow.
  */
 
-import { Component, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 
 interface DemoErrorBoundaryProps {
   /**
@@ -48,55 +49,16 @@ interface DemoErrorBoundaryProps {
   children: ReactNode
 }
 
-interface DemoErrorBoundaryState {
-  /**
-   * Render-suppression flag. While true the boundary returns `null`
-   * for ONE render cycle, which lets React unmount the failing
-   * subtree cleanly. Flipped back to false on the next microtask
-   * inside `componentDidCatch`, so the next render re-mounts the
-   * children with fresh local state — including the state that
-   * caused the throw in the first place (e.g. `reassignOpen=true`
-   * → after remount → `reassignOpen=false`, no re-throw).
-   */
-  hasError: boolean
-}
-
-export class DemoErrorBoundary extends Component<
-  DemoErrorBoundaryProps,
-  DemoErrorBoundaryState
-> {
-  state: DemoErrorBoundaryState = { hasError: false }
-
-  /**
-   * React calls this synchronously during the render that threw,
-   * before unmounting the subtree. We use it only to flip the flag
-   * so `render()` returns null on the next pass. No side effects
-   * here — those go in `componentDidCatch`.
-   */
-  static getDerivedStateFromError(): DemoErrorBoundaryState {
-    return { hasError: true }
-  }
-
-  /**
-   * Fires after the failed render. By the time this runs, React
-   * has already unmounted the subtree and replaced it with our
-   * null render. We:
-   *   1. Forward the error to the parent so it can pop the demo
-   *      notice (`showNotice('not available in demo')`).
-   *   2. Queue a microtask that flips `hasError` back to false,
-   *      causing the next render to re-mount the children fresh.
-   *      `queueMicrotask` instead of `setState` directly because
-   *      React forbids setState calls during commit phase that
-   *      would cause infinite loops — the microtask defers the
-   *      flip past commit, into the next event-loop tick.
-   */
-  componentDidCatch(error: Error): void {
-    this.props.onError(error)
-    queueMicrotask(() => this.setState({ hasError: false }))
-  }
-
-  render(): ReactNode {
-    if (this.state.hasError) return null
-    return this.props.children
-  }
-}
+/**
+ * Thin wrapper over the shared `<ErrorBoundary>` in `autoReset` mode:
+ * it renders `null` for one cycle (unmounting the failing subtree),
+ * then re-mounts the children on the next microtask with fresh local
+ * state — including the state that caused the throw (e.g.
+ * `reassignOpen=true` → after remount → `reassignOpen=false`, no
+ * re-throw).
+ */
+export const DemoErrorBoundary = ({ onError, children }: DemoErrorBoundaryProps) => (
+  <ErrorBoundary autoReset onError={onError}>
+    {children}
+  </ErrorBoundary>
+)

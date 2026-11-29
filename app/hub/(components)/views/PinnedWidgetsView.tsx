@@ -9,6 +9,7 @@ import { getHomeProjectSections } from '@/app/hub/home/(components)/homeProjectS
 import { projectDisplayLabel } from '@/app/hub/project/(components)/projectViewUtils'
 import { OverviewChartWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewChartWidgetConnected'
 import { OverviewSourcesWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewSourcesWidgetConnected'
+import { WidgetTileBoundary } from '@/app/hub/(components)/widgets/(components)/WidgetTileBoundary'
 import {
   WidePosthogWidgetRenderer,
   isWidePosthogView,
@@ -72,38 +73,47 @@ function PinnedCompositesLane({
               key={group.projectId}
               className="grid grid-cols-1 xl:grid-cols-[5fr_2fr] gap-4"
             >
-              <OverviewChartWidgetConnected
+              <WidgetTileBoundary
                 key={group.chart!.id}
-                view={group.chart!}
-                dateFrom={dateFrom}
-                dateTo={dateTo}
-                mode={mode}
-                projectName={projectName}
-                onPin={onUnpin}
-              />
-              <OverviewSourcesWidgetConnected
+                resetKeys={[group.chart!.id, dateFrom, dateTo]}
+              >
+                <OverviewChartWidgetConnected
+                  view={group.chart!}
+                  dateFrom={dateFrom}
+                  dateTo={dateTo}
+                  mode={mode}
+                  projectName={projectName}
+                  onPin={onUnpin}
+                />
+              </WidgetTileBoundary>
+              <WidgetTileBoundary
                 key={group.sources!.id}
-                view={group.sources!}
-                dateFrom={dateFrom}
-                dateTo={dateTo}
-                projectName={projectName}
-                onPin={onUnpin}
-              />
+                resetKeys={[group.sources!.id, dateFrom, dateTo]}
+              >
+                <OverviewSourcesWidgetConnected
+                  view={group.sources!}
+                  dateFrom={dateFrom}
+                  dateTo={dateTo}
+                  projectName={projectName}
+                  onPin={onUnpin}
+                />
+              </WidgetTileBoundary>
             </div>
           )
         }
         // Standalone Chart — full row width.
         if (group.chart) {
           return (
-            <OverviewChartWidgetConnected
-              key={group.chart.id}
-              view={group.chart}
-              dateFrom={dateFrom}
-              dateTo={dateTo}
-              mode={mode}
-              projectName={projectName}
-              onPin={onUnpin}
-            />
+            <WidgetTileBoundary key={group.chart.id} resetKeys={[group.chart.id, dateFrom, dateTo]}>
+              <OverviewChartWidgetConnected
+                view={group.chart}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                mode={mode}
+                projectName={projectName}
+                onPin={onUnpin}
+              />
+            </WidgetTileBoundary>
           )
         }
         // Standalone Sources — left-aligned, capped at the paired-state
@@ -113,14 +123,18 @@ function PinnedCompositesLane({
             key={group.projectId}
             className="w-full xl:max-w-[28%] xl:min-w-[300px]"
           >
-            <OverviewSourcesWidgetConnected
+            <WidgetTileBoundary
               key={group.sources!.id}
-              view={group.sources!}
-              dateFrom={dateFrom}
-              dateTo={dateTo}
-              projectName={projectName}
-              onPin={onUnpin}
-            />
+              resetKeys={[group.sources!.id, dateFrom, dateTo]}
+            >
+              <OverviewSourcesWidgetConnected
+                view={group.sources!}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                projectName={projectName}
+                onPin={onUnpin}
+              />
+            </WidgetTileBoundary>
           </div>
         )
       })}
@@ -223,15 +237,16 @@ export function PinnedWidgetsGrid({
           }
         >
           {customCharts.map(pin => (
-            <OverviewChartWidgetConnected
-              key={pin.id}
-              view={pin}
-              dateFrom={dateFrom}
-              dateTo={dateTo}
-              mode={mode}
-              projectName={projectNameOf(pin)}
-              onPin={unpinView}
-            />
+            <WidgetTileBoundary key={pin.id} resetKeys={[pin.id, dateFrom, dateTo]}>
+              <OverviewChartWidgetConnected
+                view={pin}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                mode={mode}
+                projectName={projectNameOf(pin)}
+                onPin={unpinView}
+              />
+            </WidgetTileBoundary>
           ))}
         </div>
       )}
@@ -239,16 +254,17 @@ export function PinnedWidgetsGrid({
       {widePosthog.length > 0 && (
         <div className="flex flex-col gap-4">
           {widePosthog.map(pin => (
-            <WidePosthogWidgetRenderer
-              key={pin.id}
-              view={pin}
-              projectName={projectNameOf(pin)}
-              dateFrom={dateFrom}
-              dateTo={dateTo}
-              pinned
-              onPin={unpinView}
-              onConnectionAssigned={onConnectionAssigned}
-            />
+            <WidgetTileBoundary key={pin.id} resetKeys={[pin.id, dateFrom, dateTo]}>
+              <WidePosthogWidgetRenderer
+                view={pin}
+                projectName={projectNameOf(pin)}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                pinned
+                onPin={unpinView}
+                onConnectionAssigned={onConnectionAssigned}
+              />
+            </WidgetTileBoundary>
           ))}
         </div>
       )}
@@ -268,17 +284,19 @@ export function PinnedWidgetsGrid({
         >
           {regular.map(pin => (
             <div key={pin.id} className={pinnedTileWrapperClass(pin, stackTiles)}>
-              <WidgetRenderer
-                view={pin}
-                isRange={isRange}
-                dateFrom={dateFrom}
-                dateTo={dateTo}
-                mode={mode}
-                tz={tz}
-                onPin={unpinView}
-                onConnectionAssigned={onConnectionAssigned}
-                forcePinned
-              />
+              <WidgetTileBoundary resetKeys={[pin.id, dateFrom, dateTo]}>
+                <WidgetRenderer
+                  view={pin}
+                  isRange={isRange}
+                  dateFrom={dateFrom}
+                  dateTo={dateTo}
+                  mode={mode}
+                  tz={tz}
+                  onPin={unpinView}
+                  onConnectionAssigned={onConnectionAssigned}
+                  forcePinned
+                />
+              </WidgetTileBoundary>
             </div>
           ))}
         </div>
