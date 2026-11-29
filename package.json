@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "format": "prettier --write \"src/**/*.{ts,tsx}\""
+    "format": "prettier --write \"{app,components,constants,contexts,hooks,lib,store,types,utils}/**/*.{ts,tsx}\" \"*.ts\""
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",
@@ -34,17 +34,13 @@
     "framer-motion": "^12.38.0",
     "lucide-react": "^1.7.0",
     "next": "16.2.1",
-    "next-themes": "^0.4.6",
     "posthog-js": "^1.369.5",
     "react": "19.2.4",
-    "react-archer": "^4.4.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "19.2.4",
-    "react-is": "^19.2.4",
     "react-markdown": "^10.1.0",
     "react-redux": "^9.2.0",
     "react-xarrows": "^2.0.2",
-    "shadcn": "^4.1.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.5.0",
     "three": "^0.183.2",
@@ -63,6 +59,7 @@
     "@types/three": "^0.183.1",
     "@types/uuid": "^10.0.0",
     "prettier": "^3.8.1",
+    "shadcn": "^4.1.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

@@ -20,7 +20,7 @@
  * (`isCalendlyMeetingsListView`, `isStripeTopCustomersView`,
  * `isListView`) live alongside the renderer and are exported
  * for any caller that needs to *partition* views by lane (e.g.
- * `ProjectBodyViews` filters out wide-PostHog + composite-
+ * `WidgetsView` filters out wide-PostHog + composite-
  * overview views before handing what remains to this
  * dispatcher).
  *

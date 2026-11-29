@@ -427,8 +427,6 @@ export const ALGORITHM = {
 
   getFolders: () => apiFetch<Folder[]>('/folders'),
 
-  getFolderById: (folderId: string) => apiFetch<Folder>(`/folders/${folderId}`),
-
   createFolder: (body: { name: string; parentId: string | null; projectId: string }) =>
     apiFetch<Folder>('/folders', { method: 'POST', body: JSON.stringify(body) }),
 

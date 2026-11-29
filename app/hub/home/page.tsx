@@ -13,8 +13,7 @@
  *
  * Gone from this page (moved, not lost):
  *   - The Dashboard/Agent toggle — replaced by the launcher + the
- *     dedicated agent routes. (The `DashboardAgentSwitch` component
- *     file survives because the landing-page demo still renders it.)
+ *     dedicated agent routes.
  *   - The all-projects grid — projects now live at
  *     `/hub/project/[id]`, reached via the icon rail.
  */

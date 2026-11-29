@@ -161,7 +161,7 @@ export function getViewSizing(
 // 64-px rail + 240-px sidebar), so viewport breakpoints made it think
 // it was "small" and stack tiles 1-per-row even when 2 obviously fit.
 // `@`-prefixed variants size against the grid's OWN width (its
-// `@container` wrapper in `ProjectBodyViews`), so the column count
+// `@container` wrapper in `WidgetsGrid`), so the column count
 // tracks the real available space — and it Just Works for the wider
 // home/pinned columns too, no per-surface tuning. Breakpoints must
 // match `PROJECT_GRID_CONTAINER_CLASS` below (e.g. a 2-col tile turns
@@ -223,7 +223,7 @@ export function cellSpanClasses(span: CellSpan): string {
  * ≥384px (mobile has no sidebar, so the body is nearly full-bleed and
  * would otherwise pack two value tiles per row).
  *
- * The grid must sit inside an `@container` (see `ProjectBodyViews`)
+ * The grid must sit inside an `@container` (see `WidgetsGrid`)
  * for the `@` variants to resolve. Past 6 cols we deliberately stop
  * scaling — the page padding grows instead of producing 150-px tiles
  * that crush their labels.

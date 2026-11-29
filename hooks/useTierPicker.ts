@@ -3,7 +3,7 @@
 /**
  * Tiny pub-sub for opening the global `<TierPickerSheet>` from
  * anywhere in the app. The sheet itself lives inside
- * `<SidebarUserProfile>` (the only thing on-page that "owns" the
+ * the hub `<Sidebar>` (the only thing on-page that "owns" the
  * billing context), but the limit-error toasts need to fire it
  * too without prop-drilling a setter through every callsite.
  *
@@ -32,7 +32,7 @@ export function openTierPicker(): void {
 /**
  * Mounted-only subscription. Registers `handler` on mount,
  * unregisters on unmount. Multiple subscribers are allowed but
- * in practice only `<SidebarUserProfile>` listens.
+ * in practice only the hub `<Sidebar>` listens.
  */
 export function useTierPickerListener(handler: () => void): void {
   useEffect(() => {

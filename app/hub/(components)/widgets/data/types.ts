@@ -27,8 +27,7 @@ export interface PerViewHookOptions {
    * hooks must stay provider-free — the marketing landing page renders
    * `<LiveValueWidget>` etc. outside any Redux Provider, and a `useSelector`
    * call inside a low-level component crashes the whole demo. The
-   * dashboard's page-level callers (`ProjectView`, `PinnedViews`,
-   * folder page) read `state.ui.globalTimeZone` once and pass it in.
+   * dashboard's page-level callers (e.g. `ProjectView`) read `state.ui.globalTimeZone` once and pass it in.
    */
   tz?: string | null
 }

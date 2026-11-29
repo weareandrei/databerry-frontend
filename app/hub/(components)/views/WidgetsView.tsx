@@ -3,14 +3,14 @@
 /**
  * The views tile grid + the standalone overview composite.
  *
- * `<ProjectBodyViews>` renders the uniform tile grid of "every other
+ * `<WidgetsGrid>` renders the uniform tile grid of "every other
  * view" — it ALWAYS excludes the project_overview composite pair
  * (chart + sources), which is rendered separately via the exported
  * `<OverviewComposite>`. Used by:
  *
  *   - `[project]/overview` — the composite lives in its own card
  *     (`<OverviewComposite>`), the rest in a third card
- *     (`<ProjectBodyViews>`, `sortable` ON — the only drag surface)
+ *     (`<WidgetsGrid>`, `sortable` ON — the only drag surface)
  */
 
 import { useState, useCallback } from 'react'

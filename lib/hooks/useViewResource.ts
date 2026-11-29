@@ -7,7 +7,7 @@
  * Before: each per-view fetch (Stripe live-value, Calendly meetings,
  * PostHog funnel, etc.) re-implemented the same `useState/useEffect/
  * setLoading/setError/refreshTick` recipe inline, copy-pasted across
- * `ProjectView.tsx`, `folder/[folderId]/page.tsx`, and `PinnedViews.tsx`.
+ * the project view, the old folder page and the old pinned-views strip.
  *
  * After: each call site is ~5 lines — pass a `fetcher` and a `deps`
  * array, get back `{ data, loading, error, refresh }`. The hook owns
