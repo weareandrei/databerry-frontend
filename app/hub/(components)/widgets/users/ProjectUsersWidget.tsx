@@ -16,7 +16,7 @@
  * PostHog users tile.
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { ArrowsClockwise, User, UsersThree } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { BaseWidget } from '../(components)/BaseWidget'
@@ -26,7 +26,8 @@ import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
 import { FetchErrorBadge } from '../live-value/LiveValueWidget'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { ALGORITHM, type PersonRow } from '@/lib/api'
+import type { PersonRow } from '@/lib/api'
+import { usePeopleList, useSyncPeople } from '@/lib/queries/people'
 import type { Widget } from '@/types/widget'
 
 // Relative-time formatter — same shape as `UsersWidget` so the two
@@ -132,8 +133,8 @@ function PersonSkeletonRowItem() {
 /** Skeleton placeholder rows shown at the top while a resync is incoming. */
 const RESYNC_SKELETON_ROWS = 2
 
-/** Poll cadence while the backend reports `isResyncing`. */
-const RESYNC_POLL_MS = 3000
+/** Rows the tile shows (it used to request exactly this many). */
+const USERS_TILE_LIMIT = 200
 
 interface Props {
   view: Widget
@@ -152,84 +153,55 @@ export function ProjectUsersWidget({
   projectName,
   chromeless = false,
 }: Props) {
-  const [people, setPeople] = useState<PersonRow[] | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-  const [syncing, setSyncing] = useState(false)
-  // True while the backend pulls fresher data in the background — drives
-  // the skeleton top-rows hint + the poll loop below.
-  const [resyncing, setResyncing] = useState(false)
-
+  // Shared per-project people query (`lib/queries/people`) — same cache
+  // as the People page and the sidebar's "Last synced" line, with one
+  // shared quiet poll (no `loading` flip) while the server resyncs.
+  const list = usePeopleList(view.projectId)
+  const syncPeople = useSyncPeople(view.projectId)
+  const syncing = list.syncing
+  const rows = list.data?.people
+  const people = useMemo(() => (rows ? rows.slice(0, USERS_TILE_LIMIT) : null), [rows])
+  const error = list.isError && !list.data
+  const resyncing = list.isResyncing && !error
+  // Manual refresh shows the full skeleton like the old reload did;
+  // background polls don't.
+  const [manualRefreshing, setManualRefreshing] = useState(false)
+  const loading = list.isPending || manualRefreshing
+  const { refetch } = list
   const load = useCallback(async () => {
-    setLoading(true)
-    setError(false)
+    setManualRefreshing(true)
     try {
-      const { people: rows, isResyncing } = await ALGORITHM.getPeople(view.projectId, {
-        limit: 200,
-      })
-      setPeople(rows)
-      setResyncing(isResyncing)
-    } catch {
-      setError(true)
-      setPeople(null)
-      setResyncing(false)
+      await refetch()
     } finally {
-      setLoading(false)
+      setManualRefreshing(false)
     }
-  }, [view.projectId])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  // Poll quietly (no `loading` flip) while the server is still resyncing so
-  // the list stays put and swaps in fresher people until it flips false.
-  useEffect(() => {
-    if (!resyncing) return
-    let cancelled = false
-    const id = setInterval(() => {
-      ALGORITHM.getPeople(view.projectId, { limit: 200 })
-        .then(({ people: rows, isResyncing }) => {
-          if (cancelled) return
-          setPeople(rows)
-          setResyncing(isResyncing)
-        })
-        .catch(() => {})
-    }, RESYNC_POLL_MS)
-    return () => {
-      cancelled = true
-      clearInterval(id)
-    }
-  }, [resyncing, view.projectId])
+  }, [refetch])
 
   /**
    * "Sync people" — pull people from every identity-bearing
-   * connection for this project, then reload the list. Used by both
-   * the empty-state button and the 3-dots menu item. Toasts the
-   * outcome so a long-running sync gives feedback; re-loads on
-   * success so newly-bridged people appear without a manual refresh.
+   * connection for this project; the shared query re-reads the list
+   * afterwards. Used by both the empty-state button and the 3-dots
+   * menu item. Toasts the outcome so a long-running sync gives
+   * feedback.
    */
+  const { mutateAsync: runSync } = syncPeople
   const handleSync = useCallback(async () => {
     if (syncing) return
-    setSyncing(true)
     try {
-      const { processed } = await ALGORITHM.syncPeople(view.projectId)
+      const { processed } = await runSync()
       toast.success(
         processed > 0
           ? `Synced ${processed} ${processed === 1 ? 'person' : 'people'}.`
           : 'Sync complete — no people found in connected platforms yet.',
       )
-      await load()
     } catch (err) {
       toast.error(
         err instanceof Error
           ? `Couldn't sync people — ${err.message}`
           : "Couldn't sync people",
       )
-    } finally {
-      setSyncing(false)
     }
-  }, [syncing, view.projectId, load])
+  }, [syncing, runSync])
 
   return (
     <BaseWidget

@@ -9,7 +9,7 @@ import {
   useTimelineNodes,
   type TimelineZoom,
 } from '@/components/TimelineView'
-import { ALGORITHM } from '@/lib/api'
+import { ALGORITHM, withSignal } from '@/lib/api'
 import type { RootState } from '@/store'
 import type { DateMode } from '@/types/dates'
 import { setGlobalDateMode } from '@/store/slices/uiSlice'
@@ -64,13 +64,18 @@ export function ProjectSessionsTimeline({ projectId }: { projectId: string }) {
     async (ctx: { signal: AbortSignal }) => {
       return fetchProjectSessionNodes(
         async () => {
-          const { people } = await ALGORITHM.getPeople(projectId, {
-            limit: 200,
-            autoResync: false,
-          })
+          // `withSignal` so a superseded load (new range / project)
+          // cancels its in-flight requests instead of just ignoring them.
+          const { people } = await withSignal(ctx.signal, () =>
+            ALGORITHM.getPeople(projectId, {
+              limit: 200,
+              autoResync: false,
+            }),
+          )
           return people
         },
-        personId => ALGORITHM.getPersonEvents(personId, { limit: 200 }),
+        personId =>
+          withSignal(ctx.signal, () => ALGORITHM.getPersonEvents(personId, { limit: 200 })),
         dateFrom,
         dateTo,
         ctx.signal,

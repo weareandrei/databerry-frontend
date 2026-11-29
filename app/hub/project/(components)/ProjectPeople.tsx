@@ -14,7 +14,7 @@
  * that person's event timeline (Stripe charges, PostHog activity, …).
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { PersonAvatar } from './PersonAvatar'
 import { SourceIcon } from '@/app/hub/(components)/widgets/(components)/SourceIcon'
@@ -29,7 +29,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ALGORITHM, type PersonRow } from '@/lib/api'
+import type { PersonRow } from '@/lib/api'
+import { usePeopleList, useSyncPeople } from '@/lib/queries/people'
 import { CountryFlag } from '@/components/CountryFlag'
 import { SearchBar } from '@/components/SearchBar'
 import { PersonEventsSheet } from './PersonEventsSheet'
@@ -64,66 +65,25 @@ function sortByLastSeen(rows: PersonRow[]): PersonRow[] {
   })
 }
 
-/** Poll cadence while the backend reports `isResyncing`. */
-const RESYNC_POLL_MS = 3000
-
+/**
+ * People for the project, from the shared per-project people query
+ * (`lib/queries/people`) — the same cache the Users tile and the sidebar's
+ * "Last synced" line read, with one shared poll while the server resyncs.
+ * Polls never flip `loading`: the table stays on screen (with its skeleton
+ * top-rows) and just swaps in fresher people until `isResyncing` is false.
+ */
 function useProjectPeople(projectId: string) {
-  const [people, setPeople] = useState<PersonRow[] | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [syncing, setSyncing] = useState(false)
-  // True while the backend is pulling fresher data in the background.
-  // Drives the skeleton top-rows hint + the poll loop below.
-  const [resyncing, setResyncing] = useState(false)
-
-  const load = useCallback(() => {
-    let cancelled = false
-    setLoading(true)
-    ALGORITHM.getPeople(projectId, { limit: 500 })
-      .then(({ people: rows, isResyncing }) => {
-        if (cancelled) return
-        setPeople(sortByLastSeen(rows))
-        setResyncing(isResyncing)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setPeople([])
-        setResyncing(false)
-      })
-      .finally(() => !cancelled && setLoading(false))
-    return () => {
-      cancelled = true
-    }
-  }, [projectId])
-
-  useEffect(() => load(), [load])
-
-  // While the server is still resyncing, re-fetch on a cadence WITHOUT
-  // flipping `loading` — the table stays on screen (with its skeleton
-  // top-rows) and just swaps in fresher people until `isResyncing` is
-  // false. The backend's in-flight guard means these polls won't stack a
-  // second sync.
-  useEffect(() => {
-    if (!resyncing) return
-    let cancelled = false
-    const id = setInterval(() => {
-      ALGORITHM.getPeople(projectId, { limit: 500 })
-        .then(({ people: rows, isResyncing }) => {
-          if (cancelled) return
-          setPeople(sortByLastSeen(rows))
-          setResyncing(isResyncing)
-        })
-        .catch(() => {})
-    }, RESYNC_POLL_MS)
-    return () => {
-      cancelled = true
-      clearInterval(id)
-    }
-  }, [resyncing, projectId])
+  const list = usePeopleList(projectId)
+  const syncPeople = useSyncPeople(projectId)
+  const rows = list.data?.people
+  const people = useMemo(
+    () => (rows ? sortByLastSeen(rows) : list.isError ? [] : null),
+    [rows, list.isError],
+  )
 
   const sync = async () => {
-    setSyncing(true)
     try {
-      const res = await ALGORITHM.syncPeople(projectId)
+      const res = await syncPeople.mutateAsync()
       const failures = res.connections.filter(c => c.error)
       if (res.connections.length === 0) {
         toast.error('No identity sources connected to this project. Connect PostHog or Stripe first.')
@@ -134,15 +94,18 @@ function useProjectPeople(projectId: string) {
       } else {
         toast.success(`Synced ${res.processed} ${res.processed === 1 ? 'person' : 'people'}.`)
       }
-      load()
     } catch (err) {
       toast.error(err instanceof Error ? `Sync failed: ${err.message}` : 'Sync failed.')
-    } finally {
-      setSyncing(false)
     }
   }
 
-  return { people, loading, syncing, resyncing, sync }
+  return {
+    people,
+    loading: list.isPending,
+    syncing: list.syncing,
+    resyncing: list.isResyncing && !list.isError,
+    sync,
+  }
 }
 
 /** People revealed per "Load more" press (accumulating, not paging). */
