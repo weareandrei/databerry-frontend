@@ -14,6 +14,7 @@ import { useGADetailUI } from './useGADetailUI'
 import { VercelBody } from './VercelBody'
 import { WebhookBody } from './WebhookBody'
 import { GenericBody } from './GenericBody'
+import { ConnectionHealthPanel } from './ConnectionHealthPanel'
 
 // `HeaderSaveCancel` and `HeaderCloseButton` moved to a shared file
 // (`./HeaderSaveCancel`) so the create-connection and create-view modals
@@ -183,6 +184,7 @@ function ConnectionDetailModalInner({
           </>
         )}
       >
+        <ConnectionHealthPanel connection={connection} />
         {detail.body}
       </BottomDialog.Page>
     </BottomDialog>

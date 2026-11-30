@@ -9,12 +9,13 @@
  * line of badges — the project scope (a select: click to move the
  * connection) followed by whatever identifies this connection (the
  * integration, when the name doesn't already say it; the GA property; the
- * Vercel project; the MCP server; when it was connected). A round menu
+ * Vercel project; the MCP server; when it was connected) — plus a health
+ * badge when the connection is failing. A round menu
  * button slides in from the right on hover. Clicking the row opens the
  * caller's detail surface.
  */
 
-import { ArrowsClockwise, DotsThree, Info, Trash } from '@phosphor-icons/react'
+import { ArrowsClockwise, DotsThree, Info, Plug, Trash } from '@phosphor-icons/react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,10 +26,18 @@ import {
 import { ConnectionIcon } from '@/app/hub/(components)/connections/(components)/ConnectionIcon'
 import { ProjectScopePill } from '@/app/hub/connections/(components)/ProjectScopePill'
 import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
+import { isOAuthConnectionType } from '@/lib/connections/connectionFlows'
+import { reconnectConnection } from './reconnectConnection'
 import type { Connection } from '@/types/connection'
 import type { Project } from '@/types/project'
 
 const isStripeType = (type: string) => type === 'stripe' || type === 'stripe_manual'
+
+/** OAuth connections whose credentials (or provider calls) are failing —
+ *  the row menu offers an in-place Reconnect for these. */
+const canOfferReconnect = (connection: Connection) =>
+  isOAuthConnectionType(connection.type) &&
+  (connection.status === 'needs_reauth' || connection.status === 'error')
 
 interface ConnectionsListProps {
   connections: Connection[]
@@ -131,6 +140,9 @@ function ConnectionRow({
         connection={connection}
         onOpen={() => onSelect(connection)}
         onDelete={() => onDelete(connection.id)}
+        onReconnect={
+          canOfferReconnect(connection) ? () => void reconnectConnection(connection) : undefined
+        }
         onReloadStripe={
           onReloadStripe && isStripeType(connection.type)
             ? () => onReloadStripe(connection.id)
@@ -146,7 +158,36 @@ interface Detail {
   label: string
   /** Full value on hover, for the ones that get truncated. */
   title?: string
-  tone: 'neutral' | 'accent'
+  tone: 'neutral' | 'accent' | 'warning' | 'danger'
+}
+
+/** Health badge for a failing connection; `null` while healthy / unchecked. */
+function healthDetail(connection: Connection): Detail | null {
+  switch (connection.status) {
+    case 'needs_reauth':
+      return {
+        key: 'health',
+        label: 'Needs reconnect',
+        title: connection.lastError ?? 'Sign in again to keep this connection working.',
+        tone: 'warning',
+      }
+    case 'needs_setup':
+      return {
+        key: 'health',
+        label: 'Needs setup',
+        title: connection.lastError ?? 'Finish setting up this connection.',
+        tone: 'warning',
+      }
+    case 'error':
+      return {
+        key: 'health',
+        label: 'Error',
+        title: connection.lastError ?? 'The last sync with this provider failed.',
+        tone: 'danger',
+      }
+    default:
+      return null
+  }
 }
 
 /**
@@ -156,6 +197,8 @@ interface Detail {
  */
 function connectionDetails(connection: Connection): Detail[] {
   const details: Detail[] = []
+  const health = healthDetail(connection)
+  if (health) details.push(health)
   const integration = CONNECTION_DISPLAY_NAMES[connection.type] ?? connection.type
 
   if (connection.name.trim().toLowerCase() !== integration.toLowerCase()) {
@@ -195,6 +238,13 @@ const hostOf = (url: string) => {
   }
 }
 
+const DETAIL_TONE_CLASSES: Record<Detail['tone'], string> = {
+  neutral: 'bg-surface text-muted-foreground',
+  accent: 'bg-emerald-50 text-emerald-700',
+  warning: 'bg-amber-50 text-amber-700',
+  danger: 'bg-red-50 text-red-700',
+}
+
 function DetailBadge({
   tone,
   title,
@@ -208,7 +258,7 @@ function DetailBadge({
     <span
       title={title}
       className={`max-w-[16rem] truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-tight ${
-        tone === 'accent' ? 'bg-emerald-50 text-emerald-700' : 'bg-surface text-muted-foreground'
+        DETAIL_TONE_CLASSES[tone]
       }`}
     >
       {children}
@@ -225,11 +275,14 @@ function RowMenu({
   connection,
   onOpen,
   onDelete,
+  onReconnect,
   onReloadStripe,
 }: {
   connection: Connection
   onOpen: () => void
   onDelete: () => void
+  /** Present for failing OAuth connections — repairs it in place. */
+  onReconnect?: () => void
   onReloadStripe?: () => void
 }) {
   return (
@@ -246,6 +299,12 @@ function RowMenu({
           <Info size={14} weight="bold" />
           View details
         </DropdownMenuItem>
+        {onReconnect && (
+          <DropdownMenuItem onClick={onReconnect} className="gap-2">
+            <Plug size={14} weight="bold" />
+            Reconnect
+          </DropdownMenuItem>
+        )}
         {onReloadStripe && (
           <DropdownMenuItem onClick={onReloadStripe} className="gap-2">
             <ArrowsClockwise size={14} weight="bold" />
