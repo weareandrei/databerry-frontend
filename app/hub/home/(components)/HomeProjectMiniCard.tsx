@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { ArrowsClockwise, DotsThreeVertical, Plugs, Warning } from '@phosphor-icons/react'
+import { ArrowsClockwise, DotsThreeVertical, PlugsConnected } from '@phosphor-icons/react'
 import { useSelector } from 'react-redux'
 import { ProjectIcon } from '@/app/hub/(components)/icons/ProjectIcon'
 import { WidgetHeader } from '@/app/hub/(components)/widgets/(components)/WidgetHeader'
@@ -11,7 +11,6 @@ import { projectDisplayLabel } from '@/app/hub/project/(components)/projectViewU
 import { MiniMixedChart } from '@/components/charts/MiniMixedChart'
 import { TrafficConnectionPicker } from '@/app/hub/(components)/modals/(components)/TrafficConnectionPicker'
 import {
-  ProviderIssueButton,
   overviewProviderIssue,
   providerIssueCopy,
   useProviderIssueAction,
@@ -76,6 +75,27 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
   const hasUnlinkedAnalytics = connections.connections.some(
     c => (c.type === 'google_analytics' || c.type === 'posthog') && c.projectId !== project.id,
   )
+
+  // The one action that makes visitors countable again, if any.
+  const visitorsFix = noTrafficSource
+    ? {
+        title: 'Visitors not tracked',
+        detail: hasUnlinkedAnalytics
+          ? 'link your analytics to this project'
+          : 'connect Google Analytics or PostHog',
+        label: hasUnlinkedAnalytics ? 'Link' : 'Connect',
+        busy: false,
+        run: () => setPickerOpen(true),
+      }
+    : providerIssue && providerIssueAction
+      ? {
+          title: providerIssueCopy(providerIssue).title,
+          detail: 'visitors may be out of date',
+          label: providerIssueAction.label,
+          busy: providerIssueAction.busy,
+          run: providerIssueAction.run,
+        }
+      : null
 
   const visitorsTotal = chart?.totalPrimary ?? 0
   const revenueTotal = chart?.totalSecondary ?? 0
@@ -157,38 +177,6 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
         )}
       </div>
 
-      {noTrafficSource && (
-        <div className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <Warning size={14} weight="bold" className="shrink-0 text-amber-600" />
-          <p className="min-w-0 flex-1 leading-snug">
-            {hasUnlinkedAnalytics
-              ? "Your analytics isn't linked to this project, so visitors aren't counted."
-              : 'No analytics connected, so visitors aren\'t counted.'}
-          </p>
-          <button
-            type="button"
-            onClick={() => setPickerOpen(true)}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-white px-2 py-1 font-medium text-foreground shadow-control transition-colors hover:bg-hover-fill"
-          >
-            <Plugs size={12} weight="bold" />
-            {hasUnlinkedAnalytics ? 'Link' : 'Connect'}
-          </button>
-        </div>
-      )}
-
-      {providerIssue && (
-        <div className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <Warning size={14} weight="bold" className="shrink-0 text-amber-600" />
-          <p className="min-w-0 flex-1 leading-snug">{providerIssueCopy(providerIssue).title}</p>
-          {providerIssueAction && (
-            <ProviderIssueButton
-              action={providerIssueAction}
-              className="shrink-0 border-0 bg-white px-2 shadow-control hover:bg-hover-fill"
-            />
-          )}
-        </div>
-      )}
-
       <TrafficConnectionPicker
         projectId={project.id}
         open={pickerOpen}
@@ -199,7 +187,33 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
       {loading || !chart ? (
         <div className="h-[180px] w-full animate-pulse rounded-lg bg-black/[0.04]" aria-hidden />
       ) : (
-        <MiniMixedChart data={chart} />
+        <div className="relative">
+          {/* Always the real chart — zeros are data too. */}
+          <MiniMixedChart data={chart} />
+
+          {/* Visitors can't be counted (nothing linked, or the link is
+              broken): a small note docked to the bottom of the chart with
+              the one action that fixes it. Revenue still charts above. */}
+          {visitorsFix && (
+            <div className="absolute inset-x-2 bottom-2 flex items-center gap-2.5 rounded-lg border border-stroke bg-white/90 py-1.5 pl-2 pr-1.5 shadow-control backdrop-blur-sm">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface text-muted-foreground">
+                <PlugsConnected size={13} weight="bold" />
+              </span>
+              <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{visitorsFix.title}</span>
+                <span className="hidden sm:inline"> · {visitorsFix.detail}</span>
+              </p>
+              <button
+                type="button"
+                onClick={visitorsFix.run}
+                disabled={visitorsFix.busy}
+                className="shrink-0 cursor-pointer rounded-md bg-foreground px-2.5 py-1 text-xs font-medium text-white transition-opacity hover:opacity-85 disabled:cursor-progress disabled:opacity-60"
+              >
+                {visitorsFix.label}
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </article>
   )
