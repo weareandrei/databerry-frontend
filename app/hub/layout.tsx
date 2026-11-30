@@ -6,7 +6,7 @@ import { BillingReturnHandler } from '@/app/hub/(components)/gates/BillingReturn
 import { CreateProjectModal } from '@/app/hub/(components)/modals/CreateProjectModal'
 import { CreateFolderModal } from '@/app/hub/(components)/modals/CreateFolderModal'
 import { CreateConnectionModal } from '@/app/hub/(components)/modals/CreateConnectionModal'
-import { CreateViewModal } from '@/app/hub/(components)/modals/CreateViewModal'
+import { CreateViewModal } from '@/app/hub/(components)/modals/CreateViewModal/CreateViewModal'
 import { FeedbackWidget } from '@/app/hub/(components)/feedback/FeedbackWidget'
 import { OnboardingGate } from '@/app/hub/(components)/gates/OnboardingGate'
 import { TrialKickoff } from '@/app/hub/(components)/gates/TrialKickoff'
