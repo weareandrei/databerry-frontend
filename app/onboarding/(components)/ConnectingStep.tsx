@@ -104,6 +104,7 @@ export function ConnectingStep({
                 projects={posthog.projects}
                 selectedId={posthog.selectedId}
                 onSelect={posthog.onSelect}
+                error={posthog.error}
               />
             </div>
           ) : (

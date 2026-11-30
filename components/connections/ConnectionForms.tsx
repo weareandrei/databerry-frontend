@@ -263,10 +263,14 @@ export function PostHogProjectSelectForm({
   projects,
   selectedId,
   onSelect,
+  error = null,
 }: {
   projects: PosthogProjectOption[]
   selectedId: string
   onSelect: (id: string) => void
+  /** Inline error from the most recent connect attempt (the server's
+   *  validation message, e.g. PostHog unreachable / key rejected). */
+  error?: string | null
 }) {
   if (projects.length === 0) {
     return (
@@ -296,6 +300,7 @@ export function PostHogProjectSelectForm({
           </Button>
         ))}
       </div>
+      <InlineErrorBanner message={error} />
     </div>
   )
 }

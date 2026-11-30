@@ -343,6 +343,7 @@ export function useCreateConnectionFlow() {
     if (submittingRef.current) return
     submittingRef.current = true
     setSubmitting(true)
+    setPosthogError(null)
     try {
       await connections.createConnection({
         name: project.name,
@@ -358,9 +359,14 @@ export function useCreateConnectionFlow() {
       setView('list')
       resetFormState()
     } catch (err) {
-      // Keep the picker open so the user can retry — this step has no
-      // inline error slot, so the server's message goes in a toast.
-      toast.error(err instanceof Error && err.message ? err.message : 'Failed to create connection')
+      // Keep the picker open so the user can retry, with the server's
+      // message inline (the create does a live PostHog check and 400s /
+      // 502s with a user-displayable reason).
+      setPosthogError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Couldn't save the PostHog connection. Try again.",
+      )
     } finally {
       submittingRef.current = false
       setSubmitting(false)

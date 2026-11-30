@@ -258,8 +258,14 @@ export async function apiRequest(path: string, options: RequestInit = {}): Promi
     // A gateway 5xx means the proxy is up but our backend is down/unavailable
     // — treat it as unreachable too. Any other status (including a 4xx the
     // server deliberately returned, e.g. 401/404/410) proves the server
-    // answered, so we're reachable.
-    if (res.status === 502 || res.status === 503 || res.status === 504) {
+    // answered, so we're reachable. Exception: our backend itself answers
+    // 502 when an UPSTREAM provider is unreachable (e.g. creating a PostHog /
+    // Vercel connection does a live check) — that JSON error body proves
+    // the backend is up, and the caller shows its message inline.
+    if (
+      (res.status === 502 || res.status === 503 || res.status === 504) &&
+      !(await isBackendErrorBody(res))
+    ) {
       reportServerUnreachable()
     } else {
       reportServerReachable()
@@ -295,6 +301,25 @@ export async function apiRequest(path: string, options: RequestInit = {}): Promi
     const { message, error } = body as { message?: string; error?: string }
     throw new ApiError(res.status, message ?? error ?? `API error ${res.status}`)
   }
+}
+
+/**
+ * True when an error response carries our backend's own JSON error shape
+ * (`{ statusCode, message }`) rather than a proxy / load-balancer page.
+ * Reads a clone so the caller can still consume the body.
+ */
+async function isBackendErrorBody(res: Response): Promise<boolean> {
+  if (!res.headers.get('content-type')?.includes('application/json')) return false
+  const body = await res
+    .clone()
+    .json()
+    .catch(() => null)
+  return (
+    !!body &&
+    typeof body === 'object' &&
+    typeof (body as { statusCode?: unknown }).statusCode === 'number' &&
+    'message' in body
+  )
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {

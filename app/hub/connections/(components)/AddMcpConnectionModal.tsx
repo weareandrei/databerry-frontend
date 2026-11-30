@@ -16,7 +16,7 @@
  * (`connections.service.ts → insertTypeConfig`) validates against
  * the live server (initialize + tools/list) BEFORE persisting, so a
  * 400 here means the connection didn't work — we surface the
- * backend's message verbatim in the toast. On success we close,
+ * backend's message verbatim, inline in the form. On success we close,
  * refresh the connections list, and (per product call) DON'T show
  * the discovered tool list — just "connected".
  *
@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input'
 import { ALGORITHM } from '@/lib/api'
 import { useDashboard } from '@/contexts/DashboardContext'
 import { Cpu } from '@phosphor-icons/react'
+import { InlineErrorBanner } from '@/app/hub/(components)/modals/(components)/InlineErrorBanner'
 
 type AuthType = 'none' | 'bearer' | 'custom_header'
 
@@ -56,6 +57,9 @@ export function AddMcpConnectionModal({ open, onOpenChange, container }: Props) 
   const [authCredential, setAuthCredential] = useState('')
   const [authHeaderName, setAuthHeaderName] = useState('')
   const [saving, setSaving] = useState(false)
+  // Server's validation message from the last failed save, shown inline
+  // so the user can read it while fixing the URL / credentials.
+  const [error, setError] = useState<string | null>(null)
 
   // Reset on open so re-opening after a successful add starts fresh.
   // Guard on `open` so closing-then-reopening triggers it, but a
@@ -68,6 +72,7 @@ export function AddMcpConnectionModal({ open, onOpenChange, container }: Props) 
       setAuthType('bearer')
       setAuthCredential('')
       setAuthHeaderName('')
+      setError(null)
     }
     onOpenChange(next)
   }
@@ -97,6 +102,7 @@ export function AddMcpConnectionModal({ open, onOpenChange, container }: Props) 
   const handleSave = async () => {
     if (!canSave) return
     setSaving(true)
+    setError(null)
     try {
       await ALGORITHM.createConnection({
         name: name.trim(),
@@ -120,12 +126,13 @@ export function AddMcpConnectionModal({ open, onOpenChange, container }: Props) 
       // Backend returns either a validation error from the MCP server
       // ("Couldn't reach…", "MCP server rejected the credentials…")
       // or a config-shape error. Surface the message verbatim — it's
-      // already user-readable by the time it lands here.
+      // already user-readable by the time it lands here. Inline (not a
+      // toast) and the form stays open, so nothing typed is lost.
       const message =
         err instanceof Error && err.message
           ? err.message
           : "Couldn't add MCP connection"
-      toast.error(message)
+      setError(message)
     } finally {
       setSaving(false)
     }
@@ -286,6 +293,8 @@ export function AddMcpConnectionModal({ open, onOpenChange, container }: Props) 
               </Field>
             </div>
           )}
+
+          <InlineErrorBanner message={error} />
         </div>
       </BottomDialog.Page>
     </BottomDialog>

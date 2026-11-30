@@ -154,6 +154,7 @@ export function CreateConnectionModal() {
             projects={posthogProjects}
             selectedId={posthogSelectedProjectId}
             onSelect={setPosthogSelectedProjectId}
+            error={posthogError}
           />
         </BottomDialog.Page>
       )}
