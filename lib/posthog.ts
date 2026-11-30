@@ -191,6 +191,8 @@ export const EVENT = {
   PROJECT_CREATED: 'project_created',
   VIEW_CREATED: 'view_created',
   CONNECTION_CREATED: 'connection_created',
+  /** An existing OAuth connection was repaired in place (`?reconnected=1`). */
+  CONNECTION_RECONNECTED: 'connection_reconnected',
   /**
    * Fired when `connections.createConnection` throws. Covers both
    * regular (Stripe, PostHog, GA, Vercel, etc.) and MCP connection

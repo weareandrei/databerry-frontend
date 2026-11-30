@@ -233,6 +233,18 @@ export function currentReturnTo(): string | null {
 }
 
 /**
+ * Drop the OAuth callback params from the address bar (keeping the path,
+ * any other query and the hash) once they've been handled. Uses
+ * `history.replaceState`, which Next's router syncs into `useSearchParams`.
+ */
+export function stripOAuthCallbackParams(): void {
+  if (typeof window === 'undefined') return
+  const url = new URL(window.location.href)
+  for (const key of OAUTH_CALLBACK_PARAMS) url.searchParams.delete(key)
+  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+}
+
+/**
  * Resolve the provider's OAuth consent URL. Caller navigates
  * (`window.location.href = url`) — kept out of here so callers can
  * persist their own state (e.g. onboarding progress) before leaving

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ArrowsClockwise, Plug } from '@phosphor-icons/react'
-import { ALGORITHM } from '@/lib/api'
+import { startReconnect } from '@/lib/connections/connectionFlows'
 import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
 import type { IntegrationReauthError } from '@/lib/api'
 
@@ -10,11 +10,13 @@ import type { IntegrationReauthError } from '@/lib/api'
  * Inline "Reconnect <Integration>" prompt rendered inside a view tile when
  * `live-value` returns `INTEGRATION_NEEDS_REAUTH`.
  *
- * Click ⇒ fetch the provider's OAuth start URL and redirect. We reuse the
- * exact same start endpoints used by the connect-flow modal (see
- * `CreateConnectionModal#handleGoogleAnalyticsOAuth`/`handleCalendlyOAuth`),
- * so the existing callback infrastructure runs unchanged. On success the
- * cron's needs_reauth flag flips back to `'ok'` automatically.
+ * Click ⇒ start the provider's OAuth flow with `reconnectConnectionId`
+ * (the failing connection, from the error body) and `returnTo` = this
+ * page, so the backend repairs that connection in place instead of
+ * creating a duplicate and the user lands back on the tile they were
+ * looking at. `useOAuthCallback` handles the `?reconnected=1` return
+ * (toast + refetch); the connection's needs_reauth flag flips back to
+ * `'ok'` server-side.
  */
 export function IntegrationReauthBanner({
   error,
@@ -28,18 +30,10 @@ export function IntegrationReauthBanner({
     if (busy) return
     setBusy(true)
     try {
-      // Per-provider OAuth-start dispatch. New OAuth integrations
-      // get added here. `IntegrationReauthBody` (in lib/api/client.ts) is
-      // the source of truth for which `integration` values can flow
-      // through to this banner — keep this switch in sync with that
-      // union.
-      const startFor: Record<typeof error.integration, () => Promise<{ url: string }>> = {
-        google_analytics: () => ALGORITHM.getGoogleAnalyticsOAuthUrl(),
-        calendly:         () => ALGORITHM.getCalendlyOAuthUrl(),
-        sentry:           () => ALGORITHM.getSentryOAuthUrl(),
-      }
-      const { url } = await startFor[error.integration]()
-      window.location.href = url
+      // `IntegrationReauthBody` (in lib/api/client.ts) is the source of
+      // truth for which `integration` values can flow through here — all
+      // of them are OAuth types `startReconnect` knows how to start.
+      await startReconnect({ id: error.connectionId, type: error.integration })
     } catch {
       // If the OAuth-start endpoint itself fails we just clear `busy` —
       // the badge stays visible so the user can retry. We don't toast

@@ -1,13 +1,21 @@
 'use client'
 
 /**
- * OAuth callback handler — runs on the connections page when the
- * user returns from Stripe / Calendly / Google's consent screen.
+ * OAuth callback handler — runs wherever the user lands back from
+ * Stripe / Calendly / Google / Sentry's consent screen. The start call
+ * carries a `returnTo` (the page the flow began on), so that can be any
+ * /hub page or /onboarding; `<OAuthReturnHandler>` mounts this for every
+ * provider in the hub layout and on the onboarding page.
  *
- * Wire shape (per provider, set by the backend OAuth controllers):
- *   /hub/connections?<provider>=connected                    → success
- *   /hub/connections?<provider>=error&reason=<code>          → failure (new)
- *   /hub/connections?<provider>=error                        → failure (legacy, unknown reason)
+ * Wire shape (per provider, set by the backend OAuth controllers, added
+ * to `returnTo`'s own query — default `/hub/connections`):
+ *   ?<provider>=connected&connectionId=…                   → success
+ *   ?<provider>=connected&connectionId=…&reconnected=1     → repaired in place
+ *   ?<provider>=error&reason=<code>                        → failure (new)
+ *   ?<provider>=error                                      → failure (legacy, unknown reason)
+ *   ?<provider>=select-property|no-properties|select-products&connectionId=…
+ *       → handed to the GA property / Stripe product pickers, which own
+ *         the URL cleanup for those (only the reconnect toast fires here).
  *
  * Reason codes are uniform across providers (see
  * `backend/src/stripe/connection/oauth.ts#OAuthFailureReason`); the
@@ -22,8 +30,12 @@
 import { useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
-import { useDashboard } from '@/contexts/DashboardContext'
+import { useDashboardOptional } from '@/contexts/DashboardContext'
+import { stripOAuthCallbackParams } from '@/lib/connections/connectionFlows'
 import { EVENT, trackEvent } from '@/lib/posthog'
+import { connectionKeys } from '@/lib/queries/connections'
+import { getQueryClient } from '@/lib/queries/queryClient'
+import { invalidateAllViewData } from '@/lib/queries/viewData'
 
 type Provider = 'stripe' | 'calendly' | 'google_analytics' | 'sentry'
 
@@ -111,30 +123,30 @@ function isProvider(p: string): p is Provider {
   )
 }
 
+/**
+ * Fresh connection rows (status flips back to `ok`) and every tile /
+ * overview panel that was showing a reconnect or error state. Outside the
+ * hub (onboarding) there's no dashboard store to reload — the query cache
+ * is all there is.
+ */
+function refreshAfterConnect(loadConnections: (() => unknown) | undefined) {
+  loadConnections?.()
+  void getQueryClient().invalidateQueries({ queryKey: connectionKeys.all })
+  void invalidateAllViewData()
+}
+
 export function useOAuthCallback(provider: string) {
-  const { connections } = useDashboard()
+  const dashboard = useDashboardOptional()
   const searchParams = useSearchParams()
 
   useEffect(() => {
     const status = searchParams.get(provider)
-    if (status === 'connected') {
-      const label = isProvider(provider) ? PROVIDER_LABELS[provider] : provider
-      // Mirror the `connection_created` event the manual-create path
-      // fires from `useConnections.createConnection`, so the two
-      // sources of new connections (OAuth + form) are queryable as a
-      // single funnel. The `?connectionId=…` param is set by the
-      // Stripe / GA callbacks; Calendly and Sentry don't set it
-      // today (they redirect straight to `=connected` without a
-      // product/property picker step), so we tolerate it missing.
-      trackEvent(EVENT.CONNECTION_CREATED, {
-        connectionType: provider,
-        connectionId: searchParams.get('connectionId') ?? null,
-        source: 'oauth',
-      })
-      toast.success(`${label} connected successfully!`)
-      connections.loadConnections()
-      window.history.replaceState({}, '', '/hub/connections')
-    } else if (status === 'error') {
+    if (!status) return
+    const label = isProvider(provider) ? PROVIDER_LABELS[provider] : provider
+    const connectionId = searchParams.get('connectionId') ?? null
+    const loadConnections = dashboard?.connections.loadConnections
+
+    if (status === 'error') {
       const reason = searchParams.get('reason') ?? 'unknown'
       const message = isProvider(provider)
         ? (REASONS[provider][reason] ?? REASONS[provider].unknown)
@@ -146,12 +158,39 @@ export function useOAuthCallback(provider: string) {
       // makes the toast self-documenting — a user can paste it
       // verbatim when asking for help instead of having to find it
       // in the URL bar before it gets cleared.
-      const label = isProvider(provider) ? PROVIDER_LABELS[provider] : provider
       toast.error(`${label} connection failed`, {
         description: message,
         duration: 15_000,
       })
-      window.history.replaceState({}, '', '/hub/connections')
+      stripOAuthCallbackParams()
+      return
+    }
+
+    if (searchParams.get('reconnected') === '1') {
+      // Repaired in place — same connection id, nothing new created, so
+      // no `connection_created`. The picker statuses (GA reconnect that
+      // needs a property re-picked, Stripe products) still open their
+      // pickers, which clean the URL themselves.
+      trackEvent(EVENT.CONNECTION_RECONNECTED, { connectionType: provider, connectionId })
+      toast.success(`Reconnected ${label}`)
+      refreshAfterConnect(loadConnections)
+      if (status === 'connected') stripOAuthCallbackParams()
+      return
+    }
+
+    if (status === 'connected') {
+      // Mirror the `connection_created` event the manual-create path
+      // fires from `useConnections.createConnection`, so the two
+      // sources of new connections (OAuth + form) are queryable as a
+      // single funnel.
+      trackEvent(EVENT.CONNECTION_CREATED, {
+        connectionType: provider,
+        connectionId,
+        source: 'oauth',
+      })
+      toast.success(`${label} connected successfully!`)
+      refreshAfterConnect(loadConnections)
+      stripOAuthCallbackParams()
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 }
