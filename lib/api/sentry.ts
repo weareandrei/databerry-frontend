@@ -1,5 +1,6 @@
 /** Sentry OAuth and the issues-list view. */
 import { apiFetch } from './client'
+import { oauthStartQuery, type OAuthStartOptions } from './oauthStart'
 
 /**
  * One row from the Sentry errors-list view. Matches the curated
@@ -30,10 +31,8 @@ export const sentryApi = {
   // redirects back to our backend's `oauth/callback`, which finalises
   // the credentials + redirects the user to `/hub/connections?sentry=`.
 
-  getSentryOAuthUrl: (name?: string) =>
-    apiFetch<{ url: string }>(
-      `/sentry/oauth/start${name ? `?name=${encodeURIComponent(name)}` : ''}`,
-    ),
+  getSentryOAuthUrl: (opts?: OAuthStartOptions & { name?: string }) =>
+    apiFetch<{ url: string }>(`/sentry/oauth/start${oauthStartQuery(opts, { name: opts?.name })}`),
 
   /**
    * Errors-list view for a Sentry connection. `period` accepts

@@ -14,7 +14,14 @@ export interface WebhookKey {
 export const connectionsApi = {
   // ── Connections ───────────────────────────────────────────────────────────
 
-  getConnections: () => apiFetch<Connection[]>('/connections'),
+  /** All of the user's connections; with `projectId`, only that project's
+   *  connections plus the Common (shared) ones. */
+  getConnections: (projectId?: string) =>
+    apiFetch<Connection[]>(
+      `/connections${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`,
+    ),
+
+  getConnection: (connectionId: string) => apiFetch<Connection>(`/connections/${connectionId}`),
 
   createConnection: (body: {
     name: string

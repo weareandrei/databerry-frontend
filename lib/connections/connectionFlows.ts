@@ -18,7 +18,7 @@
  *     callback; those keep firing from `useOAuthCallback` instead.
  */
 
-import { ALGORITHM } from '@/lib/api'
+import { ALGORITHM, type OAuthStartOptions } from '@/lib/api'
 import { EVENT, trackEvent, captureError } from '@/lib/posthog'
 import type { Connection } from '@/types/connection'
 
@@ -177,21 +177,99 @@ export type OAuthConnectionType =
   | 'stripe'
 
 /**
+ * True for connections that can be (re)connected through an OAuth
+ * redirect. `stripe_manual` (restricted API key) is deliberately NOT one —
+ * its key is fixed by deleting and re-adding the connection.
+ */
+export function isOAuthConnectionType(type: string): type is OAuthConnectionType {
+  return (
+    type === 'google_analytics' || type === 'calendly' || type === 'sentry' || type === 'stripe'
+  )
+}
+
+/**
+ * Query params the OAuth callbacks add to `returnTo`. Stripped before we
+ * send the current URL as a new `returnTo`, so a second round-trip doesn't
+ * land with the previous one's `?stripe=connected` still attached.
+ */
+export const OAUTH_CALLBACK_PARAMS = [
+  'google_analytics',
+  'calendly',
+  'sentry',
+  'stripe',
+  'connectionId',
+  'reconnected',
+  'reason',
+] as const
+
+/**
+ * Client-side mirror of the backend's `sanitizeReturnTo` — the start
+ * endpoint 400s an unsafe `returnTo`, so check before sending.
+ */
+function isSafeReturnTo(value: string): boolean {
+  if (!value || value.length > 512) return false
+  if (!/^\/(hub|onboarding)(?=$|[/?#])/.test(value)) return false
+  if (value.includes('//') || value.includes('\\')) return false
+  if (/[\s\u0000-\u001f\u007f]/.test(value)) return false
+  return !value.split(/[?#]/, 1)[0].includes(':')
+}
+
+/**
+ * The current page (path + query, minus any leftover OAuth callback
+ * params) as an OAuth `returnTo`, so the user lands back where they
+ * started. Falls back to the bare path when the query wouldn't pass the
+ * backend's check, and to `null` (= backend default `/hub/connections`)
+ * outside /hub and /onboarding.
+ */
+export function currentReturnTo(): string | null {
+  if (typeof window === 'undefined') return null
+  const { pathname, search } = window.location
+  const params = new URLSearchParams(search)
+  for (const key of OAUTH_CALLBACK_PARAMS) params.delete(key)
+  const qs = params.toString()
+  const withQuery = qs ? `${pathname}?${qs}` : pathname
+  if (isSafeReturnTo(withQuery)) return withQuery
+  return isSafeReturnTo(pathname) ? pathname : null
+}
+
+/**
  * Resolve the provider's OAuth consent URL. Caller navigates
  * (`window.location.href = url`) — kept out of here so callers can
  * persist their own state (e.g. onboarding progress) before leaving
- * the page. The connection itself is created server-side in the
- * OAuth callback.
+ * the page. The connection itself is created (or, with
+ * `reconnectConnectionId`, repaired in place) server-side in the OAuth
+ * callback, which then redirects to `returnTo`.
  */
-export function getOAuthUrlFor(type: OAuthConnectionType): Promise<{ url: string }> {
+export function getOAuthUrlFor(
+  type: OAuthConnectionType,
+  opts: OAuthStartOptions = {},
+): Promise<{ url: string }> {
   switch (type) {
     case 'google_analytics':
-      return ALGORITHM.getGoogleAnalyticsOAuthUrl()
+      return ALGORITHM.getGoogleAnalyticsOAuthUrl(opts)
     case 'calendly':
-      return ALGORITHM.getCalendlyOAuthUrl()
+      return ALGORITHM.getCalendlyOAuthUrl(opts)
     case 'sentry':
-      return ALGORITHM.getSentryOAuthUrl()
+      return ALGORITHM.getSentryOAuthUrl(opts)
     case 'stripe':
-      return ALGORITHM.getStripeOAuthUrl()
+      return ALGORITHM.getStripeOAuthUrl(opts)
   }
+}
+
+/**
+ * Reconnect an existing OAuth connection in place: start the provider's
+ * consent flow with `reconnectConnectionId` and come back to the current
+ * page. The callback lands with `?<provider>=connected&reconnected=1`,
+ * which `useOAuthCallback` turns into a "Reconnected" toast. Throws when
+ * the start endpoint fails — callers decide how to surface that.
+ */
+export async function startReconnect(connection: { id: string; type: string }): Promise<void> {
+  if (!isOAuthConnectionType(connection.type)) {
+    throw new Error(`${connection.type} connections can't be reconnected via OAuth`)
+  }
+  const { url } = await getOAuthUrlFor(connection.type, {
+    reconnectConnectionId: connection.id,
+    returnTo: currentReturnTo(),
+  })
+  window.location.href = url
 }

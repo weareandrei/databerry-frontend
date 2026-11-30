@@ -26,6 +26,7 @@ export {
   withSignal,
 } from './client'
 export type { IntegrationReauthProvider } from './client'
+export type { OAuthStartOptions } from './oauthStart'
 export type { MyAccount } from './account'
 export type { WebhookKey } from './connections'
 export type { CalendlyMeeting } from './calendly'
@@ -62,6 +63,7 @@ export type {
   OverviewCountriesResponse,
   OverviewPage,
   OverviewPagesResponse,
+  OverviewProviderHealth,
 } from './overview'
 
 export const ALGORITHM = {

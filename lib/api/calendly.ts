@@ -1,5 +1,6 @@
 /** Calendly OAuth and view data. */
 import { apiFetch, tzParam } from './client'
+import { oauthStartQuery, type OAuthStartOptions } from './oauthStart'
 
 export interface CalendlyMeeting {
   startTime: string
@@ -13,7 +14,8 @@ export interface CalendlyMeeting {
 export const calendlyApi = {
   // ── Calendly ──────────────────────────────────────────────────────────────
 
-  getCalendlyOAuthUrl: () => apiFetch<{ url: string }>('/calendly/oauth/start'),
+  getCalendlyOAuthUrl: (opts?: OAuthStartOptions) =>
+    apiFetch<{ url: string }>(`/calendly/oauth/start${oauthStartQuery(opts)}`),
 
   getCalendlyLiveValue: (
     connectionId: string,

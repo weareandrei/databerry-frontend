@@ -1,5 +1,22 @@
 /** Project overview (composite intelligence view) and workspace totals. */
+import type { ConnectionStatus } from '@/types/connection'
 import { apiFetch } from './client'
+
+/**
+ * Health of the traffic provider an overview response was computed from.
+ * Present only when that provider was actually queried (absent on e.g. the
+ * Users tab on GA, or a chart without a traffic metric — treat absent as
+ * "unknown / ok"). With a non-null provider:
+ *   - `ok`           — connected and the data is real (it may be empty)
+ *   - `needs_reauth` — connected but the credentials are dead → Reconnect
+ *   - `needs_setup`  — connected but not configured → GA property picker
+ *   - `error`        — the provider failed → "couldn't load, try later"
+ */
+export interface OverviewProviderHealth {
+  providerStatus?: ConnectionStatus
+  /** The connection the provider data came from (target for Reconnect / setup). */
+  providerConnectionId?: string
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Project Overview (composite intelligence view)
@@ -12,7 +29,7 @@ export interface OverviewBucket {
   secondary: number | null
 }
 
-export interface OverviewChartResponse {
+export interface OverviewChartResponse extends OverviewProviderHealth {
   buckets: OverviewBucket[]
   totalPrimary: number
   totalSecondary: number | null
@@ -35,7 +52,7 @@ export interface OverviewSource {
   share: number
 }
 
-export interface OverviewSourcesResponse {
+export interface OverviewSourcesResponse extends OverviewProviderHealth {
   sources: OverviewSource[]
   /** `null` = no traffic provider connected (as opposed to a connected
    *  provider that simply recorded no traffic for the range). Mirrors
@@ -53,7 +70,7 @@ export interface OverviewUser {
   lastSeen: string
 }
 
-export interface OverviewUsersResponse {
+export interface OverviewUsersResponse extends OverviewProviderHealth {
   users: OverviewUser[]
   provider: 'google_analytics' | 'posthog' | null
 }
@@ -68,7 +85,7 @@ export interface OverviewCountry {
   share: number
 }
 
-export interface OverviewCountriesResponse {
+export interface OverviewCountriesResponse extends OverviewProviderHealth {
   countries: OverviewCountry[]
   /** Same provider-routing semantics as `OverviewUsersResponse`. */
   provider: 'google_analytics' | 'posthog' | null
@@ -87,7 +104,7 @@ export interface OverviewPage {
   share: number
 }
 
-export interface OverviewPagesResponse {
+export interface OverviewPagesResponse extends OverviewProviderHealth {
   pages: OverviewPage[]
   /** Pages are supported on BOTH providers (GA `pagePath`, PostHog
    *  `$pathname`); `null` = no traffic provider connected. */

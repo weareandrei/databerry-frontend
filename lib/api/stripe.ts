@@ -1,5 +1,6 @@
 /** Stripe OAuth, view data, product filter and sync. */
 import { apiFetch, tzParam } from './client'
+import { oauthStartQuery, type OAuthStartOptions } from './oauthStart'
 
 /** Top-customer row for the `stripe_top_customers` list tile. */
 export interface StripeTopCustomer {
@@ -54,7 +55,10 @@ export interface StripeAccountStatus {
 export const stripeApi = {
   // ── Stripe ────────────────────────────────────────────────────────────────
 
-  getStripeOAuthUrl: () => apiFetch<{ url: string }>('/stripe/oauth/start'),
+  /** Stripe Connect. `reconnectConnectionId` must be an oauth `stripe`
+   *  connection — `stripe_manual` (API key) can't be reconnected via OAuth. */
+  getStripeOAuthUrl: (opts?: OAuthStartOptions) =>
+    apiFetch<{ url: string }>(`/stripe/oauth/start${oauthStartQuery(opts)}`),
 
   getStripeManualLiveValue: (
     connectionId: string,

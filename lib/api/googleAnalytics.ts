@@ -1,5 +1,6 @@
 /** Google Analytics OAuth, property selection and view data. */
 import { apiFetch, tzParam } from './client'
+import { oauthStartQuery, type OAuthStartOptions } from './oauthStart'
 
 export interface GAProperty {
   id: string
@@ -10,7 +11,8 @@ export interface GAProperty {
 export const googleAnalyticsApi = {
   // ── Google Analytics ─────────────────────────────────────────────────────
 
-  getGoogleAnalyticsOAuthUrl: () => apiFetch<{ url: string }>('/google-analytics/oauth/start'),
+  getGoogleAnalyticsOAuthUrl: (opts?: OAuthStartOptions) =>
+    apiFetch<{ url: string }>(`/google-analytics/oauth/start${oauthStartQuery(opts)}`),
 
   getGoogleAnalyticsProperties: (connectionId: string) =>
     apiFetch<{ properties: GAProperty[] }>(
