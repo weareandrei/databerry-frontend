@@ -14,7 +14,7 @@ import { useSyncExternalStore } from 'react'
  *
  * Why a standalone store (not Redux / context): `apiFetch` is a plain async
  * function with no React or Redux access, and this mirrors the existing
- * module-level bus pattern in `useAccount`. `useSyncExternalStore` gives
+ * module-level bus pattern in `useTierPicker`. `useSyncExternalStore` gives
  * React a tear-free subscription with an SSR-safe default of "reachable".
  */
 

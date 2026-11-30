@@ -151,8 +151,9 @@ export const EVENT = {
   OAUTH_INITIATED: 'oauth_initiated',
   /**
    * The app-level accounts-row upsert (`GET /accounts/me`) failed.
-   * Fired from `AuthContext.ensureAccountRow` AND `useAccount`'s
-   * fetch — this used to fail SILENTLY (catch → fall back to
+   * Fired from the shared account query (`accountQueryOptions`, used by
+   * `AuthContext.ensureAccountRow` and `useAccount`) — this used to fail
+   * SILENTLY (catch → fall back to
    * 'free'), which hid a months-long regression where almost no
    * signups got an accounts row. Parameters: { userId? , source? }.
    */

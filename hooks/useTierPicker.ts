@@ -7,11 +7,11 @@
  * billing context), but the limit-error toasts need to fire it
  * too without prop-drilling a setter through every callsite.
  *
- * Same pattern `useAccount` uses for its refresh broadcast:
+ * A tiny module-level pub-sub:
  *   - `openTierPicker()` synchronously calls every registered
  *     listener.
- *   - Mounted listeners (in practice, just one — the sidebar
- *     profile button — but the bus is N→1 safe by design) react
+ *   - Mounted listeners (in practice, just one — the hub sidebar —
+ *     but the bus is N→1 safe by design) react
  *     by flipping their local `tierSheetOpen` state.
  *
  * Why module-level and not React Context: a Context would force
