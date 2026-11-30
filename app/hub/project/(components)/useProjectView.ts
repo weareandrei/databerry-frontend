@@ -138,23 +138,36 @@ export function useProjectView(
   // Optimistic edits write straight into this container's cache entry.
   // Entries for other ranges / folders of the project are refreshed after
   // each server write (`invalidateOtherContainers`).
+  // Handlers capture the key when they START (`startEdit`), so a rollback
+  // after an `await` lands in the entry it was taken from even if the
+  // user switched range or folder meanwhile.
   const viewsKeyRef = useRef(viewsKey)
   viewsKeyRef.current = viewsKey
-  const setViews = useCallback(
-    (update: Widget[] | ((prev: Widget[]) => Widget[])) => {
-      queryClient.setQueryData<Widget[]>(viewsKeyRef.current, prev =>
+  type ViewsKey = typeof viewsKey
+  const startEdit = useCallback((): ViewsKey => {
+    const key = viewsKeyRef.current
+    // Don't let an in-flight read of this entry overwrite the edit.
+    void queryClient.cancelQueries({ queryKey: key, exact: true })
+    return key
+  }, [queryClient])
+  const setViewsAt = useCallback(
+    (key: ViewsKey, update: Widget[] | ((prev: Widget[]) => Widget[])) => {
+      queryClient.setQueryData<Widget[]>(key, prev =>
         typeof update === 'function' ? update(prev ?? []) : update,
       )
     },
     [queryClient],
   )
-  const invalidateOtherContainers = useCallback(() => {
-    const currentHash = hashKey(viewsKeyRef.current)
-    void queryClient.invalidateQueries({
-      queryKey: projectViewKeys.project(project.id),
-      predicate: q => q.queryHash !== currentHash,
-    })
-  }, [queryClient, project.id])
+  const invalidateOtherContainers = useCallback(
+    (key: ViewsKey) => {
+      const editedHash = hashKey(key)
+      void queryClient.invalidateQueries({
+        queryKey: projectViewKeys.project(project.id),
+        predicate: q => q.queryHash !== editedHash,
+      })
+    },
+    [queryClient, project.id],
+  )
 
   // Live-on-mount: as soon as views land, fire a quick "did anything happen
   // since last sync" hit per Stripe connection so the tiles re-render
@@ -179,21 +192,23 @@ export function useProjectView(
   pinsCtxRef.current = pinsCtx
 
   const handleUntrack = useCallback(async (viewId: string) => {
+    const key = startEdit()
     const snapshot = viewsRef.current
-    setViews(prev => prev.filter(v => v.id !== viewId))
+    setViewsAt(key, prev => prev.filter(v => v.id !== viewId))
     const removed = await widgetsCtxRef.current.untrackWidget(viewId)
     // `untrackWidget` toasts its own failure; put the tile back.
-    if (!removed) setViews(snapshot)
-    else invalidateOtherContainers()
-  }, [setViews, invalidateOtherContainers])
+    if (!removed) setViewsAt(key, snapshot)
+    else invalidateOtherContainers(key)
+  }, [startEdit, setViewsAt, invalidateOtherContainers])
 
   // Swap a view's `connectionId` in place after the user attaches a fresh
   // connection through the reassignment dialog. The data hooks depend on
   // `view.connectionId`, so this triggers a refetch automatically.
   const handleConnectionAssigned = useCallback((updated: Widget) => {
-    setViews(prev => prev.map(v => (v.id === updated.id ? updated : v)))
-    invalidateOtherContainers()
-  }, [setViews, invalidateOtherContainers])
+    const key = startEdit()
+    setViewsAt(key, prev => prev.map(v => (v.id === updated.id ? updated : v)))
+    invalidateOtherContainers(key)
+  }, [startEdit, setViewsAt, invalidateOtherContainers])
 
   const handlePin = useCallback(async (viewId: string) => {
     const view = viewsRef.current.find(v => v.id === viewId)
@@ -206,21 +221,22 @@ export function useProjectView(
       viewType: view.type,
       action: view.isPinned ? 'unpin' : 'pin',
     })
-    const flip = (prev: Widget[]) =>
-      prev.map(v => (v.id === viewId ? { ...v, isPinned: !view.isPinned } : v))
-    setViews(flip)
+    const key = startEdit()
+    setViewsAt(key, prev =>
+      prev.map(v => (v.id === viewId ? { ...v, isPinned: !view.isPinned } : v)),
+    )
     const ok = view.isPinned
       ? await pinsCtxRef.current.unpinView(viewId)
       : await pinsCtxRef.current.pinView(viewId)
     if (!ok) {
       // The pin call failed (and toasted) — revert the optimistic flip.
-      setViews(prev =>
+      setViewsAt(key, prev =>
         prev.map(v => (v.id === viewId ? { ...v, isPinned: view.isPinned } : v)),
       )
       return
     }
-    invalidateOtherContainers()
-  }, [setViews, invalidateOtherContainers])
+    invalidateOtherContainers(key)
+  }, [startEdit, setViewsAt, invalidateOtherContainers])
 
   const trackFolderOpened = useCallback((folder: Folder) => {
     trackEvent(EVENT.FOLDER_OPENED, {
@@ -277,12 +293,13 @@ export function useProjectView(
     const reorderedViews = fullOrderedIds
       .map(id => byId.get(id))
       .filter((v): v is Widget => v != null)
-    setViews(reorderedViews)
+    const key = startEdit()
+    setViewsAt(key, reorderedViews)
     try {
       await widgetsCtx.reorderWidgets(project.id, currentFolderId, fullOrderedIds)
-      invalidateOtherContainers()
+      invalidateOtherContainers(key)
     } catch {
-      setViews(snapshot)
+      setViewsAt(key, snapshot)
       toast.error('Failed to save new order')
     }
   }
