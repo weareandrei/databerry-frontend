@@ -5,10 +5,10 @@ import { ErrorScreen } from '@/app/(components)/ErrorScreen'
 
 export default function Error({
   error,
-  unstable_retry,
+  retry,
 }: {
   error: Error & { digest?: string }
-  unstable_retry: () => void
+  retry: () => void
 }) {
   useEffect(() => {
     console.error(error)
@@ -18,7 +18,7 @@ export default function Error({
     <ErrorScreen
       title="Something went wrong"
       message="This page hit an unexpected error. Try again, or head back home."
-      onRetry={unstable_retry}
+      onRetry={retry}
       homeHref="/"
     />
   )

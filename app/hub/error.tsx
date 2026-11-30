@@ -10,10 +10,10 @@ import { ErrorScreen } from '@/app/(components)/ErrorScreen'
 
 export default function HubError({
   error,
-  unstable_retry,
+  retry,
 }: {
   error: Error & { digest?: string }
-  unstable_retry: () => void
+  retry: () => void
 }) {
   useEffect(() => {
     console.error(error)
@@ -23,7 +23,7 @@ export default function HubError({
     <ErrorScreen
       title="Something went wrong"
       message="This part of your dashboard couldn't load. Try again, or go back to home."
-      onRetry={unstable_retry}
+      onRetry={retry}
       homeHref="/hub/home"
       homeLabel="Back to home"
       fullScreen={false}
