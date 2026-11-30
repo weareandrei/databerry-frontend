@@ -232,7 +232,8 @@ export function PostHogForm({
             </>,
             <>
               Give it <span className="font-semibold">Read</span> access to Project, Query, Event
-              definition and Person.
+              definition and Person. Project access can be all projects or just the ones you
+              want here — both work.
             </>,
             <>
               Optionally, <span className="font-semibold">Write</span> access to Hog function, so
