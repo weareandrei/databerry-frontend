@@ -5,11 +5,11 @@ import { useOAuthCallback } from '@/hooks/useOAuthCallback'
 import { GoogleAnalyticsPropertyPicker } from '@/app/hub/connections/(components)/GoogleAnalyticsPropertyPicker'
 import { StripeProductPicker } from '@/app/hub/connections/(components)/StripeProductPicker'
 
-function OAuthCallbacks() {
-  useOAuthCallback('stripe')
-  useOAuthCallback('calendly')
-  useOAuthCallback('google_analytics')
-  useOAuthCallback('sentry')
+function OAuthCallbacks({ quietSuccess }: { quietSuccess: boolean }) {
+  useOAuthCallback('stripe', { quietSuccess })
+  useOAuthCallback('calendly', { quietSuccess })
+  useOAuthCallback('google_analytics', { quietSuccess })
+  useOAuthCallback('sentry', { quietSuccess })
   return null
 }
 
@@ -20,11 +20,14 @@ function OAuthCallbacks() {
  * on, so this is mounted in the hub layout (any /hub page) and on
  * /onboarding rather than only on /hub/connections. Works with or
  * without a `DashboardProvider`.
+ *
+ * `quietSuccess` drops the success toasts where the page announces the
+ * result itself (onboarding).
  */
-export function OAuthReturnHandler() {
+export function OAuthReturnHandler({ quietSuccess = false }: { quietSuccess?: boolean }) {
   return (
     <Suspense>
-      <OAuthCallbacks />
+      <OAuthCallbacks quietSuccess={quietSuccess} />
       <GoogleAnalyticsPropertyPicker />
       <StripeProductPicker />
     </Suspense>

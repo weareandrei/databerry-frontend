@@ -135,7 +135,13 @@ function refreshAfterConnect(loadConnections: (() => unknown) | undefined) {
   void invalidateAllViewData()
 }
 
-export function useOAuthCallback(provider: string) {
+export function useOAuthCallback(
+  provider: string,
+  /** Skip the success toasts — for surfaces that announce the result
+   *  themselves (onboarding's resume toasts "<Tool> connected."). Error
+   *  toasts always show: they carry the provider-specific reason. */
+  { quietSuccess = false }: { quietSuccess?: boolean } = {},
+) {
   const dashboard = useDashboardOptional()
   const searchParams = useSearchParams()
 
@@ -172,7 +178,7 @@ export function useOAuthCallback(provider: string) {
       // needs a property re-picked, Stripe products) still open their
       // pickers, which clean the URL themselves.
       trackEvent(EVENT.CONNECTION_RECONNECTED, { connectionType: provider, connectionId })
-      toast.success(`Reconnected ${label}`)
+      if (!quietSuccess) toast.success(`Reconnected ${label}`)
       refreshAfterConnect(loadConnections)
       if (status === 'connected') stripOAuthCallbackParams()
       return
@@ -188,7 +194,7 @@ export function useOAuthCallback(provider: string) {
         connectionId,
         source: 'oauth',
       })
-      toast.success(`${label} connected successfully!`)
+      if (!quietSuccess) toast.success(`${label} connected successfully!`)
       refreshAfterConnect(loadConnections)
       stripOAuthCallbackParams()
     }

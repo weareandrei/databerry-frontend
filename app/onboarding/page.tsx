@@ -246,9 +246,10 @@ export default function OnboardingPage() {
       </div>
 
       {/* OAuth tools start with `returnTo=/onboarding`, so the callback
-          lands here: connected / error toasts plus the GA property and
-          Stripe product pickers. */}
-      <OAuthReturnHandler />
+          lands here: error toasts plus the GA property and Stripe
+          product pickers (success is announced by the resume logic in
+          `useOnboardingProgress`, hence `quietSuccess`). */}
+      <OAuthReturnHandler quietSuccess />
 
       {/* "Track event" picker — the SAME centered dialog the
           project-overview chart uses for PostHog → Event count, so
