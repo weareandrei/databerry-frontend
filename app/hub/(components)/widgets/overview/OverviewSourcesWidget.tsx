@@ -20,7 +20,6 @@ import {
   ArrowsClockwise,
   Cube,
   DotsThreeVertical,
-  Plugs,
   PushPin,
   PushPinSlash,
   Warning,
@@ -36,7 +35,6 @@ import { BaseWidget } from '../(components)/BaseWidget'
 import { OverviewSourcesPanel } from './OverviewSourcesPanel'
 import { OverviewCountriesPanel } from './OverviewCountriesPanel'
 import { OverviewPagesPanel } from './OverviewPagesPanel'
-import { useDashboardOptional } from '@/contexts/DashboardContext'
 import { TrafficConnectionPicker } from '../../modals/(components)/TrafficConnectionPicker'
 import type {
   OverviewSource,
@@ -44,7 +42,8 @@ import type {
   OverviewPage,
   OverviewProviderHealth,
 } from '@/lib/api'
-import { OverviewProviderIssue, overviewProviderIssue } from './OverviewProviderIssue'
+import { overviewProviderIssue } from './OverviewProviderIssue'
+import { GhostRows, NoAnalyticsNotice, ProviderIssueNotice } from './AnalyticsNotice'
 import type { ProjectOverviewSourcesConfig, Widget } from '@/types/widget'
 
 type Tab = 'sources' | 'countries' | 'pages'
@@ -96,12 +95,21 @@ function renderTabStatus<T extends unknown[]>(
   state: TabState<T>,
   onConnectClick: () => void,
   onRetry: () => void,
+  /** Beside the overview chart, which already carries the fix: caption only. */
+  composite: boolean,
 ): React.ReactElement | null {
   if (state.error) return <ErrorState message={state.error} />
   if (state.loading || !state.fetched) return <LoadingState />
 
   const issue = overviewProviderIssue(state, state.provider)
-  if (issue) return <OverviewProviderIssue issue={issue} onRetry={onRetry} />
+  const variant = composite ? 'caption' : 'overlay'
+  if (issue) {
+    return (
+      <EmptyPanel>
+        <ProviderIssueNotice issue={issue} onRetry={onRetry} variant={variant} />
+      </EmptyPanel>
+    )
+  }
 
   // No provider connected at all → the connect CTA. When a provider IS
   // connected (a `providerConnectionId` also proves it) but returned no
@@ -114,7 +122,11 @@ function renderTabStatus<T extends unknown[]>(
     !state.providerConnectionId &&
     (!state.data || state.data.length === 0)
   ) {
-    return <NoConnectionState onConnectClick={onConnectClick} />
+    return (
+      <EmptyPanel>
+        <NoAnalyticsNotice onOpenPicker={onConnectClick} variant={variant} />
+      </EmptyPanel>
+    )
   }
   return null
 }
@@ -304,7 +316,7 @@ export function OverviewSourcesWidget({
 
       <div data-no-dnd="true" className="min-w-0 px-4 pb-4 pt-1">
         {tab === 'sources' &&
-          (renderTabStatus(sources, handleConnectClick, onRefreshSources) ?? (
+          (renderTabStatus(sources, handleConnectClick, onRefreshSources, !!hideMenu) ?? (
             <OverviewSourcesPanel
               sources={sources.data ?? []}
               pageSize={config.sourcesLimit ?? 10}
@@ -314,11 +326,11 @@ export function OverviewSourcesWidget({
             />
           ))}
         {tab === 'countries' &&
-          (renderTabStatus(countries, handleConnectClick, onRefreshCountries) ?? (
+          (renderTabStatus(countries, handleConnectClick, onRefreshCountries, !!hideMenu) ?? (
             <OverviewCountriesPanel countries={countries.data ?? []} />
           ))}
         {tab === 'pages' &&
-          (renderTabStatus(pages, handleConnectClick, onRefreshPages ?? (() => {})) ?? (
+          (renderTabStatus(pages, handleConnectClick, onRefreshPages ?? (() => {}), !!hideMenu) ?? (
             <OverviewPagesPanel pages={pages.data ?? []} />
           ))}
       </div>
@@ -341,7 +353,17 @@ export function OverviewSourcesWidget({
   )
 }
 
-// ── Sub-components for the three non-data states ───────────────────────────
+/** Placeholder rows under the notice's veil — the shape of what will list here. */
+function EmptyPanel({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative pt-1">
+      <GhostRows />
+      {children}
+    </div>
+  )
+}
+
+// ── Sub-components for the loading and error states ───────────────────────────
 
 function LoadingState() {
   return <SkeletonRows count={5} rowClassName="h-9" />
@@ -352,49 +374,6 @@ function ErrorState({ message }: { message: string }) {
     <div className="flex flex-col items-center justify-center gap-1.5 text-center py-6">
       <Warning size={18} weight="bold" className="text-amber-500" />
       <p className="text-xs text-subtle">{message}</p>
-    </div>
-  )
-}
-
-interface NoConnectionStateProps {
-  /** Click handler for the "Connect analytics" CTA. Lifted to the
-   *  parent so it can open the in-place `TrafficConnectionPicker`. */
-  onConnectClick: () => void
-}
-
-// Shown only when NO traffic provider is connected for the project.
-// Not to be confused with a connected provider that recorded no
-// traffic for the range — that case renders each panel's own quiet
-// "No … recorded for this range." message instead.
-function NoConnectionState({ onConnectClick }: NoConnectionStateProps) {
-  // If the user already has GA or PostHog connected, the problem is only
-  // that it isn't linked to this project — telling them to "connect" it
-  // again reads as if their connection were broken. (Optional context: the
-  // demo renders this widget without a dashboard provider.)
-  const dashboard = useDashboardOptional()
-  const linkOnly =
-    dashboard?.connections.connections.some(
-      c => c.type === 'google_analytics' || c.type === 'posthog',
-    ) ?? false
-
-  return (
-    <div className="flex flex-col items-center justify-center gap-2 text-center py-6 px-4">
-      <p className="text-sm text-muted-foreground">
-        {linkOnly ? 'Your analytics isn’t linked to this project.' : 'No analytics tool connected yet.'}
-      </p>
-      <p className="text-xs text-subtle max-w-[280px]">
-        {linkOnly
-          ? 'Pick which Google Analytics or PostHog connection this project uses to see its traffic.'
-          : 'Connect Google Analytics or PostHog to see where your traffic is coming from.'}
-      </p>
-      <button
-        type="button"
-        onClick={onConnectClick}
-        className="inline-flex items-center gap-1.5 rounded-md border border-stroke bg-white px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface transition-colors mt-1 cursor-pointer"
-      >
-        <Plugs size={12} weight="bold" />
-        {linkOnly ? 'Link analytics' : 'Connect analytics'}
-      </button>
     </div>
   )
 }

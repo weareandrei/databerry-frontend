@@ -54,11 +54,6 @@ export function deriveOverviewComposite(visibleViews: Widget[]) {
   return { chartView, sourcesView, hasComposite, tileCount }
 }
 
-export function getProjectTilesEmptyMessage(isRange: boolean) {
-  if (isRange) return 'No data recorded for this date range.'
-  return 'No other views yet. Use “Create view” in the sidebar to add one.'
-}
-
 export function getProjectBackPath(
   projectId: string,
   currentFolder: Folder | null,

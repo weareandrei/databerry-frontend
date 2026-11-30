@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { ArrowsClockwise, DotsThreeVertical, PlugsConnected } from '@phosphor-icons/react'
+import { ArrowsClockwise, DotsThreeVertical } from '@phosphor-icons/react'
 import { useSelector } from 'react-redux'
 import { ProjectIcon } from '@/app/hub/(components)/icons/ProjectIcon'
 import { WidgetHeader } from '@/app/hub/(components)/widgets/(components)/WidgetHeader'
@@ -10,12 +10,12 @@ import { useOverviewChartData } from '@/app/hub/(components)/widgets/data/useOve
 import { projectDisplayLabel } from '@/app/hub/project/(components)/projectViewUtils'
 import { MiniMixedChart } from '@/components/charts/MiniMixedChart'
 import { TrafficConnectionPicker } from '@/app/hub/(components)/modals/(components)/TrafficConnectionPicker'
+import { overviewProviderIssue } from '@/app/hub/(components)/widgets/overview/OverviewProviderIssue'
 import {
-  overviewProviderIssue,
-  providerIssueCopy,
-  useProviderIssueAction,
-} from '@/app/hub/(components)/widgets/overview/OverviewProviderIssue'
-import { useDashboard } from '@/contexts/DashboardContext'
+  AnalyticsNotice,
+  useIssueNotice,
+  useNoAnalyticsNotice,
+} from '@/app/hub/(components)/widgets/overview/AnalyticsNotice'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,7 +59,6 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
   })
 
   const [pickerOpen, setPickerOpen] = useState(false)
-  const { connections } = useDashboard()
   // The chart reports which tool its visitors come from; `null` means the
   // project has none, so "0 visitors" would be a lie — say so instead.
   // (A `providerConnectionId` means one IS connected — never "connect".)
@@ -68,34 +67,10 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
   // Connected but failing (reauth / GA property / provider error): the
   // visitor count isn't real either, and the fix is specific.
   const providerIssue = loading ? null : overviewProviderIssue(chart, chart?.trafficProvider)
-  const providerIssueAction = useProviderIssueAction(providerIssue, refreshChart)
-  // An analytics connection the user already has but hasn't given to this
-  // project (Common, or another project's) — the fix is linking, not
-  // connecting something new.
-  const hasUnlinkedAnalytics = connections.connections.some(
-    c => (c.type === 'google_analytics' || c.type === 'posthog') && c.projectId !== project.id,
-  )
-
-  // The one action that makes visitors countable again, if any.
-  const visitorsFix = noTrafficSource
-    ? {
-        title: 'Visitors not tracked',
-        detail: hasUnlinkedAnalytics
-          ? 'link your analytics to this project'
-          : 'connect Google Analytics or PostHog',
-        label: hasUnlinkedAnalytics ? 'Link' : 'Connect',
-        busy: false,
-        run: () => setPickerOpen(true),
-      }
-    : providerIssue && providerIssueAction
-      ? {
-          title: providerIssueCopy(providerIssue).title,
-          detail: 'visitors may be out of date',
-          label: providerIssueAction.label,
-          busy: providerIssueAction.busy,
-          run: providerIssueAction.run,
-        }
-      : null
+  // Same wording and buttons as the project overview (`AnalyticsNotice`).
+  const noAnalyticsNotice = useNoAnalyticsNotice(() => setPickerOpen(true))
+  const issueNotice = useIssueNotice(providerIssue, refreshChart)
+  const visitorsNotice = noTrafficSource ? noAnalyticsNotice : issueNotice
 
   const visitorsTotal = chart?.totalPrimary ?? 0
   const revenueTotal = chart?.totalSecondary ?? 0
@@ -192,26 +167,13 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
           <MiniMixedChart data={chart} />
 
           {/* Visitors can't be counted (nothing linked, or the link is
-              broken): a small note docked to the bottom of the chart with
-              the one action that fixes it. Revenue still charts above. */}
-          {visitorsFix && (
-            <div className="absolute inset-x-2 bottom-2 flex items-center gap-2.5 rounded-lg border border-stroke bg-white/90 py-1.5 pl-2 pr-1.5 shadow-control backdrop-blur-sm">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface text-muted-foreground">
-                <PlugsConnected size={13} weight="bold" />
-              </span>
-              <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{visitorsFix.title}</span>
-                <span className="hidden sm:inline"> · {visitorsFix.detail}</span>
-              </p>
-              <button
-                type="button"
-                onClick={visitorsFix.run}
-                disabled={visitorsFix.busy}
-                className="shrink-0 cursor-pointer rounded-md bg-foreground px-2.5 py-1 text-xs font-medium text-white transition-opacity hover:opacity-85 disabled:cursor-progress disabled:opacity-60"
-              >
-                {visitorsFix.label}
-              </button>
-            </div>
+              broken): the chart is veiled and the one action that fixes it
+              floats in the middle — same notice as the project page. */}
+          {visitorsNotice && (
+            <AnalyticsNotice
+              content={visitorsNotice}
+              compact
+            />
           )}
         </div>
       )}

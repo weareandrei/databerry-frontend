@@ -15,13 +15,16 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
+import {
+  AnalyticsNotice,
+  usePeopleEmptyNotice,
+} from '@/app/hub/(components)/widgets/overview/AnalyticsNotice'
 import { toast } from 'sonner'
 import { PersonAvatar } from './PersonAvatar'
 import { SourceIcon } from '@/app/hub/(components)/widgets/(components)/SourceIcon'
 import {
   ArrowsClockwise,
   DotsThreeVertical,
-  Users,
 } from '@phosphor-icons/react'
 import {
   DropdownMenu,
@@ -152,6 +155,10 @@ function PersonSkeletonRow() {
 
 export function ProjectPeople({ projectId }: { projectId: string }) {
   const { people, loading, syncing, resyncing, sync } = useProjectPeople(projectId)
+  // Empty → "Sync people" only when this project has a PostHog / Stripe
+  // connection to sync from; otherwise a way to link one.
+  const emptyNotice = usePeopleEmptyNotice(projectId, sync, syncing)
+  const isEmpty = !loading && !syncing && !resyncing && (!people || people.length === 0)
 
   // Row click → open the event-timeline bottom sheet for that person.
   const [selected, setSelected] = useState<PersonRow | null>(null)
@@ -179,37 +186,40 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <SearchBar
-          value={query}
-          onChange={setQuery}
-          placeholder="Search by name or email…"
-        />
+      {/* Search + menu only once there's something to search or refresh. */}
+      {!isEmpty && (
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <SearchBar
+            value={query}
+            onChange={setQuery}
+            placeholder="Search by name or email…"
+          />
 
-        {/* 3-dots menu — the reload/sync action lives here now. */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label="People options"
-            className="flex items-center justify-center w-8 h-8 rounded-full border border-stroke bg-white text-muted-foreground shadow-sm hover:bg-black/[0.04] active:bg-black/[0.08] transition-colors cursor-pointer shrink-0"
-          >
-            <DotsThreeVertical size={16} weight="bold" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-36">
-            <DropdownMenuItem
-              onClick={sync}
-              disabled={syncing}
-              className="text-sm gap-2"
+          {/* 3-dots menu — the reload/sync action lives here now. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="People options"
+              className="flex items-center justify-center w-8 h-8 rounded-full border border-stroke bg-white text-muted-foreground shadow-sm hover:bg-black/[0.04] active:bg-black/[0.08] transition-colors cursor-pointer shrink-0"
             >
-              <ArrowsClockwise
-                size={13}
-                weight="bold"
-                className={syncing ? 'animate-spin' : ''}
-              />
-              Refresh
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+              <DotsThreeVertical size={16} weight="bold" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-36">
+              <DropdownMenuItem
+                onClick={sync}
+                disabled={syncing}
+                className="text-sm gap-2"
+              >
+                <ArrowsClockwise
+                  size={13}
+                  weight="bold"
+                  className={syncing ? 'animate-spin' : ''}
+                />
+                Refresh
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
 
       {/* Full skeleton while loading OR while a refresh/sync is in flight.
           `sync()` flips `syncing` immediately (the people re-fetch only
@@ -225,25 +235,7 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
           ))}
         </div>
       ) : !people || people.length === 0 ? (
-        <div className="flex flex-col items-center text-center py-10">
-          <span className="flex items-center justify-center w-11 h-11 rounded-full bg-surface mb-3">
-            <Users size={20} weight="bold" className="text-subtle" />
-          </span>
-          <p className="text-sm font-medium text-foreground">No people yet</p>
-          <p className="mt-1 text-xs text-subtle max-w-xs">
-            Connect PostHog or Stripe, then sync to see the unique users across
-            this project&apos;s tools.
-          </p>
-          <button
-            type="button"
-            onClick={sync}
-            disabled={syncing}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <ArrowsClockwise size={12} weight="bold" className={syncing ? 'animate-spin' : ''} />
-            {syncing ? 'Syncing…' : 'Sync people'}
-          </button>
-        </div>
+        <AnalyticsNotice variant="plain" content={emptyNotice} />
       ) : filtered.length === 0 ? (
         <p className="text-xs text-subtle py-8 text-center">
           No people match &ldquo;{query.trim()}&rdquo;.

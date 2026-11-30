@@ -48,10 +48,10 @@ import { MetricDropdown } from './MetricDropdown'
 import { OverviewChartMenu } from './OverviewChartMenu'
 import {
   OverviewChartError,
-  OverviewChartNoAnalytics,
   SecondaryUnavailableNote,
 } from './OverviewChartStates'
-import { OverviewProviderIssue, overviewProviderIssue } from './OverviewProviderIssue'
+import { overviewProviderIssue } from './OverviewProviderIssue'
+import { NoAnalyticsNotice, ProviderIssueNotice } from './AnalyticsNotice'
 import type { OverviewChartWidgetProps } from './overviewChartWidgetProps'
 
 
@@ -400,10 +400,6 @@ export function OverviewChartWidget({
             <SkeletonBlock className="absolute inset-0" />
           ) : error ? (
             <OverviewChartError error={error} />
-          ) : providerIssue ? (
-            <OverviewProviderIssue issue={providerIssue} onRetry={onRefresh} layout="overlay" />
-          ) : showNoAnalytics ? (
-            <OverviewChartNoAnalytics onConnect={() => setTrafficPickerOpen(true)} />
           ) : chart ? (
             <>
               {/*
@@ -435,6 +431,19 @@ export function OverviewChartWidget({
                   />
                 </div>
               </div>
+              {/* Visitors can't be counted: the chart still draws (revenue
+                  and the period are real) under a veil, with the fix centred
+                  on top. */}
+              {providerIssue ? (
+                <ProviderIssueNotice
+                  issue={providerIssue}
+                  onRetry={onRefresh}
+                />
+              ) : showNoAnalytics ? (
+                <NoAnalyticsNotice
+                  onOpenPicker={() => setTrafficPickerOpen(true)}
+                />
+              ) : null}
             </>
           ) : null}
         </div>

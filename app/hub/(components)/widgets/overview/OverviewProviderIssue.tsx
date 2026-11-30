@@ -15,16 +15,16 @@
  * Distinct from the "nothing connected" states (`provider === null`):
  * when `providerConnectionId` is present the user HAS a tool connected,
  * so telling them to "connect a tool" would be wrong.
+ *
+ * Rendered by `AnalyticsNotice` (`ProviderIssueNotice`).
  */
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowClockwise, ArrowsClockwise, Plug, Warning } from '@phosphor-icons/react'
 import { reconnectConnection } from '@/app/hub/(components)/connections/reconnectConnection'
 import { openGooglePropertyPicker } from '@/app/hub/connections/(components)/GoogleAnalyticsPropertyPicker'
 import { isOAuthConnectionType } from '@/lib/connections/connectionFlows'
 import type { OverviewProviderHealth } from '@/lib/api'
 import type { ConnectionStatus } from '@/types/connection'
-import { cn } from '@/lib/utils'
 
 export type OverviewProviderIssueStatus = Exclude<ConnectionStatus, 'ok'>
 type TrafficProvider = 'google_analytics' | 'posthog' | null | undefined
@@ -78,8 +78,8 @@ export function providerIssueCopy(issue: OverviewProviderIssueInfo): {
           }
     case 'error':
       return {
-        title: `Couldn't load data from ${label}. Try again later.`,
-        description: 'The provider returned an error.',
+        title: `Couldn't load data from ${label}`,
+        description: 'It returned an error. Try again in a moment.',
       }
   }
 }
@@ -130,67 +130,4 @@ export function useProviderIssueAction(
     }
   }
   return { label: 'Open connections', icon: 'plug', busy: false, run: openConnections }
-}
-
-/** Small bordered button, same look as the "Connect analytics" CTAs. */
-export function ProviderIssueButton({
-  action,
-  className,
-}: {
-  action: NonNullable<ReturnType<typeof useProviderIssueAction>>
-  className?: string
-}) {
-  return (
-    <button
-      type="button"
-      onClick={action.run}
-      disabled={action.busy}
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border border-stroke bg-white px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-progress',
-        className,
-      )}
-    >
-      {action.busy ? (
-        <ArrowsClockwise size={12} weight="bold" className="animate-spin" />
-      ) : action.icon === 'retry' ? (
-        <ArrowClockwise size={12} weight="bold" />
-      ) : (
-        <Plug size={12} weight="bold" />
-      )}
-      {action.label}
-    </button>
-  )
-}
-
-/**
- * Centered issue state. `overlay` fills the chart body (absolute, like
- * `OverviewChartNoAnalytics`); `block` sits in a panel's content area
- * (like the panels' `NoConnectionState`).
- */
-export function OverviewProviderIssue({
-  issue,
-  onRetry,
-  layout = 'block',
-}: {
-  issue: OverviewProviderIssueInfo
-  onRetry: () => void
-  layout?: 'overlay' | 'block'
-}) {
-  const action = useProviderIssueAction(issue, onRetry)
-  const copy = providerIssueCopy(issue)
-  return (
-    <div
-      className={cn(
-        'flex flex-col items-center justify-center gap-2 text-center px-6',
-        layout === 'overlay' ? 'absolute inset-0' : 'py-6',
-      )}
-    >
-      <Warning size={18} weight="bold" className="text-amber-500" />
-      <p className="text-sm text-muted-foreground">{copy.title}</p>
-      {issue.status !== 'error' && (
-        <p className="text-xs text-subtle max-w-[320px]">{copy.description}</p>
-      )}
-      {action && <ProviderIssueButton action={action} className="mt-1" />}
-    </div>
-  )
 }

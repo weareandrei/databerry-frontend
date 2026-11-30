@@ -6,7 +6,6 @@ import { WidgetsView } from '@/app/hub/(components)/views/WidgetsView'
 import { ProjectOverviewWidget } from '@/app/hub/project/(components)/ProjectOverviewWidget'
 import { PeopleWidget } from '@/app/hub/project/(components)/PeopleWidget'
 import { ProjectScrollBody } from '@/app/hub/project/(components)/ProjectScrollBody'
-import { getProjectTilesEmptyMessage } from '@/app/hub/project/(components)/projectViewUtils'
 import { useProjectView } from '@/app/hub/project/(components)/useProjectView'
 import type { Project } from '@/types/project'
 
@@ -77,7 +76,6 @@ export function ProjectView({ project, folderId }: ProjectViewProps) {
       <WidgetsView
         widgets={visibleViews}
         loading={loading}
-        emptyMessage={getProjectTilesEmptyMessage(isRange)}
         dateFrom={dateFrom}
         dateTo={dateTo}
         mode={mode}

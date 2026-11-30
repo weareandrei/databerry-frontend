@@ -17,13 +17,14 @@
  */
 
 import { useCallback, useMemo, useState } from 'react'
-import { ArrowsClockwise, User, UsersThree } from '@phosphor-icons/react'
+import { User, UsersThree } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { BaseWidget } from '../(components)/BaseWidget'
 import { WidgetBody } from '../(components)/WidgetBody'
 import { SkeletonRows } from '../(components)/WidgetSkeleton'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
 import { FetchErrorBadge } from '../live-value/LiveValueWidget'
+import { AnalyticsNotice, usePeopleEmptyNotice } from '../overview/AnalyticsNotice'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import type { PersonRow } from '@/lib/api'
@@ -203,6 +204,8 @@ export function ProjectUsersWidget({
     }
   }, [syncing, runSync])
 
+  const emptyNotice = usePeopleEmptyNotice(view.projectId ?? '', () => void handleSync(), syncing)
+
   return (
     <BaseWidget
       className="col-span-3 row-span-2"
@@ -245,36 +248,7 @@ export function ProjectUsersWidget({
               <FetchErrorBadge message="Couldn't load users" />
             </div>
           ) : people && people.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center gap-3 py-8">
-              <div className="w-10 h-10 rounded-full bg-muted/60 flex items-center justify-center">
-                <UsersThree size={20} weight="bold" className="text-muted-foreground" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-foreground">No users yet</p>
-                <p className="text-xs text-muted-foreground mt-0.5 max-w-[260px]">
-                  Pull people from your connected platforms (Stripe,
-                  PostHog…) and merge them by email.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleSync()}
-                disabled={syncing}
-                className="inline-flex items-center gap-1.5 rounded-full h-9 px-4 text-xs font-medium bg-primary hover:bg-primary/90 text-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {syncing ? (
-                  <>
-                    <ArrowsClockwise size={13} weight="bold" className="animate-spin" />
-                    Syncing…
-                  </>
-                ) : (
-                  <>
-                    <UsersThree size={13} weight="bold" />
-                    Sync people
-                  </>
-                )}
-              </button>
-            </div>
+            <AnalyticsNotice variant="plain" content={emptyNotice} />
           ) : people ? (
             <>
               {resyncing &&
