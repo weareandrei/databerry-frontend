@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect } from 'react'
+import { createContext, useContext, useEffect, useMemo } from 'react'
 import { useFolders } from '@/hooks/useFolders'
 import { useConnections } from '@/hooks/useConnections'
 import { usePins } from '@/hooks/usePins'
@@ -31,8 +31,17 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     pins.loadPinnedViews()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Each domain hook memoizes its own return value (stable callbacks, new
+  // object only when its state changes), so this value changes only when
+  // one of the domains does — not on every provider render, which used to
+  // re-render every `useDashboard()` consumer.
+  const value = useMemo(
+    () => ({ projects, folders, connections, pins, widgets }),
+    [projects, folders, connections, pins, widgets],
+  )
+
   return (
-    <DashboardContext.Provider value={{ projects, folders, connections, pins, widgets }}>
+    <DashboardContext.Provider value={value}>
       {children}
     </DashboardContext.Provider>
   )

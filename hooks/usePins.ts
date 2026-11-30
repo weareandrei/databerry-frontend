@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { toast } from 'sonner'
 import { ALGORITHM } from '@/lib/api'
 import type { Widget } from '@/types/widget'
@@ -19,24 +19,36 @@ export function usePins() {
     }
   }, [])
 
-  const pinView = async (viewId: string) => {
-    try {
-      await ALGORITHM.pinView(viewId)
+  // Both resolve `true` on success and `false` (after toasting) on
+  // failure, so callers with their own optimistic flip can revert it.
+  const pinView = useCallback(
+    async (viewId: string): Promise<boolean> => {
+      try {
+        await ALGORITHM.pinView(viewId)
+      } catch {
+        toast.error('Failed to pin view')
+        return false
+      }
       await loadPinnedViews()
-    } catch {
-      toast.error('Failed to pin view')
-    }
-  }
+      return true
+    },
+    [loadPinnedViews],
+  )
 
-  const unpinView = async (viewId: string) => {
-    setPinnedViews(prev => prev.filter(v => v.id !== viewId))
-    try {
-      await ALGORITHM.unpinView(viewId)
-    } catch {
-      toast.error('Failed to unpin view')
-      await loadPinnedViews()
-    }
-  }
+  const unpinView = useCallback(
+    async (viewId: string): Promise<boolean> => {
+      setPinnedViews(prev => prev.filter(v => v.id !== viewId))
+      try {
+        await ALGORITHM.unpinView(viewId)
+        return true
+      } catch {
+        toast.error('Failed to unpin view')
+        await loadPinnedViews()
+        return false
+      }
+    },
+    [loadPinnedViews],
+  )
 
   /**
    * Replace a single pin in local state. Used by `ReassignConnectionDialog`
@@ -44,9 +56,12 @@ export function usePins() {
    * connection — the tile then re-fetches its live value because the
    * `view.connectionId` dependency on the live-value `useEffect` changes.
    */
-  const replacePin = (updated: Widget) => {
+  const replacePin = useCallback((updated: Widget) => {
     setPinnedViews(prev => prev.map(v => (v.id === updated.id ? updated : v)))
-  }
+  }, [])
 
-  return { pinnedViews, loading, loadPinnedViews, pinView, unpinView, replacePin }
+  return useMemo(
+    () => ({ pinnedViews, loading, loadPinnedViews, pinView, unpinView, replacePin }),
+    [pinnedViews, loading, loadPinnedViews, pinView, unpinView, replacePin],
+  )
 }

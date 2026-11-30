@@ -5,8 +5,9 @@
  * and folder pages) with the same fetch path.
  *
  * Owns:
- *   - the views fetch for the current container (project root or a
- *     folder), re-run on date-range / refresh-key changes
+ *   - the views query for the current container (project root or a
+ *     folder) + range (`lib/queries/projectViews`), invalidated when a
+ *     view is added to this project
  *   - folder navigation — route-driven on desktop, internal state on
  *     mobile (`openFolder` / `goBack`)
  *   - overview-composite derivation
@@ -19,12 +20,14 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSelector } from 'react-redux'
 import { toast } from 'sonner'
 import { EVENT, trackEvent } from '@/lib/posthog'
 import { useStripeSyncOnMount } from '@/lib/hooks/useStripeSyncOnMount'
 import { useDashboard } from '@/contexts/DashboardContext'
 import { usePlanLimits } from '@/hooks/usePlanLimits'
+import { projectViewKeys, projectViewsQueryOptions } from '@/lib/queries/projectViews'
 import { periodBoundariesInTz, todayInTz } from '@/utils/dateHelpers'
 import type { RootState } from '@/store'
 import type { Project } from '@/types/project'
@@ -58,8 +61,6 @@ export function useProjectView(
   const [internalFolderId, setInternalFolderId] = useState<string | null>(null)
   const currentFolderId =
     controlledFolderId !== undefined ? controlledFolderId : internalFolderId
-  const [views, setViews] = useState<Widget[]>([])
-  const [loading, setLoading] = useState(true)
 
   // isRange = selected period is not the current period in the current mode.
   // Used for gating behaviours that only apply to historical data.
@@ -108,19 +109,52 @@ export function useProjectView(
   // views). Short-circuit: no fetch, no toast, no loading flicker.
   const isTempProject = project.id.startsWith('temp-')
 
-  const loadViews = useCallback(async () => {
-    if (isTempProject) return
-    setLoading(true)
-    const data = currentFolderId
-      ? await widgetsCtx.fetchWidgetsByFolder(currentFolderId, globalDateFrom, globalDateTo)
-      : await widgetsCtx.fetchWidgetsByProject(project.id, globalDateFrom, globalDateTo)
-    setViews(data)
-    setLoading(false)
-  }, [project.id, isTempProject, currentFolderId, globalDateFrom, globalDateTo, projectRefreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const queryClient = useQueryClient()
+  const viewsQueryOptions = projectViewsQueryOptions({
+    projectId: project.id,
+    folderId: currentFolderId,
+    dateFrom: globalDateFrom,
+    dateTo: globalDateTo,
+  })
+  const viewsKey = viewsQueryOptions.queryKey
+  const viewsQuery = useQuery({ ...viewsQueryOptions, enabled: !isTempProject })
+  const views = useMemo(() => viewsQuery.data ?? [], [viewsQuery.data])
+  // A temp project has nothing to load — not "loading" either.
+  const loading = !isTempProject && viewsQuery.isPending
 
   useEffect(() => {
-    loadViews()
-  }, [loadViews])
+    if (viewsQuery.isError) toast.error('Failed to load widgets', { id: 'views-load-failed' })
+  }, [viewsQuery.isError, viewsQuery.errorUpdatedAt])
+
+  // A view was added to THIS project (create-view modal) → re-read its
+  // containers. Skips the first render (that's the query's own fetch).
+  const lastRefreshKey = useRef(projectRefreshKey)
+  useEffect(() => {
+    if (lastRefreshKey.current === projectRefreshKey) return
+    lastRefreshKey.current = projectRefreshKey
+    void queryClient.invalidateQueries({ queryKey: projectViewKeys.project(project.id) })
+  }, [projectRefreshKey, project.id, queryClient])
+
+  // Optimistic edits write straight into this container's cache entry.
+  // Entries for other ranges / folders of the project are refreshed after
+  // each server write (`invalidateOtherContainers`).
+  const viewsKeyRef = useRef(viewsKey)
+  viewsKeyRef.current = viewsKey
+  const setViews = useCallback(
+    (update: Widget[] | ((prev: Widget[]) => Widget[])) => {
+      queryClient.setQueryData<Widget[]>(viewsKeyRef.current, prev =>
+        typeof update === 'function' ? update(prev ?? []) : update,
+      )
+    },
+    [queryClient],
+  )
+  const invalidateOtherContainers = useCallback(() => {
+    const currentHash = hashKey(viewsKeyRef.current)
+    void queryClient.invalidateQueries({
+      queryKey: projectViewKeys.project(project.id),
+      predicate: q => q.queryHash !== currentHash,
+    })
+  }, [queryClient, project.id])
 
   // Live-on-mount: as soon as views land, fire a quick "did anything happen
   // since last sync" hit per Stripe connection so the tiles re-render
@@ -145,16 +179,21 @@ export function useProjectView(
   pinsCtxRef.current = pinsCtx
 
   const handleUntrack = useCallback(async (viewId: string) => {
+    const snapshot = viewsRef.current
     setViews(prev => prev.filter(v => v.id !== viewId))
-    await widgetsCtxRef.current.untrackWidget(viewId)
-  }, [])
+    const removed = await widgetsCtxRef.current.untrackWidget(viewId)
+    // `untrackWidget` toasts its own failure; put the tile back.
+    if (!removed) setViews(snapshot)
+    else invalidateOtherContainers()
+  }, [setViews, invalidateOtherContainers])
 
   // Swap a view's `connectionId` in place after the user attaches a fresh
   // connection through the reassignment dialog. The data hooks depend on
   // `view.connectionId`, so this triggers a refetch automatically.
   const handleConnectionAssigned = useCallback((updated: Widget) => {
     setViews(prev => prev.map(v => (v.id === updated.id ? updated : v)))
-  }, [])
+    invalidateOtherContainers()
+  }, [setViews, invalidateOtherContainers])
 
   const handlePin = useCallback(async (viewId: string) => {
     const view = viewsRef.current.find(v => v.id === viewId)
@@ -167,13 +206,21 @@ export function useProjectView(
       viewType: view.type,
       action: view.isPinned ? 'unpin' : 'pin',
     })
-    setViews(prev => prev.map(v => v.id === viewId ? { ...v, isPinned: !v.isPinned } : v))
-    if (view.isPinned) {
-      await pinsCtxRef.current.unpinView(viewId)
-    } else {
-      await pinsCtxRef.current.pinView(viewId)
+    const flip = (prev: Widget[]) =>
+      prev.map(v => (v.id === viewId ? { ...v, isPinned: !view.isPinned } : v))
+    setViews(flip)
+    const ok = view.isPinned
+      ? await pinsCtxRef.current.unpinView(viewId)
+      : await pinsCtxRef.current.pinView(viewId)
+    if (!ok) {
+      // The pin call failed (and toasted) — revert the optimistic flip.
+      setViews(prev =>
+        prev.map(v => (v.id === viewId ? { ...v, isPinned: view.isPinned } : v)),
+      )
+      return
     }
-  }, [])
+    invalidateOtherContainers()
+  }, [setViews, invalidateOtherContainers])
 
   const trackFolderOpened = useCallback((folder: Folder) => {
     trackEvent(EVENT.FOLDER_OPENED, {
@@ -191,9 +238,7 @@ export function useProjectView(
       router.push(`/hub/project/${project.id}/folder/${folder.id}`)
       return
     }
-    setLoading(true)
     setInternalFolderId(folder.id)
-    setViews([])
   }, [foldersCtx.folders, isControlled, project.id, router, trackFolderOpened])
 
   const goBack = useCallback(() => {
@@ -201,9 +246,7 @@ export function useProjectView(
       router.push(getProjectBackPath(project.id, currentFolder))
       return
     }
-    setLoading(true)
     setInternalFolderId(null)
-    setViews([])
   }, [currentFolder, isControlled, project.id, router])
 
   /**
@@ -237,6 +280,7 @@ export function useProjectView(
     setViews(reorderedViews)
     try {
       await widgetsCtx.reorderWidgets(project.id, currentFolderId, fullOrderedIds)
+      invalidateOtherContainers()
     } catch {
       setViews(snapshot)
       toast.error('Failed to save new order')
