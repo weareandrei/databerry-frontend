@@ -30,7 +30,7 @@ import { useDashboard } from '@/contexts/DashboardContext'
 import { ConnectionsList } from '@/app/hub/(components)/connections/ConnectionsList'
 import { SectionHeader } from '@/app/hub/(components)/layout/SectionHeader'
 import { MobileTopBar } from '@/app/hub/(components)/mobile/MobileTopBar/MobileTopBar'
-import { ConnectionDetailModal } from '@/app/hub/(components)/modals/ConnectionDetailModal'
+import { ConnectionDetailModal } from '@/app/hub/(components)/modals/ConnectionDetailModal/ConnectionDetailModal'
 import { AddMcpConnectionModal } from '@/app/hub/connections/(components)/AddMcpConnectionModal'
 import type { Connection } from '@/types/connection'
 

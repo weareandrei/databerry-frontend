@@ -9,7 +9,7 @@ import { ConnectionsList } from '@/app/hub/(components)/connections/ConnectionsL
 import { SectionHeader } from '@/app/hub/(components)/layout/SectionHeader'
 import { MobileTopBar } from '@/app/hub/(components)/mobile/MobileTopBar/MobileTopBar'
 import { useOAuthCallback } from '@/hooks/useOAuthCallback'
-import { ConnectionDetailModal } from '@/app/hub/(components)/modals/ConnectionDetailModal'
+import { ConnectionDetailModal } from '@/app/hub/(components)/modals/ConnectionDetailModal/ConnectionDetailModal'
 import { AddMcpConnectionModal } from '@/app/hub/connections/(components)/AddMcpConnectionModal'
 import { Cpu } from '@phosphor-icons/react'
 import { ALGORITHM, type GAProperty } from '@/lib/api'
