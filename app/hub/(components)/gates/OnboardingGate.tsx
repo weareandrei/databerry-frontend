@@ -35,9 +35,8 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
-import { DATABERRY_LOGO_PATH } from '@/constants/brand'
-import { ArrowsClockwise } from '@phosphor-icons/react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { BrandLockup } from '@/app/(components)/BrandLockup'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAccount } from '@/hooks/useAccount'
 
@@ -88,31 +87,26 @@ export function OnboardingGate() {
   const blocked =
     cachedDone !== true && (undetermined || onboardingComplete === false)
 
-  if (!blocked) return null
-
   return (
-    // Above the sidebar + modals (z-50) so no dashboard chrome peeks
-    // through; below the (currently disabled) SubscriptionGate's
-    // z-[100] tier. Cream background matches the dashboard so the
-    // hand-off is seamless either way it resolves.
-    <div
-      className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-4"
-      style={{ background: 'var(--c-surface)' }}
-      aria-busy="true"
-      aria-live="polite"
-    >
-      <Image
-        src={DATABERRY_LOGO_PATH}
-        alt="Databerry"
-        width={44}
-        height={44}
-        className="rounded-lg"
-        priority
-      />
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <ArrowsClockwise size={14} weight="bold" className="animate-spin" />
-        <span>Loading your dashboard…</span>
-      </div>
-    </div>
+    <AnimatePresence>
+      {blocked && (
+        // Above the sidebar + modals (z-50) so no dashboard chrome peeks
+        // through; below the (currently disabled) SubscriptionGate's
+        // z-[100] tier. Same lockup and fade-out as the landing page's
+        // loading screen; the cream background matches the dashboard so
+        // the hand-off is seamless.
+        <motion.div
+          key="dashboard-loading"
+          exit={{ opacity: 0, transition: { duration: 0.4, ease: 'easeInOut' } }}
+          className="fixed inset-0 z-[90] flex items-center justify-center"
+          style={{ background: 'var(--c-surface)' }}
+          aria-busy="true"
+          aria-live="polite"
+        >
+          <span className="sr-only">Loading your dashboard…</span>
+          <BrandLockup playing />
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
