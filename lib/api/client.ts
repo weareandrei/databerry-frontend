@@ -28,8 +28,8 @@ async function getAuthHeader(): Promise<string> {
  */
 /**
  * Providers that can throw `INTEGRATION_NEEDS_REAUTH` — kept in sync
- * with `IntegrationReauthBody['integration']` AND with the per-
- * provider OAuth-start dispatch table in `IntegrationReauthBanner`.
+ * with `IntegrationReauthBody['integration']` AND with the OAuth
+ * types `isOAuthConnectionType` / `getOAuthUrlFor` can (re)start.
  * Adding a new OAuth provider that can need reauth = touching all
  * three.
  */
