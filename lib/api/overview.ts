@@ -1,0 +1,161 @@
+/** Project overview (composite intelligence view) and workspace totals. */
+import { apiFetch } from './client'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Project Overview (composite intelligence view)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface OverviewBucket {
+  label: string
+  total: number
+  bySource: { source: string; label: string; color: string; value: number }[]
+  secondary: number | null
+}
+
+export interface OverviewChartResponse {
+  buckets: OverviewBucket[]
+  totalPrimary: number
+  totalSecondary: number | null
+  primaryUnavailable?: boolean
+  secondaryUnavailable?: boolean
+  trafficProvider: 'google_analytics' | 'posthog' | null
+}
+
+/** Hub home greeting — all-projects visitors + revenue for the range. */
+export interface WorkspaceTotalsResponse {
+  totalVisitors: number
+  totalRevenue: number
+}
+
+export interface OverviewSource {
+  source: string
+  label: string
+  color: string
+  visitors: number
+  share: number
+}
+
+export interface OverviewSourcesResponse {
+  sources: OverviewSource[]
+  /** `null` = no traffic provider connected (as opposed to a connected
+   *  provider that simply recorded no traffic for the range). Mirrors
+   *  the provider field on the countries/pages responses so the panel
+   *  can pick the right empty state. */
+  provider: 'google_analytics' | 'posthog' | null
+}
+
+export interface OverviewUser {
+  pseudoId: string
+  source: string
+  label: string
+  color: string
+  sessionSec: number
+  lastSeen: string
+}
+
+export interface OverviewUsersResponse {
+  users: OverviewUser[]
+  provider: 'google_analytics' | 'posthog' | null
+}
+
+export interface OverviewCountry {
+  /** ISO 3166-1 alpha-2 (e.g. 'US', 'GB'). Stable key + flag input. */
+  countryCode: string
+  /** Display name; may be empty when PostHog didn't denormalise it. */
+  countryName: string
+  visitors: number
+  /** 0–1, precomputed server-side. */
+  share: number
+}
+
+export interface OverviewCountriesResponse {
+  countries: OverviewCountry[]
+  /** Same provider-routing semantics as `OverviewUsersResponse`. */
+  provider: 'google_analytics' | 'posthog' | null
+}
+
+/**
+ * One row of the overview panel's Pages tab. `pageviews` is the
+ * headline metric (how many pages were viewed, regardless of who);
+ * `visitors` = unique people who viewed the path. `share` is
+ * pageview-based, 0–1, precomputed server-side.
+ */
+export interface OverviewPage {
+  path: string
+  pageviews: number
+  visitors: number
+  share: number
+}
+
+export interface OverviewPagesResponse {
+  pages: OverviewPage[]
+  /** Pages are supported on BOTH providers (GA `pagePath`, PostHog
+   *  `$pathname`); `null` = no traffic provider connected. */
+  provider: 'google_analytics' | 'posthog' | null
+}
+
+export const PROJECT_OVERVIEW = {
+  getWorkspaceTotals: (dateFrom: string, dateTo: string) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    return apiFetch<WorkspaceTotalsResponse>(
+      `/project-overview/workspace-totals?dateFrom=${dateFrom}&dateTo=${dateTo}&tz=${encodeURIComponent(tz)}`,
+    )
+  },
+
+  getChart: (
+    projectId: string,
+    dateFrom: string,
+    dateTo: string,
+    mode: 'daily' | 'weekly' | 'monthly',
+    primaryMetric: 'visitors' | 'pageviews' | 'conversions' | 'revenue',
+    secondaryMetric: 'conversion_rate' | 'bounce_rate' | 'avg_session_sec' | 'revenue' | null,
+  ) => {
+    // Resolve tz at call-time, not module-load time, so a user who changes
+    // their OS timezone mid-session sees the next refetch reflect the new
+    // tz without a hard reload. Falls back to 'UTC' on the (rare) browser
+    // that doesn't expose a resolved timeZone.
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    return apiFetch<OverviewChartResponse>(
+      `/project-overview/chart?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&mode=${mode}&primaryMetric=${primaryMetric}&secondaryMetric=${secondaryMetric ?? 'none'}&tz=${encodeURIComponent(tz)}`,
+    )
+  },
+
+  // Default 100 — the panel paginates client-side, so we fetch a generous
+  // batch and flip pages locally rather than round-tripping per page.
+  //
+  // `tz` rides along (browser-resolved, same as the chart) so the
+  // panel's date window matches the chart's — these used to default
+  // to UTC server-side while the chart bucketed in the user's tz,
+  // which made "today's" totals disagree between the two surfaces.
+  getSources: (projectId: string, dateFrom: string, dateTo: string, limit = 100) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    return apiFetch<OverviewSourcesResponse>(
+      `/project-overview/sources?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&limit=${limit}&tz=${encodeURIComponent(tz)}`,
+    )
+  },
+
+  getUsers: (projectId: string, dateFrom: string, dateTo: string, limit = 100) =>
+    apiFetch<OverviewUsersResponse>(
+      `/project-overview/users?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&limit=${limit}`,
+    ),
+
+  getCountries: (projectId: string, dateFrom: string, dateTo: string, limit = 50) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    return apiFetch<OverviewCountriesResponse>(
+      `/project-overview/countries?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&limit=${limit}&tz=${encodeURIComponent(tz)}`,
+    )
+  },
+
+  /** Top pages by pageview count — the panel's "Pages" tab. */
+  getPages: (projectId: string, dateFrom: string, dateTo: string, limit = 50) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    return apiFetch<OverviewPagesResponse>(
+      `/project-overview/pages?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&limit=${limit}&tz=${encodeURIComponent(tz)}`,
+    )
+  },
+
+  getConversionEvents: (connectionId: string) =>
+    apiFetch<{ events: { name: string }[] }>(
+      `/project-overview/conversion-events?connectionId=${connectionId}`,
+    ),
+}

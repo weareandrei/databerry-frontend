@@ -29,7 +29,7 @@ export function IntegrationReauthBanner({
     setBusy(true)
     try {
       // Per-provider OAuth-start dispatch. New OAuth integrations
-      // get added here. `IntegrationReauthBody` (in lib/api.ts) is
+      // get added here. `IntegrationReauthBody` (in lib/api/client.ts) is
       // the source of truth for which `integration` values can flow
       // through to this banner — keep this switch in sync with that
       // union.

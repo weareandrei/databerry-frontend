@@ -1,0 +1,83 @@
+/**
+ * Public entry for `@/lib/api`. Re-exports every domain module and
+ * assembles `ALGORITHM` from the per-domain endpoint groups.
+ */
+import { accountApi } from './account'
+import { billingApi } from './billing'
+import { calendlyApi } from './calendly'
+import { chatApi } from './chat'
+import { connectionsApi } from './connections'
+import { feedbackApi } from './feedback'
+import { foldersApi } from './folders'
+import { googleAnalyticsApi } from './googleAnalytics'
+import { peopleApi } from './people'
+import { posthogApi } from './posthog'
+import { projectsApi } from './projects'
+import { sentryApi } from './sentry'
+import { stripeApi } from './stripe'
+import { vercelApi } from './vercel'
+import { viewsApi } from './views'
+
+export {
+  ApiError,
+  ConnectionMissingError,
+  IntegrationReauthError,
+  apiRequest,
+  withSignal,
+} from './client'
+export type { IntegrationReauthProvider } from './client'
+export type { MyAccount } from './account'
+export type { WebhookKey } from './connections'
+export type { CalendlyMeeting } from './calendly'
+export type { SentryIssue } from './sentry'
+export type { GAProperty } from './googleAnalytics'
+export type {
+  PosthogEventDefinition,
+  PosthogFunnelStep,
+  PosthogFunnelResult,
+  PosthogRetentionRow,
+  PosthogRetentionResult,
+  PosthogUserRow,
+  PosthogUsersResult,
+} from './posthog'
+export type {
+  StripeTopCustomer,
+  StripeProductOption,
+  StripeProductsForConnection,
+  StripeAccountStatus,
+} from './stripe'
+export type { PeopleListResult, PersonRow, PersonEvent } from './people'
+export { USER_SETTINGS, PROJECT_SETTINGS } from './settings'
+export type { UserSettings, ProjectSettings } from './settings'
+export { PROJECT_OVERVIEW } from './overview'
+export type {
+  OverviewBucket,
+  OverviewChartResponse,
+  WorkspaceTotalsResponse,
+  OverviewSource,
+  OverviewSourcesResponse,
+  OverviewUser,
+  OverviewUsersResponse,
+  OverviewCountry,
+  OverviewCountriesResponse,
+  OverviewPage,
+  OverviewPagesResponse,
+} from './overview'
+
+export const ALGORITHM = {
+  ...accountApi,
+  ...projectsApi,
+  ...foldersApi,
+  ...connectionsApi,
+  ...calendlyApi,
+  ...sentryApi,
+  ...googleAnalyticsApi,
+  ...vercelApi,
+  ...posthogApi,
+  ...stripeApi,
+  ...viewsApi,
+  ...billingApi,
+  ...feedbackApi,
+  ...chatApi,
+  ...peopleApi,
+}

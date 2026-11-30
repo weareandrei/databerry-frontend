@@ -44,8 +44,8 @@ interface LiveValueWidgetProps {
    * or a `ConnectionMissingError` when the underlying connection row no
    * longer exists — surfaces the same "click to reattach" badge as the
    * strict-orphan path (`!view.connectionId`) and opens
-   * `ReassignConnectionDialog`. See `lib/api.ts#ConnectionMissingError`
-   * and `lib/api.ts#IntegrationReauthError`.
+   * `ReassignConnectionDialog`. See `lib/api/client.ts#ConnectionMissingError`
+   * and `lib/api/client.ts#IntegrationReauthError`.
    */
   liveError?: string | IntegrationReauthError | ConnectionMissingError | null
   projectName?: string
