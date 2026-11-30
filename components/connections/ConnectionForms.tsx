@@ -37,22 +37,46 @@ import {
 //
 // Every setup form is the same two parts: the fields the user fills in,
 // and a guide card telling them how to get what goes in those fields. When
-// there's room (≥42rem — the dashboard modal) the guide sits beside the
-// fields; in narrow hosts (phones, onboarding's centred column) it stacks
-// above them, since you need the key before you can paste it.
+// there's room (≥48rem — the dashboard modal) the guide sits right beside
+// the fields, top-aligned with the first of them (the host's `leading`
+// controls, e.g. the project picker, belong to the fields column so the two
+// columns start together). In narrow hosts (phones, onboarding's centred
+// column) it stacks above them, since you need the key before you can
+// paste it.
 
 export function SetupLayout({
   guide,
+  leading,
   children,
 }: {
   guide: React.ReactNode
+  /** Host controls shown above the fields, inside the fields column. */
+  leading?: React.ReactNode
   children: React.ReactNode
 }) {
+  // One render of each part; order (stacked) and grid placement (side by
+  // side) move them: stacked = leading → guide → fields; wide = leading and
+  // fields in the left column, the guide spanning both rows on the right.
   return (
     <div className="@container">
-      <div className="flex flex-col gap-6 @2xl:grid @2xl:grid-cols-[minmax(0,28rem)_18rem] @2xl:items-start @2xl:justify-between @2xl:gap-10">
-        <div className="order-2 space-y-5 @2xl:order-1">{children}</div>
-        <aside className="order-1 @2xl:order-2">{guide}</aside>
+      <div className="flex flex-col gap-6 @3xl:grid @3xl:grid-cols-[minmax(0,28rem)_minmax(0,26rem)] @3xl:grid-rows-[auto_1fr] @3xl:items-start @3xl:gap-x-14 @3xl:gap-y-5">
+        {leading ? <div className="@3xl:col-start-1 @3xl:row-start-1">{leading}</div> : null}
+        <div
+          className={cn(
+            'order-2 space-y-5 @3xl:order-none @3xl:col-start-1',
+            leading && '@3xl:row-start-2',
+          )}
+        >
+          {children}
+        </div>
+        <aside
+          className={cn(
+            'order-1 @3xl:order-none @3xl:col-start-2 @3xl:row-start-1',
+            leading && '@3xl:row-span-2',
+          )}
+        >
+          {guide}
+        </aside>
       </div>
     </div>
   )
@@ -91,9 +115,9 @@ export function SetupGuide({
   note?: React.ReactNode
 }) {
   return (
-    <div className="rounded-xl border border-stroke bg-surface p-4">
-      <p className="text-xs font-semibold text-subtle">Before you start</p>
-      <div className="mt-2 space-y-1.5">
+    <div className="rounded-2xl border border-stroke bg-surface p-5">
+      <p className="text-xs font-semibold text-muted-foreground">Before you start</p>
+      <div className="mt-2.5 space-y-1.5">
         {prerequisites.map((item, i) => (
           <PrerequisiteItem key={i}>{item}</PrerequisiteItem>
         ))}
@@ -101,8 +125,8 @@ export function SetupGuide({
 
       {steps && steps.length > 0 && (
         <>
-          <p className="mt-4 text-xs font-semibold text-subtle">How to set it up</p>
-          <ol className="mt-2 space-y-3">
+          <p className="mt-5 text-xs font-semibold text-muted-foreground">How to set it up</p>
+          <ol className="mt-2.5 space-y-3.5">
             {steps.map((step, i) => (
               <li key={i} className="flex gap-2.5 text-sm leading-snug text-foreground">
                 <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-muted-foreground shadow-control">
@@ -116,7 +140,7 @@ export function SetupGuide({
       )}
 
       {note ? (
-        <p className="mt-4 border-t border-stroke pt-3 text-xs leading-relaxed text-subtle">
+        <p className="mt-5 border-t border-stroke pt-4 text-xs leading-relaxed text-muted-foreground">
           {note}
         </p>
       ) : null}
@@ -168,12 +192,15 @@ const Code = ({ children }: { children: React.ReactNode }) => (
 // ── PostHog ─────────────────────────────────────────────────────────────────
 
 export function PostHogForm({
+  leading,
   apiKey,
   host,
   error,
   onApiKeyChange,
   onHostChange,
 }: {
+  /** Host controls above the fields (the modal's project picker). */
+  leading?: React.ReactNode
   apiKey: string
   host: string
   /**
@@ -187,6 +214,7 @@ export function PostHogForm({
 }) {
   return (
     <SetupLayout
+      leading={leading}
       guide={
         <SetupGuide
           prerequisites={[
@@ -308,12 +336,15 @@ export function PostHogProjectSelectForm({
 // ── Stripe (manual API key) ─────────────────────────────────────────────────
 
 export function StripeManualForm({
+  leading,
   name,
   apiKey,
   error,
   onNameChange,
   onApiKeyChange,
 }: {
+  /** Host controls above the fields (the modal's project picker). */
+  leading?: React.ReactNode
   name: string
   apiKey: string
   /** Inline error from the most recent save attempt. */
@@ -323,6 +354,7 @@ export function StripeManualForm({
 }) {
   return (
     <SetupLayout
+      leading={leading}
       guide={
         <SetupGuide
           prerequisites={[
@@ -372,10 +404,13 @@ export function StripeManualForm({
 // ── Vercel ──────────────────────────────────────────────────────────────────
 
 export function VercelTokenForm({
+  leading,
   token,
   error,
   onTokenChange,
 }: {
+  /** Host controls above the fields (the modal's project picker). */
+  leading?: React.ReactNode
   token: string
   /** Inline error from the most recent fetch attempt. Cleared by
    *  the parent on the next submit so the user sees a fresh state
@@ -385,6 +420,7 @@ export function VercelTokenForm({
 }) {
   return (
     <SetupLayout
+      leading={leading}
       guide={
         <SetupGuide
           prerequisites={['You have a Vercel account with at least one project']}
@@ -458,10 +494,13 @@ export function VercelProjectSelectForm({
 // ── Webhook ─────────────────────────────────────────────────────────────────
 
 export function WebhookForm({
+  leading,
   name,
   error,
   onNameChange,
 }: {
+  /** Host controls above the fields (the modal's project picker). */
+  leading?: React.ReactNode
   name: string
   /** Inline error from the most recent connect attempt. Webhooks
    *  used to fail silently — bad DB writes / failed key generation
@@ -471,6 +510,7 @@ export function WebhookForm({
 }) {
   return (
     <SetupLayout
+      leading={leading}
       guide={
         <SetupGuide
           prerequisites={[

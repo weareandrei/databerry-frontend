@@ -82,11 +82,14 @@ export function CreateConnectionModal() {
   // Project picker shows on every step where the connection hasn't been
   // created yet — i.e. everything except the final "credentials shown once"
   // pages. Pulled out so each Page can include or exclude it cleanly.
+  // Setup forms take it as `leading` (top of their fields column, level
+  // with the guide); other pages render `projectPickerEl` above themselves.
+  const projectPicker = (
+    <ProjectPicker projects={projectsCtx.projects} value={projectId} onChange={setProjectId} />
+  )
   const projectPickerEl =
     view !== 'webhook-created' && view !== 'vercel-created' ? (
-      <div className="mb-4">
-        <ProjectPicker projects={projectsCtx.projects} value={projectId} onChange={setProjectId} />
-      </div>
+      <div className="mb-4">{projectPicker}</div>
     ) : null
 
   return (
@@ -120,8 +123,8 @@ export function CreateConnectionModal() {
             />
           )}
         >
-          {projectPickerEl}
           <PostHogForm
+            leading={projectPicker}
             apiKey={posthogApiKey}
             host={posthogHost}
             error={posthogError}
@@ -191,8 +194,8 @@ export function CreateConnectionModal() {
             />
           )}
         >
-          {projectPickerEl}
           <StripeManualForm
+            leading={projectPicker}
             name={stripeManualName}
             apiKey={stripeManualKey}
             error={stripeManualError}
@@ -256,8 +259,12 @@ export function CreateConnectionModal() {
             />
           )}
         >
-          {projectPickerEl}
-          <WebhookForm name={webhookName} error={webhookError} onNameChange={setWebhookName} />
+          <WebhookForm
+            leading={projectPicker}
+            name={webhookName}
+            error={webhookError}
+            onNameChange={setWebhookName}
+          />
         </BottomDialog.Page>
       )}
 
@@ -287,8 +294,12 @@ export function CreateConnectionModal() {
             />
           )}
         >
-          {projectPickerEl}
-          <VercelTokenForm token={vercelToken} error={vercelError} onTokenChange={setVercelToken} />
+          <VercelTokenForm
+            leading={projectPicker}
+            token={vercelToken}
+            error={vercelError}
+            onTokenChange={setVercelToken}
+          />
         </BottomDialog.Page>
       )}
 

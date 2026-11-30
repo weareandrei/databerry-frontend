@@ -1,7 +1,8 @@
 'use client'
 
 /** Project scope dropdown shown at the top of each Create Connection step. */
-import { Check, Cube, CaretDown } from '@phosphor-icons/react'
+import { Check, CaretDown, Stack } from '@phosphor-icons/react'
+import { ProjectIcon } from '@/app/hub/(components)/icons/ProjectIcon'
 import type { Project } from '@/types/project'
 import {
   DropdownMenu,
@@ -43,7 +44,11 @@ export function ProjectPicker({
           // the corner.
           className="inline-flex w-auto max-w-[280px] items-center gap-2 rounded-md bg-muted/40 px-2.5 py-1.5 text-left text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
         >
-          <Cube size={12} weight="bold" className="shrink-0 text-muted-foreground" />
+          {selected ? (
+            <ProjectIcon websiteUrl={selected.websiteUrl} size={12} pill={false} className="text-muted-foreground" />
+          ) : (
+            <Stack size={12} weight="bold" className="shrink-0 text-muted-foreground" />
+          )}
           <span className="flex-1 truncate">{label}</span>
           <CaretDown size={9} weight="bold" className="shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
@@ -55,6 +60,7 @@ export function ProjectPicker({
             <span className="w-4 shrink-0">
               {value === null && <Check size={12} weight="bold" />}
             </span>
+            <Stack size={14} weight="bold" className="shrink-0 text-muted-foreground" />
             <span className="flex-1">Common (shared across projects)</span>
           </DropdownMenuItem>
           {projects.length === 0 ? (
@@ -67,7 +73,7 @@ export function ProjectPicker({
                 <span className="w-4 shrink-0">
                   {value === p.id && <Check size={12} weight="bold" />}
                 </span>
-                <Cube size={12} weight="bold" className="shrink-0 text-muted-foreground" />
+                <ProjectIcon websiteUrl={p.websiteUrl} size={14} pill={false} className="text-muted-foreground" />
                 <span className="flex-1 truncate">{p.name}</span>
               </DropdownMenuItem>
             ))

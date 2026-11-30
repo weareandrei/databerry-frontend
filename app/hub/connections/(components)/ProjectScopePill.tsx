@@ -17,7 +17,8 @@
  * pill (and drifted out of sync).
  */
 
-import { CaretDown, Check, Cube } from '@phosphor-icons/react'
+import { CaretDown, Check, Stack } from '@phosphor-icons/react'
+import { ProjectIcon } from '@/app/hub/(components)/icons/ProjectIcon'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,6 +41,7 @@ export function ProjectScopePill({
   projects,
   onReassign,
 }: ProjectScopePillProps) {
+  const project = projects.find(p => p.id === connection.projectId)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -49,7 +51,9 @@ export function ProjectScopePill({
         className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-medium leading-tight text-muted-foreground transition-colors hover:bg-hover-fill hover:text-foreground aria-expanded:bg-hover-fill aria-expanded:text-foreground"
         title="Click to reassign to a different project"
       >
-        <Cube size={10} weight="bold" />
+        {/* The project's own logo (favicon), so it reads as "this project"
+            at a glance; Common gets a neutral "shared" mark. */}
+        <ScopeIcon websiteUrl={project?.websiteUrl} common={connection.projectId == null} />
         <span>{projectName}</span>
         <CaretDown size={10} weight="bold" className="opacity-60" />
       </DropdownMenuTrigger>
@@ -68,6 +72,7 @@ export function ProjectScopePill({
           <span className="w-4 shrink-0">
             {connection.projectId == null && <Check size={12} weight="bold" />}
           </span>
+          <ScopeIcon common size={14} />
           <span className="flex-1">Common (shared)</span>
         </DropdownMenuItem>
         {projects.map(p => (
@@ -82,11 +87,24 @@ export function ProjectScopePill({
             <span className="w-4 shrink-0">
               {connection.projectId === p.id && <Check size={12} weight="bold" />}
             </span>
-            <Cube size={12} weight="bold" className="shrink-0 text-muted-foreground" />
+            <ScopeIcon websiteUrl={p.websiteUrl} size={14} />
             <span className="flex-1 truncate">{p.name}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+function ScopeIcon({
+  websiteUrl,
+  common = false,
+  size = 12,
+}: {
+  websiteUrl?: string | null
+  common?: boolean
+  size?: number
+}) {
+  if (common) return <Stack size={size} weight="bold" className="shrink-0 text-muted-foreground" />
+  return <ProjectIcon websiteUrl={websiteUrl} size={size} pill={false} className="text-muted-foreground" />
 }

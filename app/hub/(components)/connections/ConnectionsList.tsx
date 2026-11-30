@@ -6,11 +6,12 @@
  * and the project-scoped page (`/hub/project/[id]/connections`).
  *
  * Each row: the integration's icon, the connection's name, and under it a
- * line of badges — the project scope (a select: click to move the
- * connection) followed by whatever identifies this connection (the
- * integration, when the name doesn't already say it; the GA property; the
- * Vercel project; the MCP server; when it was connected) — plus a health
- * badge when the connection is failing. A round menu
+ * line of badges — the project scope (a select with the project's logo:
+ * click to move the connection), a health badge when the connection is
+ * failing, the MCP server for MCP rows, and when it was connected. The
+ * icon already says which integration it is, and settings like the GA
+ * property live in the detail view, so neither is repeated here (a GA
+ * property named after a project read as a second project). A round menu
  * button slides in from the right on hover. Clicking the row opens the
  * caller's detail surface.
  */
@@ -25,7 +26,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ConnectionIcon } from '@/app/hub/(components)/connections/(components)/ConnectionIcon'
 import { ProjectScopePill } from '@/app/hub/connections/(components)/ProjectScopePill'
-import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
 import { isOAuthConnectionType } from '@/lib/connections/connectionFlows'
 import { reconnectConnection } from './reconnectConnection'
 import type { Connection } from '@/types/connection'
@@ -158,7 +158,7 @@ interface Detail {
   label: string
   /** Full value on hover, for the ones that get truncated. */
   title?: string
-  tone: 'neutral' | 'accent' | 'warning' | 'danger'
+  tone: 'neutral' | 'warning' | 'danger'
 }
 
 /** Health badge for a failing connection; `null` while healthy / unchecked. */
@@ -190,32 +190,17 @@ function healthDetail(connection: Connection): Detail | null {
   }
 }
 
-/**
- * What tells this connection apart, as badges. The name is already the
- * row's title, so the integration is only repeated when the user renamed
- * the connection to something else ("Main store" → Stripe).
- */
+/** Badges after the project scope: health, MCP server, connected date. */
 function connectionDetails(connection: Connection): Detail[] {
   const details: Detail[] = []
   const health = healthDetail(connection)
   if (health) details.push(health)
-  const integration = CONNECTION_DISPLAY_NAMES[connection.type] ?? connection.type
-
-  if (connection.name.trim().toLowerCase() !== integration.toLowerCase()) {
-    details.push({ key: 'type', label: integration, tone: 'neutral' })
-  }
-  if (connection.gaPropertyName) {
-    details.push({ key: 'ga', label: connection.gaPropertyName, tone: 'accent' })
-  }
-  if (connection.vercelProjectName) {
-    details.push({ key: 'vercel', label: connection.vercelProjectName, tone: 'accent' })
-  }
   if (connection.type === 'mcp' && connection.mcpServerUrl) {
     details.push({
       key: 'mcp',
       label: hostOf(connection.mcpServerUrl),
       title: connection.mcpServerUrl,
-      tone: 'accent',
+      tone: 'neutral',
     })
   }
   details.push({
@@ -240,7 +225,6 @@ const hostOf = (url: string) => {
 
 const DETAIL_TONE_CLASSES: Record<Detail['tone'], string> = {
   neutral: 'bg-surface text-muted-foreground',
-  accent: 'bg-emerald-50 text-emerald-700',
   warning: 'bg-amber-50 text-amber-700',
   danger: 'bg-red-50 text-red-700',
 }
