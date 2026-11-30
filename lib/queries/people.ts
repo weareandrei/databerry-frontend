@@ -5,8 +5,8 @@
  * shows people or the "last synced" line:
  *
  *   - `usePeopleList(projectId)` — the people list (People page, Users
- *     tile, sessions timeline). One request of up to `PEOPLE_LIST_LIMIT`
- *     rows; consumers that show fewer slice it.
+ *     tile). One request of up to `PEOPLE_LIST_LIMIT` rows; consumers
+ *     that show fewer slice it.
  *   - `usePeopleSyncStatus(projectId)` — `lastSyncedAt` + `isResyncing`
  *     from a 1-row, `autoResync=false` read (sidebar project selector,
  *     home mini cards), so merely showing the line never kicks a sync.
@@ -14,8 +14,10 @@
  * Polling while the backend resyncs: the STATUS query is the only poller
  * (every 3s, only while `isResyncing`). Mounted list consumers follow it —
  * each status tick refetches the list once (deduped across consumers), so
- * fresher people swap in as before. This replaces three independent 3s
- * pollers (People page, Users tile, sidebar) per project.
+ * fresher people swap in as before. (The list only polls itself if its
+ * own read says "resyncing" while the status read doesn't.) This replaces
+ * three independent 3s pollers (People page, Users tile, sidebar) per
+ * project.
  */
 
 import { useEffect, useRef } from 'react'
@@ -80,6 +82,15 @@ export function peopleListQueryOptions(projectId: string) {
         )
       }
       return result
+    },
+    // Normally the status poller drives list refetches (see
+    // `usePeopleList`). Fallback: if the list says a resync is running but
+    // the status read disagrees, poll the list itself until it settles, so
+    // the skeleton rows can't get stuck.
+    refetchInterval: query => {
+      if (!query.state.data?.isResyncing) return false
+      const status = getQueryClient().getQueryData<PeopleSyncStatus>(peopleKeys.status(projectId))
+      return status?.isResyncing ? false : RESYNC_POLL_MS
     },
   })
 }
