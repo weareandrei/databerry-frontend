@@ -15,11 +15,11 @@
  *     `reassignProject` API).
  *
  *   - HAS none                     → fall through to a single CTA that
- *     opens the standard `CreateConnectionModal`. The user creates a
- *     fresh GA/PostHog connection through the normal OAuth/API-key
- *     flow; on success the connection is already scoped (the create
- *     flow either picks the active project or leaves it Common, both
- *     of which serve this project on next overview fetch).
+ *     opens the standard `CreateConnectionModal` pre-scoped to THIS
+ *     project. The user creates a fresh GA/PostHog connection through
+ *     the normal OAuth/API-key flow; OAuth starts carry the projectId
+ *     and `returnTo` = this page, so the new connection lands scoped
+ *     here and the user comes straight back to the overview.
  *
  * Either way, the user never leaves the project page for the picker
  * step, and the URL-param-driven property picker that previously
@@ -48,11 +48,11 @@ interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   /**
-   * Called after a connection is successfully linked, OR after the
-   * create-connection modal is opened (so the parent can refresh
-   * the overview chart once the user finishes the create flow).
-   * No-op default — parents that don't want a refresh trigger can
-   * omit it.
+   * Called after an existing connection is successfully linked, so the
+   * parent can refresh its overview data. NOT called for "Add another
+   * connection" — nothing exists yet at that point; a manual create
+   * invalidates view data itself and an OAuth create returns with a
+   * fresh page load.
    */
   onLinked?: () => void
 }
@@ -103,16 +103,12 @@ export function TrafficConnectionPicker({
     // Close the picker first so the create modal opens cleanly on top
     // of the project page (not stacked under another bottom sheet).
     onOpenChange(false)
-    // `connections.openModal(null)` opens CreateConnectionModal at the
-    // integration grid; the user picks GA / PostHog from there. The
-    // post-OAuth property picker still runs as part of the normal
-    // create flow (it's the right place for it — not when the user
-    // just wants to pick an existing connection).
-    connections.openModal(null)
-    // Hint to the parent so they can refresh after the user comes back
-    // from the create flow. Parent decides whether to fire immediately
-    // or wait on a side channel (the create-modal close event).
-    onLinked?.()
+    // Opens CreateConnectionModal at the integration grid with this
+    // project pre-selected, so whatever the user creates is scoped here
+    // (OAuth starts pass it along with `returnTo`). The post-OAuth
+    // property picker still runs as part of the normal create flow —
+    // it's mounted in the hub layout, so it opens on this page.
+    connections.openModal(null, projectId)
   }
 
   return (

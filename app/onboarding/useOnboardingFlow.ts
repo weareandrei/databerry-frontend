@@ -221,10 +221,11 @@ export function useOnboardingFlow() {
       }
 
       // Assign OAuth-created connections to the project. The manual
-      // flows (PostHog, Stripe) were created project-scoped already;
-      // GA/Sentry are created server-side in the OAuth callback,
-      // which doesn't carry a project — they land as Common
-      // (projectId null), so we re-scope them here. Fresh onboarding
+      // flows (PostHog, Stripe) were created project-scoped already,
+      // and OAuth starts now pass `projectId` too — this re-scope is
+      // the safety net for in-flight progress that started before
+      // that (or a start without a project yet), whose GA/Sentry
+      // connections landed as Common (projectId null). Fresh onboarding
       // accounts have no pre-existing Common connections, so the
       // null-check can't grab anything the user set up deliberately.
       // Failures are non-fatal: a Common connection still serves the
@@ -491,7 +492,13 @@ export function useOnboardingFlow() {
         projectId: onbProjectId,
         posthogEventName: pickedEventName,
       })
-      const { url } = await getOAuthUrlFor(type)
+      // Scoped to the onboarding project straight away, and back to
+      // /onboarding (not the hub's default /hub/connections) so the
+      // GA property picker and toasts show up here.
+      const { url } = await getOAuthUrlFor(type, {
+        projectId: onbProjectId,
+        returnTo: '/onboarding',
+      })
       window.location.href = url
     } catch {
       // Undo the pending flag — we never actually left. Without this,

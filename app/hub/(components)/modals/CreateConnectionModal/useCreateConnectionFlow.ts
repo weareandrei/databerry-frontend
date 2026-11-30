@@ -9,6 +9,7 @@ import type { ConnectionType } from '@/types/connection'
 import {
   POSTHOG_HOSTS,
   fetchPosthogProjects,
+  currentReturnTo,
   fetchVercelProjects,
   getOAuthUrlFor,
 } from '@/lib/connections/connectionFlows'
@@ -204,9 +205,14 @@ export function useCreateConnectionFlow() {
     }
   }
 
+  // OAuth connections are created server-side in the callback: tell it
+  // which project the modal has selected (null = Common) and to bring the
+  // user back to the page the modal was opened on.
+  const oauthStartOpts = () => ({ projectId, returnTo: currentReturnTo() })
+
   const handleCalendlyOAuth = async () => {
     try {
-      const data = await getOAuthUrlFor('calendly')
+      const data = await getOAuthUrlFor('calendly', oauthStartOpts())
       window.location.href = data.url
     } catch {
       toast.error('Failed to start Calendly OAuth')
@@ -216,7 +222,7 @@ export function useCreateConnectionFlow() {
 
   const handleGoogleAnalyticsOAuth = async () => {
     try {
-      const data = await getOAuthUrlFor('google_analytics')
+      const data = await getOAuthUrlFor('google_analytics', oauthStartOpts())
       window.location.href = data.url
     } catch {
       toast.error('Failed to start Google Analytics OAuth')
@@ -226,7 +232,7 @@ export function useCreateConnectionFlow() {
 
   const handleSentryOAuth = async () => {
     try {
-      const data = await getOAuthUrlFor('sentry')
+      const data = await getOAuthUrlFor('sentry', oauthStartOpts())
       window.location.href = data.url
     } catch {
       toast.error('Failed to start Sentry OAuth')
@@ -236,7 +242,7 @@ export function useCreateConnectionFlow() {
 
   const handleStripeOAuth = async () => {
     try {
-      const data = await getOAuthUrlFor('stripe')
+      const data = await getOAuthUrlFor('stripe', oauthStartOpts())
       window.location.href = data.url
     } catch {
       toast.error('Failed to start Stripe OAuth')

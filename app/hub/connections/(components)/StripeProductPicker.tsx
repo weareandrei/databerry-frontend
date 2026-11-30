@@ -7,7 +7,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { BottomDialog } from '@/components/ui/Dialog/BottomDialog'
 import { ALGORITHM, type StripeProductOption } from '@/lib/api'
-import { useDashboard } from '@/contexts/DashboardContext'
+import { useDashboardOptional } from '@/contexts/DashboardContext'
+import { stripOAuthCallbackParams } from '@/lib/connections/connectionFlows'
 
 /**
  * Post-creation Stripe product picker.
@@ -26,7 +27,8 @@ import { useDashboard } from '@/contexts/DashboardContext'
  */
 export function StripeProductPicker() {
   const searchParams = useSearchParams()
-  const { connections } = useDashboard()
+  // Optional: also mounted on /onboarding, which has no DashboardProvider.
+  const dashboard = useDashboardOptional()
   const [connectionId, setConnectionId] = useState<string | null>(null)
   const [stripeAccountId, setStripeAccountId] = useState<string | null>(null)
   const [products, setProducts] = useState<StripeProductOption[] | null>(null)
@@ -135,12 +137,11 @@ export function StripeProductPicker() {
     setAllProducts(true)
     setBackfillStatus(null)
     setBackfillError(null)
-    // Strip the picker query params but keep the current path — the
-    // create flow may have landed here from a project-scoped
-    // connections page (`/hub/project/:id/connections`), not only
-    // from the global `/hub/connections` list.
-    const path = window.location.pathname
-    window.history.replaceState({}, '', path)
+    // Strip the picker query params but keep the current path (and any
+    // other query) — the create flow / OAuth `returnTo` may have landed
+    // here from a project page or onboarding, not only from the global
+    // `/hub/connections` list.
+    stripOAuthCallbackParams()
   }
 
   /**
@@ -155,7 +156,7 @@ export function StripeProductPicker() {
     }
     try {
       await ALGORITHM.saveStripeProducts(connectionId, [])
-      connections.loadConnections()
+      dashboard?.connections.loadConnections()
     } catch {
       // Silent — the default in the DB is also "no rows" which means "all".
     }
@@ -177,7 +178,7 @@ export function StripeProductPicker() {
           ? 'Stripe connected — tracking all products.'
           : `Stripe connected — tracking ${ids.length} product${ids.length === 1 ? '' : 's'}.`,
       )
-      connections.loadConnections()
+      dashboard?.connections.loadConnections()
       dismiss()
     } catch {
       toast.error('Failed to save selection. Please try again.')

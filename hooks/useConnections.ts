@@ -12,6 +12,7 @@ import {
 import { openCreateConnectionModal, closeCreateConnectionModal } from '@/store/slices/uiSlice'
 import { ALGORITHM } from '@/lib/api'
 import { createConnectionRecord } from '@/lib/connections/connectionFlows'
+import { invalidateAllViewData } from '@/lib/queries/viewData'
 import type { Connection } from '@/types/connection'
 
 // TODO(tanstack-query): connections still live in Redux (read via
@@ -67,6 +68,9 @@ export function useConnections() {
       // the `?<provider>=connected` redirect.
       const created = await createConnectionRecord(body, 'manual')
       dispatch(addConnection(created))
+      // A new connection can change what tiles show — the overview's
+      // "connect an analytics tool" state in particular.
+      void invalidateAllViewData()
       return created
     },
     [dispatch],

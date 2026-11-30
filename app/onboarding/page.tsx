@@ -20,9 +20,9 @@
  * RESUMABILITY: progress (step, selections, connect queue position)
  * persists to localStorage. Two reasons:
  *   - OAuth tools (Google Analytics, Sentry) NAVIGATE AWAY to a
- *     consent screen and land back on /hub/* — the gate bounces the
- *     user here, and the saved state resumes the sequence right
- *     after the OAuth tool instead of restarting at Welcome.
+ *     consent screen and land back here (`returnTo=/onboarding`),
+ *     and the saved state resumes the sequence right after the
+ *     OAuth tool instead of restarting at Welcome.
  *   - Closing the tab mid-flow resumes where they left off.
  * The saved state is cleared on finish/skip. Per-tool credentials
  * (API keys) are intentionally NOT persisted — only flow position.
@@ -32,8 +32,9 @@
  * website the user typed (or lazily at tools-continue / Finish for
  * older in-flight progress). EVERYTHING is assigned to it — manual
  * connections (PostHog/Stripe) are created project-scoped directly;
- * OAuth ones (GA/Sentry) land as Common in the server callback and
- * get re-scoped at Finish; all created views live in it. Plan limits
+ * OAuth ones (GA/Sentry) pass `projectId` to the OAuth start (with
+ * `returnTo=/onboarding`), and any that still landed as Common get
+ * re-scoped at Finish; all created views live in it. Plan limits
  * are NOT enforced in onboarding (fresh accounts, nothing to abuse —
  * the dashboard modal still enforces for everyone after).
  *
@@ -50,6 +51,7 @@ import { ArrowsClockwise } from '@phosphor-icons/react'
 import { CanvasBackground } from '@/app/(components)/CanvasBackground'
 import { PhoneBezel } from '@/app/(components)/PhoneBezel'
 import { PosthogEventPickerDialog } from '@/app/hub/(components)/widgets/(components)/PosthogEventPickerDialog'
+import { OAuthReturnHandler } from '@/app/hub/(components)/gates/OAuthReturnHandler'
 import { useOnboardingFlow } from './useOnboardingFlow'
 import { OnboardingTopBar } from './(components)/OnboardingTopBar'
 import { WelcomeStep } from './(components)/WelcomeStep'
@@ -242,6 +244,11 @@ export default function OnboardingPage() {
           </div>
         </div>
       </div>
+
+      {/* OAuth tools start with `returnTo=/onboarding`, so the callback
+          lands here: connected / error toasts plus the GA property and
+          Stripe product pickers. */}
+      <OAuthReturnHandler />
 
       {/* "Track event" picker — the SAME centered dialog the
           project-overview chart uses for PostHog → Event count, so
