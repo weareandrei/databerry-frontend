@@ -3,7 +3,8 @@
 /**
  * `useAgentChat` — all the agent-chat STATE: message history
  * (localStorage-persisted per user + per scope), the send pipeline
- * (auth token → POST /chat → error framing → assistant message),
+ * (POST /chat via the shared API client → error framing → assistant
+ * message),
  * and the `?q=` auto-send. `<AgentChatBody>` stays presentational.
  *
  * Scoping: `projectId` keys the stored history (workspace chat and
@@ -15,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { v4 as uuidv4 } from 'uuid'
 import { EVENT, trackEvent, captureError } from '@/lib/posthog'
+import { ALGORITHM, ApiError } from '@/lib/api'
 import { createClient } from '@/lib/supabase/client'
 import type { RootState } from '@/store'
 import type {
@@ -27,6 +29,15 @@ import type {
 // browser don't bleed into each other. Bumped if the message shape
 // ever changes (today: v1).
 const STORAGE_PREFIX = 'databerry:chat:v1:'
+
+/** `POST /chat` response body. */
+interface ChatReply {
+  reply?: string
+  toolCalls?: ToolCallTrace[]
+  renderables?: Renderable[]
+  error?: string
+  message?: string
+}
 
 const storageKeyFor = (userId: string, projectId?: string) =>
   STORAGE_PREFIX + userId + (projectId ? `:project:${projectId}` : '')
@@ -118,68 +129,36 @@ export function useAgentChat({ initialQuery, projectId }: UseAgentChatOpts) {
       trackEvent(EVENT.ASK_AI_MESSAGE_SENT, submitProps)
 
       try {
-        const supabase = createClient()
-        const {
-          data: { session },
-        } = await supabase.auth.getSession()
-        const authToken = session?.access_token
-          ? `Bearer ${session.access_token}`
-          : ''
-
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/chat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: authToken,
-          },
-          body: JSON.stringify({
+        // Shared request pipeline (`apiRequest` via `ALGORITHM.sendChat`):
+        // same bearer token, session-refresh / sign-out handling and
+        // error parsing as every other API call. Non-2xx rejects with
+        // `ApiError` (handled in the catch below).
+        const data: ChatReply =
+          (await ALGORITHM.sendChat<ChatReply>({
             messages: next.map(m => ({ role: m.role, content: m.content })),
             tz,
             // Project-scoped chat surfaces send their project id so
             // the backend can narrow tool calls to that project.
             // Undefined (workspace chat) serialises away entirely.
             projectId,
-          }),
-        })
+          })) ?? {}
 
-        const rawText = await res.text()
-        let data: {
-          reply?: string
-          toolCalls?: ToolCallTrace[]
-          renderables?: Renderable[]
-          error?: string
-          message?: string
-        }
-        try {
-          data = rawText ? JSON.parse(rawText) : {}
-        } catch {
-          data = {
-            error: `Server returned non-JSON response (HTTP ${res.status}). Body: ${
-              rawText.slice(0, 200) || '(empty)'
-            }`,
-          }
-        }
-
-        // Backend error path — anything that's NOT a clean 2xx with a
-        // `reply` payload counts. (`data.message` is a NestJS error
-        // body field; the controller also returns `data.error` for
-        // its own framed failures.)
-        const isBackendError = !res.ok || (data.reply == null && data.error != null)
+        // Framed backend failure — a 2xx without a `reply` but with an
+        // `error` (the controller's own framed failures).
+        const isBackendError = data.reply == null && data.error != null
         if (isBackendError) {
-          const errorMessage =
-            data.error ?? data.message ?? `HTTP ${res.status} with no reply.`
           // `captureError` files BOTH a PostHog exception AND a
           // same-named funnel event (joining the success-side
           // `ask_ai_message_sent` stream). Synthesising an Error
           // because the response was structurally fine — the backend
-          // just returned a non-2xx; the stack should point HERE.
+          // just framed a failure; the stack should point HERE.
           captureError(
             EVENT.ASK_AI_MESSAGE_SENT,
-            new Error(`Chat backend error: ${errorMessage}`),
+            new Error(`Chat backend error: ${data.error}`),
             {
               ...submitProps,
               errorSource: 'backend',
-              httpStatus: res.status,
+              httpStatus: 200,
             },
           )
         }
@@ -201,16 +180,20 @@ export function useAgentChat({ initialQuery, projectId }: UseAgentChatOpts) {
           },
         ])
       } catch (err) {
-        // Network failure — fetch threw before any response (offline,
-        // DNS, CORS preflight). Distinct from the backend-error case:
-        // no HTTP status exists. Pass the original `err` so PostHog
-        // gets the real fetch stack frame.
+        // `ApiError` = the backend answered with a non-2xx (its message
+        // is the NestJS `message` / controller `error`). Anything else is
+        // a network failure — fetch threw before any response (offline,
+        // DNS, CORS preflight), so no HTTP status exists. Pass the
+        // original `err` so PostHog gets the real stack frame.
         const message =
           err instanceof Error ? err.message : 'Something went wrong.'
-        captureError(EVENT.ASK_AI_MESSAGE_SENT, err, {
-          ...submitProps,
-          errorSource: 'network',
-        })
+        captureError(
+          EVENT.ASK_AI_MESSAGE_SENT,
+          err,
+          err instanceof ApiError
+            ? { ...submitProps, errorSource: 'backend', httpStatus: err.status }
+            : { ...submitProps, errorSource: 'network' },
+        )
         setMessages(prev => [
           ...prev,
           {

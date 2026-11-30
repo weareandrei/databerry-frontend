@@ -478,7 +478,6 @@ export function CreateConnectionModal() {
           projectName: project.name,
         },
       })
-      if (!connection) return
       const backendUrl = process.env.NEXT_PUBLIC_API_URL ?? ''
       setVercelDrainUrl(`${backendUrl}/webhooks/vercel/${connection.id}`)
       setView('vercel-created')
@@ -548,15 +547,8 @@ export function CreateConnectionModal() {
         projectId,
         config: { apiKey: trimmedKey },
       })
-      // `createConnection` returns null on a soft failure (rare —
-      // most failures throw via apiFetch). Treat both null and throw
-      // as the user-visible error path.
-      if (!created) {
-        setStripeManualError(
-          "Couldn't save the Stripe connection. Try again.",
-        )
-        return
-      }
+      // `createConnection` rejects on failure — handled in the catch
+      // below, which keeps the form open with the error inline.
       connections.closeModal()
       setView('list')
       resetFormState()
@@ -650,6 +642,12 @@ export function CreateConnectionModal() {
       connections.closeModal()
       setView('list')
       resetFormState()
+    } catch (err) {
+      // Keep the picker open so the user can retry — this step has no
+      // inline error slot, so the server's message goes in a toast.
+      toast.error(
+        err instanceof Error && err.message ? err.message : 'Failed to create connection',
+      )
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -668,18 +666,6 @@ export function CreateConnectionModal() {
         type: 'webhook',
         projectId,
       })
-      // Today, `createConnection` returns null on a soft failure
-      // (e.g. Supabase unique constraint). The old code returned
-      // silently here — the modal stayed open with no message and
-      // the user had no idea what happened. Now we surface the
-      // failure inline.
-      if (!connection) {
-        setWebhookError(
-          "Couldn't create the webhook. Try a different name and try again.",
-        )
-        return
-      }
-
       try {
         const keyData = await ALGORITHM.createWebhookKey(connection.id, 'Default')
         const backendUrl = process.env.NEXT_PUBLIC_API_URL ?? ''

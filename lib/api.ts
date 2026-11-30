@@ -326,50 +326,128 @@ export function withSignal<T>(signal: AbortSignal | undefined, call: () => Promi
   }
 }
 
-async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+/**
+ * Messages the backend's auth guard (`SupabaseAuthGuard`) returns when it
+ * rejects the session itself. Other 401s are deliberate answers about
+ * something else — a third-party key that Stripe / PostHog / Vercel
+ * refused, say — and must NOT sign the user out or be retried.
+ */
+const SESSION_REJECTION_MESSAGES = new Set([
+  'Missing bearer token',
+  'Invalid or expired token',
+  'Unauthorized',
+])
+
+function isSessionRejection(status: number, body: unknown): boolean {
+  if (status !== 401) return false
+  const message = (body as { message?: unknown } | null)?.message
+  return typeof message === 'string' && SESSION_REJECTION_MESSAGES.has(message)
+}
+
+/**
+ * One shared refresh for every request that hit a rejected session at the
+ * same moment (a hub page fires a dozen in parallel). Resolves to the new
+ * `Authorization` header, or `null` when the session can't be refreshed.
+ */
+let refreshInFlight: Promise<string | null> | null = null
+
+function refreshAuthHeader(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = createClient()
+      .auth.refreshSession()
+      .then(({ data, error }) =>
+        error || !data.session?.access_token ? null : `Bearer ${data.session.access_token}`,
+      )
+      .catch(() => null)
+      .finally(() => {
+        refreshInFlight = null
+      })
+  }
+  return refreshInFlight
+}
+
+let signingOut = false
+
+/**
+ * The session is gone for good (revoked, expired refresh token): sign out
+ * locally and send the user to /login. Once per page — concurrent failures
+ * don't stack redirects.
+ */
+function signOutAndRedirect(): void {
+  if (signingOut || typeof window === 'undefined') return
+  signingOut = true
+  void createClient()
+    .auth.signOut()
+    .catch(() => {})
+    .finally(() => {
+      if (window.location.pathname !== '/login') window.location.replace('/login')
+    })
+}
+
+/**
+ * The authenticated request pipeline every API call shares: bearer token,
+ * server-reachability reporting, one session refresh + retry on a rejected
+ * session (then sign-out → /login), and typed errors for non-OK responses.
+ * Resolves with the OK `Response` unread, so callers can parse it however
+ * they need (`apiFetch` parses JSON).
+ */
+export async function apiRequest(path: string, options: RequestInit = {}): Promise<Response> {
   // Must stay above the first `await` — see `withSignal`.
   const signal = options.signal ?? pendingSignal
-  const auth = await getAuthHeader()
+  let auth = await getAuthHeader()
 
-  let res: Response
-  try {
-    res = await fetch(`${BASE}${path}`, {
-      ...options,
-      signal,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: auth,
-        ...options.headers,
-      },
-    })
-  } catch (err) {
-    // Cancelled on purpose (a superseded query) — not a server problem.
-    if (signal?.aborted) throw err
-    // The fetch itself rejected — connection refused / DNS / timeout /
-    // CORS-on-down. The server is unreachable; flip the global flag so
-    // `<ServerStatusGate>` can surface the "server is down" screen, then
-    // rethrow so the caller's own error handling still runs.
-    reportServerUnreachable()
-    throw err
-  }
+  for (let attempt = 0; ; attempt++) {
+    let res: Response
+    try {
+      res = await fetch(`${BASE}${path}`, {
+        ...options,
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: auth,
+          ...options.headers,
+        },
+      })
+    } catch (err) {
+      // Cancelled on purpose (a superseded query) — not a server problem.
+      if (signal?.aborted) throw err
+      // The fetch itself rejected — connection refused / DNS / timeout /
+      // CORS-on-down. The server is unreachable; flip the global flag so
+      // `<ServerStatusGate>` can surface the "server is down" screen, then
+      // rethrow so the caller's own error handling still runs.
+      reportServerUnreachable()
+      throw err
+    }
 
-  // A gateway 5xx means the proxy is up but our backend is down/unavailable
-  // — treat it as unreachable too. Any other status (including a 4xx the
-  // server deliberately returned, e.g. 401/404/410) proves the server
-  // answered, so we're reachable.
-  if (res.status === 502 || res.status === 503 || res.status === 504) {
-    reportServerUnreachable()
-  } else {
-    reportServerReachable()
-  }
+    // A gateway 5xx means the proxy is up but our backend is down/unavailable
+    // — treat it as unreachable too. Any other status (including a 4xx the
+    // server deliberately returned, e.g. 401/404/410) proves the server
+    // answered, so we're reachable.
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      reportServerUnreachable()
+    } else {
+      reportServerReachable()
+    }
 
-  if (!res.ok) {
+    if (res.ok) return res
+
     const body = await res.json().catch(() => ({}))
     // Structured reauth signal from backend `IntegrationReauthRequiredException`.
     // Surfaced as a typed error so view tiles can render the inline reconnect
     // prompt instead of a generic error badge.
     if (res.status === 401 && isReauthBody(body)) {
       throw new IntegrationReauthError(body.integration, body.connectionId, body.detail)
+    }
+    // The backend rejected our session (revoked / expired access token).
+    // Refresh it once and retry; if it can't be refreshed, or the fresh
+    // token is rejected too, the session is dead — sign out → /login.
+    if (isSessionRejection(res.status, body)) {
+      const refreshed = attempt === 0 ? await refreshAuthHeader() : null
+      if (refreshed) {
+        auth = refreshed
+        continue
+      }
+      signOutAndRedirect()
     }
     // Structured "your connection FK is dangling" signal from backend
     // `ConnectionMissingException`. Routed by `LiveValueWidget` to the
@@ -378,14 +456,20 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     if (res.status === 410 && isConnectionMissingBody(body)) {
       throw new ConnectionMissingError(body.integration, body.connectionId, body.detail)
     }
-    throw new ApiError(
-      res.status,
-      (body as { message?: string })?.message ?? `API error ${res.status}`,
-    )
+    const { message, error } = body as { message?: string; error?: string }
+    throw new ApiError(res.status, message ?? error ?? `API error ${res.status}`)
   }
+}
+
+async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await apiRequest(path, options)
   const text = await res.text()
   if (!text) return undefined as T
-  return JSON.parse(text) as T
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new ApiError(res.status, `Server returned a non-JSON response (HTTP ${res.status}).`)
+  }
 }
 
 /**
@@ -932,6 +1016,18 @@ export const ALGORITHM = {
    * The string is the suggestion text only — the rest of the
    * envelope (subject line, footer, etc.) is composed server-side.
    */
+  /**
+   * One agent-chat turn. Goes through the shared request pipeline (auth,
+   * session refresh, reachability, error parsing). A 2xx can still carry
+   * a framed failure (`reply` missing, `error` set); non-2xx rejects with
+   * `ApiError`. Reply shape is the caller's (`useAgentChat`).
+   */
+  sendChat: <TReply>(body: {
+    messages: { role: string; content: string }[]
+    tz?: string | null
+    projectId?: string
+  }) => apiFetch<TReply>('/chat', { method: 'POST', body: JSON.stringify(body) }),
+
   submitSuggestion: (suggestion: string) =>
     apiFetch<{ id: string; delivered: boolean }>('/suggestions', {
       method: 'POST',

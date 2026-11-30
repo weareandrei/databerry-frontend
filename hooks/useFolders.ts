@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'sonner'
 import { v4 as uuidv4 } from 'uuid'
@@ -7,6 +8,9 @@ import { openCreateFolderModal, closeCreateFolderModal } from '@/store/slices/ui
 import { ALGORITHM } from '@/lib/api'
 import type { Folder } from '@/types/folder'
 
+// TODO(tanstack-query): folders still live in Redux (read via
+// `useSelector`/`useDashboard` in many places). Move the list to a query
+// when those readers are migrated.
 export function useFolders() {
   const dispatch = useDispatch<AppDispatch>()
   const folders = useSelector((state: RootState) => state.folders.items)
@@ -15,16 +19,16 @@ export function useFolders() {
   const createFolderParentId = useSelector((state: RootState) => state.ui.createFolderParentId)
   const createFolderProjectId = useSelector((state: RootState) => state.ui.createFolderProjectId)
 
-  const loadFolders = async () => {
+  const loadFolders = useCallback(async () => {
     try {
       const data = await ALGORITHM.getFolders()
       dispatch(setFolders(data))
     } catch {
       toast.error('Failed to load folders')
     }
-  }
+  }, [dispatch])
 
-  const createFolder = async (name: string, parentId: string | null, projectId: string) => {
+  const createFolder = useCallback(async (name: string, parentId: string | null, projectId: string) => {
     const now = new Date().toISOString()
     const tempId = `temp-${uuidv4()}`
     const optimistic: Folder = {
@@ -52,9 +56,9 @@ export function useFolders() {
       toast.error('Failed to create folder')
       return null
     }
-  }
+  }, [dispatch])
 
-  const renameFolder = async (folderId: string, name: string) => {
+  const renameFolder = useCallback(async (folderId: string, name: string) => {
     const existing = folders.find(f => f.id === folderId)
     if (!existing) return
 
@@ -67,10 +71,10 @@ export function useFolders() {
       dispatch(updateFolder(existing))
       toast.error('Failed to rename folder')
     }
-  }
+  }, [dispatch, folders])
 
-  const deleteFolder = async (folderId: string) => {
-    const snapshot = [...folders]
+  const deleteFolder = useCallback(async (folderId: string) => {
+    const snapshot = folders
     dispatch(removeFolder(folderId))
     const descendants = folders.filter(f => isDescendant(f, folderId, folders))
     descendants.forEach(f => dispatch(removeFolder(f.id)))
@@ -78,28 +82,56 @@ export function useFolders() {
     try {
       await ALGORITHM.deleteFolder(folderId)
     } catch {
-      snapshot.forEach(f => dispatch(addFolder(f)))
+      // Restore the pre-delete list as a whole. (Re-adding every snapshot
+      // item with `addFolder` appended them to the surviving list and
+      // duplicated every folder.)
+      dispatch(setFolders(snapshot))
       toast.error('Failed to delete folder')
     }
-  }
+  }, [dispatch, folders])
 
-  const getChildFolders = (parentId: string) => folders.filter(f => f.parentId === parentId)
+  const getChildFolders = useCallback(
+    (parentId: string) => folders.filter(f => f.parentId === parentId),
+    [folders],
+  )
 
-  return {
-    folders,
-    loading,
-    isModalOpen,
-    createFolderParentId,
-    createFolderProjectId,
-    loadFolders,
-    createFolder,
-    renameFolder,
-    deleteFolder,
-    getChildFolders,
-    openModal: (parentId: string | null, projectId: string) =>
+  const openModal = useCallback(
+    (parentId: string | null, projectId: string) =>
       dispatch(openCreateFolderModal({ parentId, projectId })),
-    closeModal: () => dispatch(closeCreateFolderModal()),
-  }
+    [dispatch],
+  )
+  const closeModal = useCallback(() => dispatch(closeCreateFolderModal()), [dispatch])
+
+  return useMemo(
+    () => ({
+      folders,
+      loading,
+      isModalOpen,
+      createFolderParentId,
+      createFolderProjectId,
+      loadFolders,
+      createFolder,
+      renameFolder,
+      deleteFolder,
+      getChildFolders,
+      openModal,
+      closeModal,
+    }),
+    [
+      folders,
+      loading,
+      isModalOpen,
+      createFolderParentId,
+      createFolderProjectId,
+      loadFolders,
+      createFolder,
+      renameFolder,
+      deleteFolder,
+      getChildFolders,
+      openModal,
+      closeModal,
+    ],
+  )
 }
 
 function isDescendant(folder: Folder, ancestorId: string, all: Folder[]): boolean {
