@@ -21,6 +21,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Plus, ArrowUp, ArrowDown, X } from '@phosphor-icons/react'
 import { BottomDialog } from '@/components/ui/Dialog/BottomDialog'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,7 @@ import {
   ALGORITHM,
   type PosthogEventDefinition,
 } from '@/lib/api'
+import { posthogEventDefinitionsQueryOptions } from '@/lib/queries/connections'
 import type { Widget } from '@/types/widget'
 import { cn } from '@/lib/utils'
 
@@ -97,9 +99,24 @@ export function EditFunnelModal({
   const [conversionWindowSeconds, setConversionWindowSeconds] = useState<number>(
     () => readFunnelConfig(view).conversionWindowSeconds,
   )
-  const [events, setEvents] = useState<PosthogEventDefinition[] | null>(null)
-  const [loadingEvents, setLoadingEvents] = useState(false)
-  const [eventsError, setEventsError] = useState<string | null>(null)
+  // The connection's events, from the shared per-connection cache
+  // (`lib/queries/connections`) — fetched while the modal is open.
+  const connectionId = view.connectionId
+  const eventsQuery = useQuery({
+    ...posthogEventDefinitionsQueryOptions(connectionId ?? ''),
+    enabled: open && !!connectionId,
+  })
+  const events: PosthogEventDefinition[] | null = eventsQuery.isError
+    ? null
+    : (eventsQuery.data ?? null)
+  const loadingEvents = !!connectionId && eventsQuery.isFetching && !eventsQuery.data
+  const eventsError = !connectionId
+    ? 'No PostHog connection attached to this view.'
+    : eventsQuery.isError
+      ? eventsQuery.error instanceof Error
+        ? eventsQuery.error.message
+        : 'Failed to load events'
+      : null
   const [saving, setSaving] = useState(false)
   // Synchronous re-entry gate. `saving` state alone isn't enough — a
   // user spamming the Save button fires multiple click handlers before
@@ -108,36 +125,12 @@ export function EditFunnelModal({
   // ref flips synchronously so the second click bails out instantly.
   const savingRef = useRef(false)
 
-  // Re-seed editable state + (re-)fetch events on each open.
+  // Re-seed editable state on each open.
   useEffect(() => {
     if (!open) return
     const cfg = readFunnelConfig(view)
     setSteps(cfg.steps.map(s => s.eventName))
     setConversionWindowSeconds(cfg.conversionWindowSeconds)
-
-    const connectionId = view.connectionId
-    if (!connectionId) {
-      setEventsError('No PostHog connection attached to this view.')
-      return
-    }
-    let cancelled = false
-    setLoadingEvents(true)
-    setEventsError(null)
-    ALGORITHM.getPosthogEventDefinitions(connectionId)
-      .then(list => {
-        if (cancelled) return
-        setEvents(list)
-        setLoadingEvents(false)
-      })
-      .catch(err => {
-        if (cancelled) return
-        setEvents(null)
-        setEventsError(err instanceof Error ? err.message : 'Failed to load events')
-        setLoadingEvents(false)
-      })
-    return () => {
-      cancelled = true
-    }
   }, [open, view])
 
   const filledSteps = steps.map(s => s.trim()).filter(s => s.length > 0)

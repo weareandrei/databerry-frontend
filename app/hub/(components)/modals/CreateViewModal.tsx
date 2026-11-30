@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Cube, Plus, X } from '@phosphor-icons/react'
 import { useDashboard } from '@/contexts/DashboardContext'
 import { ConnectionIcon } from '@/app/hub/(components)/connections/(components)/ConnectionIcon'
@@ -10,7 +11,8 @@ import {
 } from '@/components/ui/Dialog'
 import { HeaderSaveCancel } from './(components)/HeaderSaveCancel'
 import { cn } from '@/lib/utils'
-import { ALGORITHM, type PosthogEventDefinition } from '@/lib/api'
+import type { PosthogEventDefinition } from '@/lib/api'
+import { posthogEventDefinitionsQueryOptions } from '@/lib/queries/connections'
 import {
   STRIPE_VIEW_OPTIONS,
   CALENDLY_VIEW_OPTIONS,
@@ -226,6 +228,7 @@ function viewOptionsForIntegration(integration: string): ViewOption[] {
 
 export function CreateViewModal() {
   const { widgets, connections, projects } = useDashboard()
+  const queryClient = useQueryClient()
   const [eventsStep, setEventsStep] = useState<EventsStep | null>(null)
   const [webhookStep, setWebhookStep] = useState<WebhookStep | null>(null)
   const [funnelStep, setFunnelStep] = useState<FunnelStep | null>(null)
@@ -640,7 +643,7 @@ export function CreateViewModal() {
       error: null,
     })
     try {
-      const events = await ALGORITHM.getPosthogEventDefinitions(connectionId)
+      const events = await queryClient.fetchQuery(posthogEventDefinitionsQueryOptions(connectionId))
       setEventsStep(prev => (prev ? { ...prev, events, loading: false } : prev))
     } catch (err) {
       setEventsStep(prev =>
@@ -698,7 +701,7 @@ export function CreateViewModal() {
       conversionWindowSeconds: 60 * 60 * 24 * 7,
     })
     try {
-      const events = await ALGORITHM.getPosthogEventDefinitions(connectionId)
+      const events = await queryClient.fetchQuery(posthogEventDefinitionsQueryOptions(connectionId))
       setFunnelStep(prev => (prev ? { ...prev, events, loading: false } : prev))
     } catch (err) {
       setFunnelStep(prev =>
@@ -781,7 +784,7 @@ export function CreateViewModal() {
       retentionPeriods: 7,
     })
     try {
-      const events = await ALGORITHM.getPosthogEventDefinitions(connectionId)
+      const events = await queryClient.fetchQuery(posthogEventDefinitionsQueryOptions(connectionId))
       setRetentionStep(prev => (prev ? { ...prev, events, loading: false } : prev))
     } catch (err) {
       setRetentionStep(prev =>

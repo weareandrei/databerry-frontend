@@ -25,6 +25,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -35,7 +36,8 @@ import {
 } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ALGORITHM, type PosthogEventDefinition } from '@/lib/api'
+import type { PosthogEventDefinition } from '@/lib/api'
+import { posthogEventDefinitionsQueryOptions } from '@/lib/queries/connections'
 import { PosthogEventList } from './PosthogEventList'
 
 interface Props {
@@ -63,9 +65,6 @@ export function PosthogEventPickerDialog({
   onConfirm,
   eventsOverride,
 }: Props) {
-  const [events, setEvents] = useState<PosthogEventDefinition[] | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   // Single-select: we hold the selection as a 1-element Set so the
   // shared `PosthogEventList` (which expects a Set) doesn't need a
   // second contract for single-vs-multi. Toggling an already-selected
@@ -73,38 +72,24 @@ export function PosthogEventPickerDialog({
   const [selected, setSelected] = useState<string | null>(initialEventName ?? null)
   const [search, setSearch] = useState('')
 
-  // Re-fetch events when the dialog opens for a different connection.
-  // Closing + re-opening the same dialog reuses the cached list.
-  useEffect(() => {
-    if (!open) return
-    // Demo: the caller hands us the event list directly — no backend
-    // round-trip (the landing-page demo has no API/auth).
-    if (eventsOverride) {
-      setEvents(eventsOverride)
-      setLoading(false)
-      setError(null)
-      return
-    }
-    if (!connectionId) return
-    let cancelled = false
-    setLoading(true)
-    setError(null)
-    setEvents(null)
-    ALGORITHM.getPosthogEventDefinitions(connectionId)
-      .then(list => {
-        if (!cancelled) setEvents(list)
-      })
-      .catch(err => {
-        if (!cancelled)
-          setError(err instanceof Error ? err.message : 'Failed to load events')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open, connectionId, eventsOverride])
+  // Events for the connection, from the shared per-connection cache
+  // (`lib/queries/connections`) — reopening the dialog, or another picker
+  // for the same connection, reuses the list. Demo: the caller hands us
+  // the event list directly — no backend round-trip (the landing-page
+  // demo has no API/auth), so the query stays disabled.
+  const eventsQuery = useQuery({
+    ...posthogEventDefinitionsQueryOptions(connectionId ?? ''),
+    enabled: open && !eventsOverride && !!connectionId,
+  })
+  const events: PosthogEventDefinition[] | null =
+    eventsOverride ?? (eventsQuery.isError ? null : (eventsQuery.data ?? null))
+  const loading = !eventsOverride && eventsQuery.isFetching && !eventsQuery.data
+  const error =
+    !eventsOverride && eventsQuery.isError
+      ? eventsQuery.error instanceof Error
+        ? eventsQuery.error.message
+        : 'Failed to load events'
+      : null
 
   // Reset selection on open so reopening with a different
   // `initialEventName` correctly pre-selects it.
