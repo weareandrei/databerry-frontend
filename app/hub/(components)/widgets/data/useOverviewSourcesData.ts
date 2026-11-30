@@ -33,6 +33,7 @@ import {
   type OverviewSource,
   type OverviewCountry,
   type OverviewPage,
+  type OverviewProviderHealth,
 } from '@/lib/api'
 import { viewDataKeys } from '@/lib/queries/viewData'
 
@@ -44,6 +45,10 @@ export interface OverviewSourcesTabState<T> {
   error: string | null
   /** True once a fetch has at least been attempted. */
   fetched: boolean
+  /** Health of the connected provider (absent = not queried / unknown —
+   *  treat as ok). See `OverviewProviderHealth`. */
+  providerStatus?: OverviewProviderHealth['providerStatus']
+  providerConnectionId?: string
 }
 
 export interface OverviewSourcesListTabState extends OverviewSourcesTabState<OverviewSource[]> {
@@ -80,7 +85,7 @@ interface UseOverviewSourcesDataOpts {
 
 type Provider = 'google_analytics' | 'posthog' | null
 
-interface TabPayload<T> {
+interface TabPayload<T> extends OverviewProviderHealth {
   data: T
   provider: Provider
 }
@@ -117,6 +122,8 @@ function useOverviewTab<T>(
         : fallbackError
       : null,
     provider: failed ? undefined : query.data?.provider,
+    providerStatus: failed ? undefined : query.data?.providerStatus,
+    providerConnectionId: failed ? undefined : query.data?.providerConnectionId,
     fetched: query.data !== undefined || query.isError,
   }
   return { state, refresh }
@@ -137,6 +144,8 @@ export function useOverviewSourcesData(
       PROJECT_OVERVIEW.getSources(projectId, dateFrom, dateTo).then(res => ({
         data: res.sources,
         provider: res.provider,
+        providerStatus: res.providerStatus,
+        providerConnectionId: res.providerConnectionId,
       })),
     'Failed to load sources',
   )
@@ -148,6 +157,8 @@ export function useOverviewSourcesData(
       PROJECT_OVERVIEW.getCountries(projectId, dateFrom, dateTo, 50).then(res => ({
         data: res.countries,
         provider: res.provider,
+        providerStatus: res.providerStatus,
+        providerConnectionId: res.providerConnectionId,
       })),
     'Failed to load countries',
   )
@@ -159,6 +170,8 @@ export function useOverviewSourcesData(
       PROJECT_OVERVIEW.getPages(projectId, dateFrom, dateTo, 50).then(res => ({
         data: res.pages,
         provider: res.provider,
+        providerStatus: res.providerStatus,
+        providerConnectionId: res.providerConnectionId,
       })),
     'Failed to load pages',
   )

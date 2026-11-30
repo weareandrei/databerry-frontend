@@ -38,7 +38,13 @@ import { OverviewCountriesPanel } from './OverviewCountriesPanel'
 import { OverviewPagesPanel } from './OverviewPagesPanel'
 import { useDashboardOptional } from '@/contexts/DashboardContext'
 import { TrafficConnectionPicker } from '../../modals/(components)/TrafficConnectionPicker'
-import type { OverviewSource, OverviewCountry, OverviewPage } from '@/lib/api'
+import type {
+  OverviewSource,
+  OverviewCountry,
+  OverviewPage,
+  OverviewProviderHealth,
+} from '@/lib/api'
+import { OverviewProviderIssue, overviewProviderIssue } from './OverviewProviderIssue'
 import type { ProjectOverviewSourcesConfig, Widget } from '@/types/widget'
 
 type Tab = 'sources' | 'countries' | 'pages'
@@ -76,6 +82,41 @@ interface TabState<T> {
   provider?: 'google_analytics' | 'posthog' | null
   /** True once a fetch has at least been attempted. */
   fetched: boolean
+  /** Connected-but-failing provider state (see `OverviewProviderIssue`). */
+  providerStatus?: OverviewProviderHealth['providerStatus']
+  providerConnectionId?: string
+}
+
+/**
+ * The non-data states every tab shares, in priority order: fetch error →
+ * loading → connected-but-failing provider → nothing connected. `null` =
+ * render the tab's data panel.
+ */
+function renderTabStatus<T extends unknown[]>(
+  state: TabState<T>,
+  onConnectClick: () => void,
+  onRetry: () => void,
+): React.ReactElement | null {
+  if (state.error) return <ErrorState message={state.error} />
+  if (state.loading || !state.fetched) return <LoadingState />
+
+  const issue = overviewProviderIssue(state, state.provider)
+  if (issue) return <OverviewProviderIssue issue={issue} onRetry={onRetry} />
+
+  // No provider connected at all → the connect CTA. When a provider IS
+  // connected (a `providerConnectionId` also proves it) but returned no
+  // rows (e.g. no traffic recorded for the day), fall through to the
+  // panel, which renders its own "No … recorded for this range."
+  // message — "No analytics tool connected yet." would be wrong for a
+  // live connection with zero traffic.
+  if (
+    state.provider == null &&
+    !state.providerConnectionId &&
+    (!state.data || state.data.length === 0)
+  ) {
+    return <NoConnectionState onConnectClick={onConnectClick} />
+  }
+  return null
 }
 
 interface OverviewSourcesWidgetProps {
@@ -263,16 +304,23 @@ export function OverviewSourcesWidget({
 
       <div data-no-dnd="true" className="min-w-0 px-4 pb-4 pt-1">
         {tab === 'sources' &&
-          renderSources(
-            sources,
-            config.sourcesLimit ?? 10,
-            handleConnectClick,
-            onSourceHover,
-            hiddenSourceKeys,
-            onSourceToggle,
-          )}
-        {tab === 'countries' && renderCountries(countries, handleConnectClick)}
-        {tab === 'pages' && renderPages(pages, handleConnectClick)}
+          (renderTabStatus(sources, handleConnectClick, onRefreshSources) ?? (
+            <OverviewSourcesPanel
+              sources={sources.data ?? []}
+              pageSize={config.sourcesLimit ?? 10}
+              onSourceHover={onSourceHover}
+              hiddenSourceKeys={hiddenSourceKeys}
+              onSourceToggle={onSourceToggle}
+            />
+          ))}
+        {tab === 'countries' &&
+          (renderTabStatus(countries, handleConnectClick, onRefreshCountries) ?? (
+            <OverviewCountriesPanel countries={countries.data ?? []} />
+          ))}
+        {tab === 'pages' &&
+          (renderTabStatus(pages, handleConnectClick, onRefreshPages ?? (() => {})) ?? (
+            <OverviewPagesPanel pages={pages.data ?? []} />
+          ))}
       </div>
     </BaseWidget>
 
@@ -291,78 +339,6 @@ export function OverviewSourcesWidget({
     )}
     </>
   )
-}
-
-// ────────────────────────────────────────────────────────────────────────────
-// Rendering helpers — kept out of the component body so the tab switch reads
-// cleanly. Each helper consumes its own fetch state and returns the right
-// loading / error / empty / data variant.
-// ────────────────────────────────────────────────────────────────────────────
-
-function renderSources(
-  state: TabState<OverviewSource[]>,
-  pageSize: number,
-  onConnectClick: () => void,
-  onSourceHover?: (sourceKey: string | null) => void,
-  hiddenSourceKeys?: ReadonlySet<string>,
-  onSourceToggle?: (sourceKey: string) => void,
-): React.ReactElement {
-  if (state.error) return <ErrorState message={state.error} />
-  if (state.loading || !state.fetched) return <LoadingState />
-
-  // No provider connected at all → the connect CTA. When a provider IS
-  // connected but returned no rows (e.g. no traffic recorded for the
-  // day), fall through to `<OverviewSourcesPanel>`, which renders its
-  // own "No sources recorded for this range." message. Previously any
-  // empty result showed the "No analytics tool connected yet." CTA,
-  // which was wrong for a live connection with zero traffic. Mirrors the
-  // provider-gated pattern the Countries / Pages tabs already use.
-  if (state.provider == null && (!state.data || state.data.length === 0)) {
-    return <NoConnectionState onConnectClick={onConnectClick} />
-  }
-
-  return (
-    <OverviewSourcesPanel
-      sources={state.data ?? []}
-      pageSize={pageSize}
-      onSourceHover={onSourceHover}
-      hiddenSourceKeys={hiddenSourceKeys}
-      onSourceToggle={onSourceToggle}
-    />
-  )
-}
-
-function renderCountries(
-  state: TabState<OverviewCountry[]>,
-  onConnectClick: () => void,
-): React.ReactElement {
-  if (state.error) return <ErrorState message={state.error} />
-  if (state.loading || !state.fetched) return <LoadingState />
-
-  // No provider at all (e.g. Common/unscoped with nothing connected).
-  if (state.provider == null && (!state.data || state.data.length === 0)) {
-    return <NoConnectionState onConnectClick={onConnectClick} />
-  }
-
-  return <OverviewCountriesPanel countries={state.data ?? []} />
-}
-
-function renderPages(
-  state: TabState<OverviewPage[]>,
-  onConnectClick: () => void,
-): React.ReactElement {
-  if (state.error) return <ErrorState message={state.error} />
-  if (state.loading || !state.fetched) return <LoadingState />
-
-  // No provider at all → same connect CTA as the sibling tabs.
-  // (Unlike Countries, Pages works on BOTH providers — GA via
-  // `pagePath`, PostHog via `$pathname` — so there's no
-  // GA-unsupported special case.)
-  if (state.provider == null && (!state.data || state.data.length === 0)) {
-    return <NoConnectionState onConnectClick={onConnectClick} />
-  }
-
-  return <OverviewPagesPanel pages={state.data ?? []} />
 }
 
 // ── Sub-components for the three non-data states ───────────────────────────

@@ -10,6 +10,12 @@ import { useOverviewChartData } from '@/app/hub/(components)/widgets/data/useOve
 import { projectDisplayLabel } from '@/app/hub/project/(components)/projectViewUtils'
 import { MiniMixedChart } from '@/components/charts/MiniMixedChart'
 import { TrafficConnectionPicker } from '@/app/hub/(components)/modals/(components)/TrafficConnectionPicker'
+import {
+  ProviderIssueButton,
+  overviewProviderIssue,
+  providerIssueCopy,
+  useProviderIssueAction,
+} from '@/app/hub/(components)/widgets/overview/OverviewProviderIssue'
 import { useDashboard } from '@/contexts/DashboardContext'
 import {
   DropdownMenu,
@@ -57,7 +63,13 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
   const { connections } = useDashboard()
   // The chart reports which tool its visitors come from; `null` means the
   // project has none, so "0 visitors" would be a lie — say so instead.
-  const noTrafficSource = !loading && chart != null && chart.trafficProvider == null
+  // (A `providerConnectionId` means one IS connected — never "connect".)
+  const noTrafficSource =
+    !loading && chart != null && chart.trafficProvider == null && !chart.providerConnectionId
+  // Connected but failing (reauth / GA property / provider error): the
+  // visitor count isn't real either, and the fix is specific.
+  const providerIssue = loading ? null : overviewProviderIssue(chart, chart?.trafficProvider)
+  const providerIssueAction = useProviderIssueAction(providerIssue, refreshChart)
   // An analytics connection the user already has but hasn't given to this
   // project (Common, or another project's) — the fix is linking, not
   // connecting something new.
@@ -133,7 +145,7 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
           <>
             <p className="text-foreground">
               <span className="font-semibold">
-                {noTrafficSource ? '—' : formatVisitors(visitorsTotal)}
+                {noTrafficSource || providerIssue ? '—' : formatVisitors(visitorsTotal)}
               </span>{' '}
               <span className="text-subtle">visitors</span>
             </p>
@@ -161,6 +173,19 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
             <Plugs size={12} weight="bold" />
             {hasUnlinkedAnalytics ? 'Link' : 'Connect'}
           </button>
+        </div>
+      )}
+
+      {providerIssue && (
+        <div className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <Warning size={14} weight="bold" className="shrink-0 text-amber-600" />
+          <p className="min-w-0 flex-1 leading-snug">{providerIssueCopy(providerIssue).title}</p>
+          {providerIssueAction && (
+            <ProviderIssueButton
+              action={providerIssueAction}
+              className="shrink-0 border-0 bg-white px-2 shadow-control hover:bg-hover-fill"
+            />
+          )}
         </div>
       )}
 

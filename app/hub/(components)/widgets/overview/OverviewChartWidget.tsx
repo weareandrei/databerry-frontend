@@ -51,6 +51,7 @@ import {
   OverviewChartNoAnalytics,
   SecondaryUnavailableNote,
 } from './OverviewChartStates'
+import { OverviewProviderIssue, overviewProviderIssue } from './OverviewProviderIssue'
 import type { OverviewChartWidgetProps } from './overviewChartWidgetProps'
 
 
@@ -179,6 +180,16 @@ export function OverviewChartWidget({
     })
 
   const primaryUnavailable = chart?.primaryUnavailable ?? false
+  // Traffic provider connected but failing (reauth / setup / error).
+  // Only relevant while the primary axis plots the traffic provider — a
+  // connection-metric override (Stripe, PostHog event…) doesn't read it.
+  const providerIssue = primaryConnectionMetric
+    ? null
+    : overviewProviderIssue(chart, chart?.trafficProvider)
+  // "Connect analytics" only when nothing is connected: a present
+  // `providerConnectionId` means a tool IS connected (its data may just
+  // be empty).
+  const showNoAnalytics = primaryUnavailable && !chart?.providerConnectionId
   const secondaryUnavailable = chart?.secondaryUnavailable ?? false
   const totalPrimary = chart?.totalPrimary ?? 0
 
@@ -301,7 +312,7 @@ export function OverviewChartWidget({
           </span>
         )}
         <div className="ml-auto flex items-center gap-1.5">
-          {!loading && !error && (
+          {!loading && !error && !providerIssue && (
             <span className="text-xs text-subtle tabular-nums">
               Total:{' '}
               <span className="text-foreground font-semibold">
@@ -389,7 +400,9 @@ export function OverviewChartWidget({
             <SkeletonBlock className="absolute inset-0" />
           ) : error ? (
             <OverviewChartError error={error} />
-          ) : primaryUnavailable ? (
+          ) : providerIssue ? (
+            <OverviewProviderIssue issue={providerIssue} onRetry={onRefresh} layout="overlay" />
+          ) : showNoAnalytics ? (
             <OverviewChartNoAnalytics onConnect={() => setTrafficPickerOpen(true)} />
           ) : chart ? (
             <>
@@ -425,9 +438,12 @@ export function OverviewChartWidget({
             </>
           ) : null}
         </div>
-        {secondaryUnavailable && secondaryMetric && chart && !loading && !error && (
-          <SecondaryUnavailableNote secondaryMetric={secondaryMetric} />
-        )}
+        {secondaryUnavailable &&
+          secondaryMetric &&
+          chart &&
+          !loading &&
+          !error &&
+          !providerIssue && <SecondaryUnavailableNote secondaryMetric={secondaryMetric} />}
       </div>
       </div>
       {/* Sources panel — the right grid cell in composite mode; null for
