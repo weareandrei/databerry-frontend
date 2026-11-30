@@ -56,6 +56,7 @@ import { ListWidget } from '@/app/hub/(components)/widgets/list/ListWidget'
 import { SentryIssuesWidget } from '@/app/hub/(components)/widgets/sentry/SentryIssuesWidget'
 import { formatIsoDateRange } from '@/utils/dateHelpers'
 import type { Widget } from '@/types/widget'
+import { padPointsToPeriod } from '../data/padPointsToPeriod'
 
 // ── View-type dispatch helpers ─────────────────────────────────────────────
 
@@ -176,7 +177,7 @@ function WidgetRendererImpl({
     return (
       <ChartWidget
         {...sharedCardProps}
-        points={stripeChart.points}
+        points={padPointsToPeriod(stripeChart.points, mode, dateFrom)}
         loading={stripeChart.loading}
         error={stripeChart.error}
         total={stripeChart.total}
@@ -189,7 +190,7 @@ function WidgetRendererImpl({
     return (
       <ChartWidget
         {...sharedCardProps}
-        points={gaChart.points}
+        points={padPointsToPeriod(gaChart.points, mode, dateFrom)}
         loading={gaChart.loading}
         error={gaChart.error}
         total={gaChart.total}
@@ -202,7 +203,7 @@ function WidgetRendererImpl({
     return (
       <ChartWidget
         {...sharedCardProps}
-        points={posthogChart.points}
+        points={padPointsToPeriod(posthogChart.points, mode, dateFrom)}
         loading={posthogChart.loading}
         error={posthogChart.error}
         total={posthogChart.total}

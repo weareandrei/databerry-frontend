@@ -25,10 +25,11 @@
  * project chart, a pinned copy and the home mini card for the same
  * project + range + metrics share one request.
  */
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PROJECT_OVERVIEW, withSignal, type OverviewChartResponse } from '@/lib/api'
 import { viewDataKeys } from '@/lib/queries/viewData'
+import { padChartToPeriod } from './padChartToPeriod'
 import type {
   OverviewPrimaryMetric,
   OverviewSecondaryMetric,
@@ -95,6 +96,12 @@ export function useOverviewChartData(
     enabled: primaryMetric !== null,
   })
 
+  // Shown over the whole week/month, even while it's still in progress.
+  const chart = useMemo(
+    () => (query.data ? padChartToPeriod(query.data, mode, dateFrom) : null),
+    [query.data, mode, dateFrom],
+  )
+
   const { refetch } = query
   const refresh = useCallback(() => {
     void refetch()
@@ -105,7 +112,7 @@ export function useOverviewChartData(
   }
 
   return {
-    chart: query.data ?? null,
+    chart,
     loading: query.isFetching,
     error:
       query.error && !query.isFetching

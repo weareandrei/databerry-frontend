@@ -448,6 +448,10 @@ export function OverviewChart({
     [primaryDisplay, primaryMetric, secondaryDisplay, secondaryMetric, swapped],
   )
 
+  // Conversion and bounce rates are fractions (0..1) on the right axis.
+  const rightAxisIsRate =
+    !swapped && (secondaryMetric === 'conversion_rate' || secondaryMetric === 'bounce_rate')
+
   const rightTickFormatter = useCallback(
     (v: number) => {
       if (swapped) {
@@ -535,6 +539,10 @@ export function OverviewChart({
         type: 'value',
         position: 'right',
         splitLine: { show: false },
+        // Whole-number steps: with tiny values (a few dollars, or none)
+        // fractional ticks rounded to "$1 $1 $1 $0 $0 $0". Rates are 0..1,
+        // so they keep fractional steps.
+        minInterval: rightAxisIsRate ? undefined : 1,
         axisLabel: { formatter: (v: number) => rightTickFormatter(v) },
       })
     }
@@ -575,6 +583,7 @@ export function OverviewChart({
   }, [
     hasOverlay,
     leftTickFormatter,
+    rightAxisIsRate,
     rightTickFormatter,
     tooltipFormatter,
     yMax,
