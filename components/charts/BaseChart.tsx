@@ -51,7 +51,9 @@ export function BaseChart({
     const chart = echarts.init(el, undefined, { renderer: 'svg' })
     chartRef.current = chart
 
-    const observer = new ResizeObserver(() => chart.resize())
+    const observer = new ResizeObserver(() => {
+      if (!chart.isDisposed()) chart.resize()
+    })
     observer.observe(el)
 
     return () => {
@@ -63,7 +65,7 @@ export function BaseChart({
 
   useEffect(() => {
     const chart = chartRef.current
-    if (!chart) return
+    if (!chart || chart.isDisposed()) return
     chart.setOption(mergeChartOptions(option, { crossAxisPointer }), { notMerge: true })
   }, [option, crossAxisPointer])
 
@@ -76,6 +78,10 @@ export function BaseChart({
       chart.on(event, handler as (...args: unknown[]) => void)
     }
     return () => {
+      // On unmount React runs the init effect's cleanup (dispose) before
+      // this one, so the chart may already be gone — and ECharts warns on
+      // every call to a disposed instance.
+      if (chart.isDisposed()) return
       for (const [event, handler] of entries) {
         chart.off(event, handler as (...args: unknown[]) => void)
       }
