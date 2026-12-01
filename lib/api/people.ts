@@ -58,6 +58,48 @@ export const peopleApi = {
     const qs = params.toString()
     return apiFetch<PersonEvent[]>(`/people/${personId}/events${qs ? `?${qs}` : ''}`)
   },
+
+  /**
+   * Everything that happened in a project between two instants (ISO, at
+   * most 93 days apart): visits, payments, sign-ups, custom events, plus
+   * the people involved. Oldest first; `truncated` when the range holds
+   * more than the backend's cap.
+   */
+  getActivityTimeline: (projectId: string, from: string, to: string) => {
+    const params = new URLSearchParams({ projectId, from, to })
+    return apiFetch<ActivityTimelineResult>(`/people/timeline?${params.toString()}`)
+  },
+}
+
+export type ActivityCategory =
+  | 'visit'
+  | 'leave'
+  | 'payment'
+  | 'payment_failed'
+  | 'customer'
+  | 'signup'
+  | 'event'
+
+/** One moment on the activity timeline (backend `TimelineEvent`). */
+export interface ActivityEvent {
+  id: string
+  at: string
+  personId: string
+  key: string
+  label: string
+  source: string
+  category: ActivityCategory
+  path?: string
+  /** Minor units (Stripe cents). */
+  amount?: number
+  currency?: string
+  detail?: string
+}
+
+export interface ActivityTimelineResult {
+  events: ActivityEvent[]
+  people: PersonRow[]
+  truncated: boolean
 }
 
 /**

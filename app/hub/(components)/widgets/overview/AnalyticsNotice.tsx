@@ -72,6 +72,21 @@ export function useNoAnalyticsNotice(onOpenPicker: () => void): AnalyticsNoticeC
 const PEOPLE_SOURCE_TYPES: readonly string[] = ['posthog', 'stripe', 'stripe_manual']
 
 /**
+ * Whether this project has its own PostHog or Stripe connection — where
+ * people and their activity come from. Outside the dashboard (no
+ * connection list) it assumes one exists.
+ */
+export function useHasPeopleSource(projectId: string): boolean {
+  const dashboard = useDashboardOptional()
+  return (
+    dashboard == null ||
+    dashboard.connections.connections.some(
+      c => PEOPLE_SOURCE_TYPES.includes(c.type) && c.projectId === projectId,
+    )
+  )
+}
+
+/**
  * The People table / Users tile with nobody in it. People only come from
  * this project's own PostHog and Stripe connections (Common ones don't
  * count — the backend's `PURPOSE_INCLUDES_COMMON.people`), so without one
@@ -83,13 +98,7 @@ export function usePeopleEmptyNotice(
   syncing: boolean,
 ): AnalyticsNoticeContent {
   const router = useRouter()
-  const dashboard = useDashboardOptional()
-  // Outside the dashboard (no connection list) assume a source exists.
-  const hasSource =
-    dashboard == null ||
-    dashboard.connections.connections.some(
-      c => PEOPLE_SOURCE_TYPES.includes(c.type) && c.projectId === projectId,
-    )
+  const hasSource = useHasPeopleSource(projectId)
 
   return hasSource
     ? {

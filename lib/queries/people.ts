@@ -44,6 +44,8 @@ export const peopleKeys = {
   status: (projectId: string) => ['people', projectId, 'status'] as const,
   sync: (projectId: string) => ['people', projectId, 'sync'] as const,
   events: (personId: string, limit: number) => ['people', 'events', personId, limit] as const,
+  timeline: (projectId: string, from: string, to: string) =>
+    ['people', projectId, 'timeline', from, to] as const,
 }
 
 export interface PeopleSyncStatus {
@@ -163,5 +165,18 @@ export function useSyncPeople(projectId: string | null) {
       if (!projectId) return
       return queryClient.invalidateQueries({ queryKey: peopleKeys.project(projectId) })
     },
+  })
+}
+
+/**
+ * Everything that happened in the project in [from, to) — the activity
+ * timeline. Lives under the project's key, so "Sync people" refreshes it.
+ */
+export function useActivityTimeline(projectId: string, from: string, to: string) {
+  return useQuery({
+    queryKey: peopleKeys.timeline(projectId, from, to),
+    queryFn: ({ signal }) =>
+      withSignal(signal, () => ALGORITHM.getActivityTimeline(projectId, from, to)),
+    staleTime: 60_000,
   })
 }

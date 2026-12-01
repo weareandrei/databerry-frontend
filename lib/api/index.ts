@@ -47,7 +47,14 @@ export type {
   StripeProductsForConnection,
   StripeAccountStatus,
 } from './stripe'
-export type { PeopleListResult, PersonRow, PersonEvent } from './people'
+export type {
+  PeopleListResult,
+  PersonRow,
+  PersonEvent,
+  ActivityCategory,
+  ActivityEvent,
+  ActivityTimelineResult,
+} from './people'
 export { USER_SETTINGS, PROJECT_SETTINGS } from './settings'
 export type { UserSettings, ProjectSettings } from './settings'
 export { PROJECT_OVERVIEW } from './overview'
