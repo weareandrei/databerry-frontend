@@ -1,12 +1,14 @@
 import posthog from 'posthog-js'
 
-export function initPostHog() {
+/**
+ * `token` / `host` come from the server (`POSTHOG_PROJECT_TOKEN` /
+ * `POSTHOG_HOST`, read in the root layout) rather than `NEXT_PUBLIC_*`
+ * build-time inlining. The project token still ends up in the browser —
+ * posthog-js needs it there — but it's write-only by design.
+ */
+export function initPostHog(token: string | undefined, host: string | undefined) {
   if (typeof window === 'undefined') return
   if (posthog.__loaded) return
-
-  const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
-  const host = process.env.NEXT_PUBLIC_POSTHOG_HOST
-
   if (!token) return
 
   posthog.init(token, {

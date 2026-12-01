@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com'
+const POSTHOG_HOST = process.env.POSTHOG_HOST ?? 'https://us.i.posthog.com'
 
 const nextConfig: NextConfig = {
   async redirects() {

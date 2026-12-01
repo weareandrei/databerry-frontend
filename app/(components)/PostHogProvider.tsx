@@ -19,10 +19,19 @@ function PostHogPageView() {
   return null
 }
 
-export function PostHogProvider({ children }: { children: React.ReactNode }) {
+export function PostHogProvider({
+  token,
+  host,
+  children,
+}: {
+  /** Databerry's own PostHog project token (from the server's env). */
+  token?: string
+  host?: string
+  children: React.ReactNode
+}) {
   useEffect(() => {
-    initPostHog()
-  }, [])
+    initPostHog(token, host)
+  }, [token, host])
 
   return (
     <PHProvider client={posthog}>

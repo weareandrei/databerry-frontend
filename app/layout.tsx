@@ -66,7 +66,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
 
       <body className="min-h-full bg-background text-foreground">
-        <PostHogProvider>
+        <PostHogProvider
+          token={process.env.POSTHOG_PROJECT_TOKEN}
+          host={process.env.POSTHOG_HOST}
+        >
           <QueryProvider>
             <AuthProvider>
               <Analytics />
