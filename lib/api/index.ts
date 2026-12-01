@@ -58,6 +58,8 @@ export type {
 export { USER_SETTINGS, PROJECT_SETTINGS } from './settings'
 export type { UserSettings, ProjectSettings } from './settings'
 export { PROJECT_OVERVIEW } from './overview'
+export { SEARCH_CONSOLE } from './searchConsole'
+export type { SearchQueryRow, TopSearchesResponse, TopSearchesStatus } from './searchConsole'
 export type {
   OverviewBucket,
   OverviewChartResponse,

@@ -37,7 +37,8 @@ import {
 } from '@/lib/api'
 import { viewDataKeys } from '@/lib/queries/viewData'
 
-type Tab = 'sources' | 'countries' | 'pages'
+/** `searches` fetches nothing here — that tab loads its own data. */
+type Tab = 'sources' | 'countries' | 'pages' | 'searches'
 
 export interface OverviewSourcesTabState<T> {
   data: T | null
@@ -95,7 +96,7 @@ interface TabPayload<T> extends OverviewProviderHealth {
  * the lazy-on-first-activation behaviour is preserved.
  */
 function useOverviewTab<T>(
-  tab: Tab,
+  tab: Exclude<Tab, 'searches'>,
   active: boolean,
   params: { projectId: string; dateFrom: string; dateTo: string },
   fetchTab: () => Promise<TabPayload<T>>,
