@@ -1,8 +1,7 @@
 /** Shared request pipeline: auth header, session refresh, typed API errors and `apiFetch`. */
 import { createClient } from '@/lib/supabase/client'
 import { reportServerReachable, reportServerUnreachable } from '@/lib/serverHealth'
-
-const BASE = process.env.NEXT_PUBLIC_API_URL
+import { API_BASE as BASE, onSessionExpired } from '@/lib/api/config'
 
 async function getAuthHeader(): Promise<string> {
   const supabase = createClient()
@@ -206,17 +205,18 @@ let signingOut = false
 
 /**
  * The session is gone for good (revoked, expired refresh token): sign out
- * locally and send the user to /login. Once per page — concurrent failures
- * don't stack redirects.
+ * locally and send the user to sign-in. Once at a time — concurrent
+ * failures don't stack redirects.
  */
 function signOutAndRedirect(): void {
-  if (signingOut || typeof window === 'undefined') return
+  if (signingOut) return
   signingOut = true
   void createClient()
     .auth.signOut()
     .catch(() => {})
     .finally(() => {
-      if (window.location.pathname !== '/login') window.location.replace('/login')
+      signingOut = false
+      onSessionExpired()
     })
 }
 
