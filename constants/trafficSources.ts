@@ -34,6 +34,12 @@ export const SOURCE_STYLE: Record<string, NormalizedSource> = {
   // nothing in production.
   organic:     { key: 'organic',     label: 'Organic',     color: '#F59E0B' }, // amber-500 — warm gold, distinct
   chatgpt:     { key: 'chatgpt',     label: 'ChatGPT',     color: '#10a37f', logo: '/logos/chatgpt.svg' }, // brand emerald
+  perplexity:  { key: 'perplexity',  label: 'Perplexity',  color: '#20808D', logo: '/logos/perplexity.png' },
+  claude:      { key: 'claude',      label: 'Claude',      color: '#D97757', logo: '/logos/claude.png' },
+  gemini:      { key: 'gemini',      label: 'Gemini',      color: '#4285F4', logo: '/logos/gemini.png' },
+  copilot:     { key: 'copilot',     label: 'Copilot',     color: '#0EA5E9', logo: '/logos/copilot.png' },
+  deepseek:    { key: 'deepseek',    label: 'DeepSeek',    color: '#4D6BFE', logo: '/logos/deepseek.png' },
+  grok:        { key: 'grok',        label: 'Grok',        color: '#18181B', logo: '/logos/grok.png' },
   google:      { key: 'google',      label: 'Google',      color: '#ffffff', outlined: true, logo: '/logos/google.svg' },
   x:           { key: 'x',           label: 'x.com',       color: '#1f2937', logo: '/logos/x.png' }, // X wordmark grey
   reddit:      { key: 'reddit',      label: 'Reddit',      color: '#FF4500', logo: '/logos/reddit.svg' }, // Reddit brand orange
