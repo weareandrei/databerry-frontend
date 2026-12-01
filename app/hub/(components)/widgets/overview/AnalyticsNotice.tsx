@@ -171,36 +171,44 @@ export function AnalyticsNotice({
     )
   }
 
+  // Icon · text · button in one row when there's room; in a narrow panel
+  // the button drops under the text instead of squeezing it to a word
+  // per line. Sized by its own width (container query), not the viewport.
   const row = (
-    <div
-      className={cn(
-        'flex w-full max-w-[460px] items-center gap-3',
-        variant === 'overlay' &&
-          'rounded-2xl border border-stroke bg-white p-2.5 pl-3 shadow-[0_12px_32px_-10px_rgba(27,27,27,0.2),0_2px_6px_-2px_rgba(27,27,27,0.06)]',
-        ENTER,
-      )}
-    >
-      <span
+    <div className={cn('@container w-full max-w-[460px]', ENTER)}>
+      <div
         className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-xl',
-          content.tone === 'problem'
-            ? 'bg-amber-50 text-amber-600'
-            : 'bg-surface text-foreground',
+          'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 @sm:grid-cols-[auto_minmax(0,1fr)_auto]',
+          variant === 'overlay' &&
+            'rounded-2xl border border-stroke bg-white p-3 shadow-[0_12px_32px_-10px_rgba(27,27,27,0.2),0_2px_6px_-2px_rgba(27,27,27,0.06)]',
         )}
       >
-        <Icon size={16} weight="bold" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium leading-snug text-foreground text-pretty">
-          {content.title}
-        </p>
-        {!compact && (
-          <p className="mt-0.5 text-xs leading-snug text-muted-foreground text-pretty">
-            {content.detail}
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center self-start rounded-xl @sm:self-center',
+            content.tone === 'problem'
+              ? 'bg-amber-50 text-amber-600'
+              : 'bg-surface text-foreground',
+          )}
+        >
+          <Icon size={16} weight="bold" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-medium leading-snug text-foreground text-balance">
+            {content.title}
           </p>
+          {!compact && (
+            <p className="mt-0.5 text-xs leading-snug text-muted-foreground text-pretty">
+              {content.detail}
+            </p>
+          )}
+        </div>
+        {content.action && (
+          <div className="col-start-2 @sm:col-start-auto">
+            <NoticeButton action={content.action} />
+          </div>
         )}
       </div>
-      {content.action && <NoticeButton action={content.action} />}
     </div>
   )
 

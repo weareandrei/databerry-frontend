@@ -46,8 +46,7 @@ import { overviewProviderIssue } from './OverviewProviderIssue'
 import { GhostRows, NoAnalyticsNotice, ProviderIssueNotice } from './AnalyticsNotice'
 import type { ProjectOverviewSourcesConfig, Widget } from '@/types/widget'
 
-export type OverviewPanelTab = 'sources' | 'countries' | 'pages' | 'searches'
-type Tab = OverviewPanelTab
+type Tab = 'sources' | 'countries' | 'pages'
 
 /**
  * Default for the OPTIONAL pages tab state — demo callers (and any
@@ -189,12 +188,6 @@ interface OverviewSourcesWidgetProps {
    * sub-navigation, not view-level actions.
    */
   hideMenu?: boolean
-  /**
-   * The Searches tab's body (Google Search Console). It fetches for
-   * itself; the tab only shows when a caller provides it (the landing
-   * demo doesn't).
-   */
-  searchesPanel?: React.ReactNode
 }
 
 export function OverviewSourcesWidget({
@@ -215,7 +208,6 @@ export function OverviewSourcesWidget({
   hiddenSourceKeys,
   onSourceToggle,
   hideMenu = false,
-  searchesPanel,
 }: OverviewSourcesWidgetProps) {
   // Suppress unused-prop lint — `chromeless` is accepted for API
   // uniformity but the wrapper below is always borderless (this
@@ -227,7 +219,7 @@ export function OverviewSourcesWidget({
   const refresh = () => {
     if (tab === 'sources') onRefreshSources()
     else if (tab === 'countries') onRefreshCountries()
-    else if (tab === 'pages') onRefreshPages?.()
+    else onRefreshPages?.()
   }
 
   const activeLoading =
@@ -235,9 +227,7 @@ export function OverviewSourcesWidget({
       ? sources.loading
       : tab === 'countries'
         ? countries.loading
-        : tab === 'pages'
-          ? pages.loading
-          : false
+        : pages.loading
 
   // Opens the in-place picker for the "no analytics tool connected"
   // empty states inside the tabs (sources empty, countries empty,
@@ -269,11 +259,6 @@ export function OverviewSourcesWidget({
           <TabButton active={tab === 'pages'} onClick={() => onTabChange('pages')}>
             Pages
           </TabButton>
-          {searchesPanel && (
-            <TabButton active={tab === 'searches'} onClick={() => onTabChange('searches')}>
-              Searches
-            </TabButton>
-          )}
           {/* Project pill — only when the card is rendered away from its own
               project page (e.g. pinned on Home). On the project page projectName
               is not passed, so this is silently skipped. */}
@@ -348,7 +333,6 @@ export function OverviewSourcesWidget({
           (renderTabStatus(pages, handleConnectClick, onRefreshPages ?? (() => {}), !!hideMenu) ?? (
             <OverviewPagesPanel pages={pages.data ?? []} />
           ))}
-        {tab === 'searches' && searchesPanel}
       </div>
     </BaseWidget>
 
