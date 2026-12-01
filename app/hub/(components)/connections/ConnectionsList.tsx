@@ -49,6 +49,9 @@ interface ConnectionsListProps {
   onReassign: (connectionId: string, projectId: string | null) => void
   /** When provided, Stripe rows get a "Refresh data from Stripe" action. */
   onReloadStripe?: (connectionId: string) => void
+  /** Show each row's project. Off inside a project, where it's that project
+   *  anyway — shared ("Common") connections still say so. */
+  showProject?: boolean
 }
 
 export function ConnectionsList({
@@ -60,6 +63,7 @@ export function ConnectionsList({
   onDelete,
   onReassign,
   onReloadStripe,
+  showProject = true,
 }: ConnectionsListProps) {
   if (loading) {
     return (
@@ -82,6 +86,7 @@ export function ConnectionsList({
           onDelete={onDelete}
           onReassign={onReassign}
           onReloadStripe={onReloadStripe}
+          showProject={showProject}
         />
       ))}
     </div>
@@ -95,6 +100,7 @@ interface ConnectionRowProps {
   onDelete: (connectionId: string) => void
   onReassign: (connectionId: string, projectId: string | null) => void
   onReloadStripe?: (connectionId: string) => void
+  showProject: boolean
 }
 
 function ConnectionRow({
@@ -104,6 +110,7 @@ function ConnectionRow({
   onDelete,
   onReassign,
   onReloadStripe,
+  showProject,
 }: ConnectionRowProps) {
   // null projectId == "Common" (shared across every project the user owns).
   const projectName = connection.projectId
@@ -122,12 +129,14 @@ function ConnectionRow({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">{connection.name}</p>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          <ProjectScopePill
-            connection={connection}
-            projectName={projectName}
-            projects={projects}
-            onReassign={id => onReassign(connection.id, id)}
-          />
+          {(showProject || connection.projectId == null) && (
+            <ProjectScopePill
+              connection={connection}
+              projectName={projectName}
+              projects={projects}
+              onReassign={id => onReassign(connection.id, id)}
+            />
+          )}
           {connectionDetails(connection).map(detail => (
             <DetailBadge key={detail.key} tone={detail.tone} title={detail.title}>
               {detail.label}

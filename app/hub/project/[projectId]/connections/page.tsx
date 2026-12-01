@@ -67,6 +67,7 @@ export default function ProjectConnectionsPage() {
                 onDelete={connections.deleteConnection}
                 onReassign={connections.reassignProject}
                 onReloadStripe={connections.reloadStripe}
+                showProject={false}
               />
             }
           />
