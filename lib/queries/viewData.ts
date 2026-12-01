@@ -38,6 +38,8 @@ export const viewDataKeys = {
     mode: string
     tz: string | null
   }) => ['view-data', 'connection-series', params] as const,
+  topSearches: (params: { projectId: string; dateFrom: string; dateTo: string }) =>
+    ['view-data', 'top-searches', params] as const,
   workspaceTotals: (dateFrom: string, dateTo: string) =>
     ['view-data', 'workspace-totals', dateFrom, dateTo] as const,
 }

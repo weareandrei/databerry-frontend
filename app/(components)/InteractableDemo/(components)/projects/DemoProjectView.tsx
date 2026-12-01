@@ -33,7 +33,7 @@ import { Button } from '@/components/ui/button'
 import { CaretLeft } from '@phosphor-icons/react'
 import { FolderGrid } from '@/app/hub/(components)/folder/FolderGrid'
 import { OverviewChartWidget } from '@/app/hub/(components)/widgets/overview/OverviewChartWidget'
-import { OverviewSourcesWidget } from '@/app/hub/(components)/widgets/overview/OverviewSourcesWidget'
+import { OverviewSourcesWidget, type OverviewPanelTab } from '@/app/hub/(components)/widgets/overview/OverviewSourcesWidget'
 import { FunnelWidget } from '@/app/hub/(components)/widgets/funnel/FunnelWidget'
 import { buildOverviewChart, DEMO_POSTHOG_EVENTS, useDemoContext } from '../context/DemoContext'
 import type { DemoProject, DemoView } from '../context/DemoContext'
@@ -186,7 +186,7 @@ export function DemoProjectView({ project, onCreateView }: DemoProjectViewProps)
 
   // Sources/countries tab state — same pattern as `useOverviewSourcesData`,
   // just static mock data + caller-owned tab.
-  const [sourcesTab, setSourcesTab] = useState<'sources' | 'countries' | 'pages'>('sources')
+  const [sourcesTab, setSourcesTab] = useState<OverviewPanelTab>('sources')
 
   // Overview chart — recomputed for THIS project whenever the
   // picker (primary / secondary metric), the date range, or the CSV
