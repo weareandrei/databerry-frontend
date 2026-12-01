@@ -5,6 +5,7 @@ import { FoldersView } from '@/app/hub/(components)/views/FoldersView'
 import { WidgetsView } from '@/app/hub/(components)/views/WidgetsView'
 import { ProjectOverviewWidget } from '@/app/hub/project/(components)/ProjectOverviewWidget'
 import { PeopleWidget } from '@/app/hub/project/(components)/PeopleWidget'
+import { SearchesWidget } from '@/app/hub/project/(components)/SearchesWidget'
 import { ProjectScrollBody } from '@/app/hub/project/(components)/ProjectScrollBody'
 import { useProjectView } from '@/app/hub/project/(components)/useProjectView'
 import type { Project } from '@/types/project'
@@ -72,6 +73,10 @@ export function ProjectView({ project, folderId }: ProjectViewProps) {
       )}
 
       {folderId == null && <PeopleWidget projectId={project.id} />}
+
+      {folderId == null && (
+        <SearchesWidget projectId={project.id} dateFrom={dateFrom} dateTo={dateTo} />
+      )}
 
       <WidgetsView
         widgets={visibleViews}

@@ -15,12 +15,11 @@
  */
 
 import { useState, useEffect } from 'react'
-import { OverviewSourcesWidget, type OverviewPanelTab } from './OverviewSourcesWidget'
-import { OverviewSearchesPanel } from './OverviewSearchesPanel'
+import { OverviewSourcesWidget } from './OverviewSourcesWidget'
 import { useOverviewSourcesData } from '../data/useOverviewSourcesData'
 import type { Widget } from '@/types/widget'
 
-type Tab = OverviewPanelTab
+type Tab = 'sources' | 'countries' | 'pages'
 
 interface OverviewSourcesWidgetConnectedProps {
   view: Widget
@@ -108,9 +107,6 @@ export function OverviewSourcesWidgetConnected({
       hiddenSourceKeys={hiddenSourceKeys}
       onSourceToggle={onSourceToggle}
       hideMenu={hideMenu}
-      searchesPanel={
-        <OverviewSearchesPanel projectId={view.projectId} dateFrom={dateFrom} dateTo={dateTo} />
-      }
     />
   )
 }
