@@ -151,10 +151,12 @@ export const PROJECT_OVERVIEW = {
     )
   },
 
-  getUsers: (projectId: string, dateFrom: string, dateTo: string, limit = 100) =>
-    apiFetch<OverviewUsersResponse>(
-      `/project-overview/users?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&limit=${limit}`,
-    ),
+  getUsers: (projectId: string, dateFrom: string, dateTo: string, limit = 100) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    return apiFetch<OverviewUsersResponse>(
+      `/project-overview/users?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&limit=${limit}&tz=${encodeURIComponent(tz)}`,
+    )
+  },
 
   getCountries: (projectId: string, dateFrom: string, dateTo: string, limit = 50) => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'

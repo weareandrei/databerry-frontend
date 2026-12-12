@@ -47,7 +47,9 @@ import { PRIMARY_OPTIONS, SECONDARY_OPTIONS, connectionDisplay } from './overvie
 import { MetricDropdown } from './MetricDropdown'
 import { OverviewChartMenu } from './OverviewChartMenu'
 import {
+  GaProcessingNote,
   OverviewChartError,
+  reachesRecentDays,
   SecondaryUnavailableNote,
 } from './OverviewChartStates'
 import { overviewProviderIssue } from './OverviewProviderIssue'
@@ -453,6 +455,12 @@ export function OverviewChartWidget({
           !loading &&
           !error &&
           !providerIssue && <SecondaryUnavailableNote secondaryMetric={secondaryMetric} />}
+        {chart?.trafficProvider === 'google_analytics' &&
+          !primaryConnectionMetric &&
+          !loading &&
+          !error &&
+          !providerIssue &&
+          reachesRecentDays(dateTo) && <GaProcessingNote />}
       </div>
       </div>
       {/* Sources panel — the right grid cell in composite mode; null for

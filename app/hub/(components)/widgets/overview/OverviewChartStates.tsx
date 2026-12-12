@@ -11,6 +11,27 @@ export function OverviewChartError({ error }: { error: string }) {
   )
 }
 
+/**
+ * Google Analytics finishes processing a day's visits hours (sometimes a
+ * day or two) after they happen, so today and yesterday read low until
+ * then. Shown under GA-backed charts whose range reaches yesterday.
+ */
+export function GaProcessingNote() {
+  return (
+    <p className="mt-2 shrink-0 text-[11px] text-subtle">
+      Google Analytics needs a few hours to process visits, so the latest days may still go up.
+    </p>
+  )
+}
+
+/** Whether `dateTo` (YYYY-MM-DD, local) is yesterday or later. */
+export function reachesRecentDays(dateTo: string): boolean {
+  const d = new Date()
+  d.setDate(d.getDate() - 1)
+  const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return dateTo >= yesterday
+}
+
 export function SecondaryUnavailableNote({
   secondaryMetric,
 }: {
