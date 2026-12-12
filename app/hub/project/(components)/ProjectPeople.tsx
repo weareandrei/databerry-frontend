@@ -88,7 +88,9 @@ function useProjectPeople(projectId: string) {
     try {
       const res = await syncPeople.mutateAsync()
       const failures = res.connections.filter(c => c.error)
-      if (res.connections.length === 0) {
+      if (res.inProgress) {
+        toast.success('Still syncing in the background — people will appear as they arrive.')
+      } else if (res.connections.length === 0) {
         toast.error('No identity sources connected to this project. Connect PostHog or Stripe first.')
       } else if (failures.length > 0) {
         // Surface the real reason (e.g. a missing migration) instead

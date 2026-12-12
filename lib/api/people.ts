@@ -42,6 +42,8 @@ export const peopleApi = {
         /** Set when this connection's sync failed wholesale. */
         error?: string
       }[]
+      /** The sync outlived the request and is still running in the background. */
+      inProgress?: boolean
     }>('/people/sync', {
       method: 'POST',
       body: JSON.stringify({ projectId }),

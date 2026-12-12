@@ -189,9 +189,11 @@ export function ProjectUsersWidget({
   const handleSync = useCallback(async () => {
     if (syncing) return
     try {
-      const { processed } = await runSync()
+      const { processed, inProgress } = await runSync()
       toast.success(
-        processed > 0
+        inProgress
+          ? 'Still syncing in the background — people will appear as they arrive.'
+          : processed > 0
           ? `Synced ${processed} ${processed === 1 ? 'person' : 'people'}.`
           : 'Sync complete — no people found in connected platforms yet.',
       )
