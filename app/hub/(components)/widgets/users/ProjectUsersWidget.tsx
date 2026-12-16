@@ -155,7 +155,7 @@ export function ProjectUsersWidget({
   chromeless = false,
 }: Props) {
   // Shared per-project people query (`lib/queries/people`) — same cache
-  // as the People page and the sidebar's "Last synced" line, with one
+  // as the People page, with one
   // shared quiet poll (no `loading` flip) while the server resyncs.
   const list = usePeopleList(view.projectId)
   const syncPeople = useSyncPeople(view.projectId)

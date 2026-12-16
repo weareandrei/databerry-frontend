@@ -22,8 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useProjectLastSynced } from '@/hooks/useProjectLastSynced'
-import { formatRelativeAgo } from '@/lib/formatRelative'
+import { useRelativeAgo } from '@/hooks/useRelativeAgo'
 import type { RootState } from '@/store'
 import type { Project } from '@/types/project'
 import { cn } from '@/lib/utils'
@@ -37,20 +36,19 @@ function formatRevenue(value: number | null | undefined): string {
   return `$${value.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
 }
 
-function lastSyncedLabel(lastSyncedAt: string | null, isResyncing: boolean): string {
-  if (isResyncing) return 'Syncing…'
-  if (!lastSyncedAt) return 'Not synced yet'
-  return `Last synced ${formatRelativeAgo(lastSyncedAt)}`
-}
-
 export function HomeProjectMiniCard({ project }: { project: Project }) {
   const router = useRouter()
   const globalDateFrom = useSelector((s: RootState) => s.ui.globalDateFrom)
   const globalDateTo = useSelector((s: RootState) => s.ui.globalDateTo)
   const globalDateMode = useSelector((s: RootState) => s.ui.globalDateMode)
-  const { lastSyncedAt, isResyncing, refresh: refreshSync } = useProjectLastSynced(project.id)
 
-  const { chart, loading, refresh: refreshChart } = useOverviewChartData(project.id, {
+  const {
+    chart,
+    loading,
+    error,
+    updatedAt,
+    refresh: refreshChart,
+  } = useOverviewChartData(project.id, {
     dateFrom: globalDateFrom,
     dateTo: globalDateTo,
     mode: globalDateMode,
@@ -74,13 +72,18 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
 
   const visitorsTotal = chart?.totalPrimary ?? 0
   const revenueTotal = chart?.totalSecondary ?? 0
-  const refreshingChart = loading && chart != null
-  const refreshing = refreshingChart || isResyncing
 
-  const handleRefresh = () => {
-    refreshChart()
-    void refreshSync()
-  }
+  // About the numbers on this card, nothing else.
+  const updatedAgo = useRelativeAgo(updatedAt)
+  const statusLabel = loading
+    ? 'Updating…'
+    : error
+      ? updatedAgo
+        ? `Couldn’t refresh. Updated ${updatedAgo}`
+        : 'Couldn’t load'
+      : updatedAgo
+        ? `Updated ${updatedAgo}`
+        : ''
 
   return (
     <article
@@ -102,7 +105,7 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
             {projectDisplayLabel(project)}
           </button>
         }
-        subHeader={lastSyncedLabel(lastSyncedAt, isResyncing)}
+        subHeader={statusLabel}
         subHeaderClassName="truncate text-xs text-subtle"
         actions={
           <DropdownMenu>
@@ -114,14 +117,14 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-36">
               <DropdownMenuItem
-                onClick={handleRefresh}
-                disabled={refreshing}
+                onClick={refreshChart}
+                disabled={loading}
                 className="gap-2 text-sm"
               >
                 <ArrowsClockwise
                   size={13}
                   weight="bold"
-                  className={refreshing ? 'animate-spin' : ''}
+                  className={loading ? 'animate-spin' : ''}
                 />
                 Refresh
               </DropdownMenuItem>
@@ -140,12 +143,12 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
           <>
             <p className="text-foreground">
               <span className="font-semibold">
-                {noTrafficSource || providerIssue ? '—' : formatVisitors(visitorsTotal)}
+                {!chart || noTrafficSource || providerIssue ? '—' : formatVisitors(visitorsTotal)}
               </span>{' '}
               <span className="text-subtle">visitors</span>
             </p>
             <p className="text-foreground">
-              <span className="font-semibold">{formatRevenue(revenueTotal)}</span>{' '}
+              <span className="font-semibold">{chart ? formatRevenue(revenueTotal) : '—'}</span>{' '}
               <span className="text-subtle">revenue</span>
             </p>
           </>
@@ -159,7 +162,20 @@ export function HomeProjectMiniCard({ project }: { project: Project }) {
         onLinked={refreshChart}
       />
 
-      {loading || !chart ? (
+      {!loading && !chart ? (
+        // Failed with nothing to show — "Retry" instead of an endless skeleton.
+        <div className="relative h-[180px] w-full rounded-lg bg-black/[0.04]">
+          <AnalyticsNotice
+            compact
+            content={{
+              tone: 'problem',
+              title: 'Couldn’t load this project',
+              detail: 'Try again in a moment.',
+              action: { label: 'Retry', busy: false, run: refreshChart },
+            }}
+          />
+        </div>
+      ) : loading || !chart ? (
         <div className="h-[180px] w-full animate-pulse rounded-lg bg-black/[0.04]" aria-hidden />
       ) : (
         <div className="relative">

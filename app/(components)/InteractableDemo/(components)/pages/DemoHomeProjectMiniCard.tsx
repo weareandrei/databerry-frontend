@@ -84,7 +84,7 @@ export function DemoHomeProjectMiniCard({
             {demoProjectLabel(project)}
           </button>
         }
-        subHeader="Last synced 2h ago"
+        subHeader="Updated just now"
         subHeaderClassName="truncate text-xs text-subtle"
         actions={
           <DropdownMenu>

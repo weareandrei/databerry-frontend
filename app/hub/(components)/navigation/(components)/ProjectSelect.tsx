@@ -6,8 +6,6 @@ import { CaretUpDown, Plus, SquaresFour } from '@phosphor-icons/react'
 import { ProjectIcon } from '@/app/hub/(components)/icons/ProjectIcon'
 import { useDashboard } from '@/contexts/DashboardContext'
 import { usePlanLimits } from '@/hooks/usePlanLimits'
-import { useProjectLastSynced } from '@/hooks/useProjectLastSynced'
-import { formatRelativeAgo } from '@/lib/formatRelative'
 import { projectDisplayLabel } from '@/app/hub/project/(components)/projectViewUtils'
 import {
   DropdownMenu,
@@ -26,12 +24,6 @@ function resolveActiveProjectId(pathname: string): string | null {
   return match ? match[1] : null
 }
 
-function lastSyncedLabel(lastSyncedAt: string | null, isResyncing: boolean): string {
-  if (isResyncing) return 'Syncing…'
-  if (!lastSyncedAt) return 'Not synced yet'
-  return `Last synced ${formatRelativeAgo(lastSyncedAt)}`
-}
-
 export function ProjectSelect() {
   const router = useRouter()
   const pathname = usePathname()
@@ -43,9 +35,6 @@ export function ProjectSelect() {
     () => projectsCtx.projects.find(p => p.id === activeProjectId) ?? null,
     [projectsCtx.projects, activeProjectId],
   )
-
-
-  const { lastSyncedAt, isResyncing } = useProjectLastSynced(activeProject?.id ?? null)
 
   const dropdownProjects = useMemo(
     () =>
@@ -97,14 +86,9 @@ export function ProjectSelect() {
 
         <span className="min-w-0 max-w-[11rem] lg:max-w-none lg:flex-1">
           {activeProject ? (
-            <>
-              <span className="block truncate text-base font-bold leading-tight text-foreground">
-                {projectDisplayLabel(activeProject)}
-              </span>
-              <span className="mt-0.5 block truncate text-xs leading-tight text-subtle">
-                {lastSyncedLabel(lastSyncedAt, isResyncing)}
-              </span>
-            </>
+            <span className="block truncate text-base font-bold leading-tight text-foreground">
+              {projectDisplayLabel(activeProject)}
+            </span>
           ) : (
             <span className="block truncate text-sm font-medium leading-tight text-subtle">
               Select project

@@ -2,21 +2,22 @@
 
 /**
  * People queries — one cache per project, shared by every surface that
- * shows people or the "last synced" line:
+ * shows people:
  *
  *   - `usePeopleList(projectId)` — the people list (People page, Users
  *     tile). One request of up to `PEOPLE_LIST_LIMIT` rows; consumers
- *     that show fewer slice it.
- *   - `usePeopleSyncStatus(projectId)` — `lastSyncedAt` + `isResyncing`
- *     from a 1-row, `autoResync=false` read (sidebar project selector,
- *     home mini cards), so merely showing the line never kicks a sync.
+ *     that show fewer slice it. Carries `lastSyncedAt`: when these people
+ *     were last pulled in. That date is about the people list ONLY —
+ *     charts and totals are fetched live and have their own.
+ *   - the status query — `isResyncing` from a 1-row, `autoResync=false`
+ *     read, used to poll while a sync runs.
  *
  * Polling while the backend resyncs: the STATUS query is the only poller
  * (every 3s, only while `isResyncing`). Mounted list consumers follow it —
  * each status tick refetches the list once (deduped across consumers), so
  * fresher people swap in as before. (The list only polls itself if its
  * own read says "resyncing" while the status read doesn't.) This replaces
- * three independent 3s pollers (People page, Users tile, sidebar) per
+ * independent 3s pollers (People page, Users tile) per
  * project.
  */
 
@@ -102,19 +103,6 @@ function useIsSyncingPeople(projectId: string | null): boolean {
   return (
     useIsMutating({ mutationKey: peopleKeys.sync(projectId ?? ''), exact: true }) > 0 && !!projectId
   )
-}
-
-export function usePeopleSyncStatus(projectId: string | null) {
-  const query = useQuery({
-    ...peopleStatusQueryOptions(projectId ?? ''),
-    enabled: !!projectId,
-  })
-  const syncing = useIsSyncingPeople(projectId)
-  return {
-    lastSyncedAt: query.data?.lastSyncedAt ?? null,
-    isResyncing: (query.data?.isResyncing ?? false) || syncing,
-    syncing,
-  }
 }
 
 export function usePeopleList(projectId: string) {

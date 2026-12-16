@@ -8,7 +8,8 @@
  * Data is the merged `people` graph (PostHog persons + Stripe
  * customers, bridged by email). Source / country / last-seen are
  * filled from each platform's data where available; "—" otherwise.
- * Populated by "Sync people" (no automatic refresh, by design).
+ * Opening it refreshes the list in the background when it's older than a
+ * few minutes; "Refresh" does it on demand.
  *
  * Clicking a row opens `<PersonEventsSheet>` — a bottom sheet with
  * that person's event timeline (Stripe charges, PostHog activity, …).
@@ -33,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { PersonRow } from '@/lib/api'
+import { useRelativeAgo } from '@/hooks/useRelativeAgo'
 import { usePeopleList, useSyncPeople } from '@/lib/queries/people'
 import { CountryFlag } from '@/components/CountryFlag'
 import { SearchBar } from '@/components/SearchBar'
@@ -70,8 +72,8 @@ function sortByLastSeen(rows: PersonRow[]): PersonRow[] {
 
 /**
  * People for the project, from the shared per-project people query
- * (`lib/queries/people`) — the same cache the Users tile and the sidebar's
- * "Last synced" line read, with one shared poll while the server resyncs.
+ * (`lib/queries/people`) — the same cache the Users tile reads, with one
+ * shared poll while the server resyncs.
  * Polls never flip `loading`: the table stays on screen (with its skeleton
  * top-rows) and just swaps in fresher people until `isResyncing` is false.
  */
@@ -109,6 +111,8 @@ function useProjectPeople(projectId: string) {
     loading: list.isPending,
     syncing: list.syncing,
     resyncing: list.isResyncing && !list.isError,
+    /** When these people were last pulled from PostHog / Stripe. */
+    lastSyncedAt: list.data?.lastSyncedAt ?? null,
     sync,
   }
 }
@@ -156,7 +160,8 @@ function PersonSkeletonRow() {
 }
 
 export function ProjectPeople({ projectId }: { projectId: string }) {
-  const { people, loading, syncing, resyncing, sync } = useProjectPeople(projectId)
+  const { people, loading, syncing, resyncing, lastSyncedAt, sync } = useProjectPeople(projectId)
+  const syncedAgo = useRelativeAgo(lastSyncedAt)
   // Empty → "Sync people" only when this project has a PostHog / Stripe
   // connection to sync from; otherwise a way to link one.
   const emptyNotice = usePeopleEmptyNotice(projectId, sync, syncing)
@@ -196,6 +201,12 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
             onChange={setQuery}
             placeholder="Search by name or email…"
           />
+
+          <p className="ml-auto min-w-0 truncate text-xs text-subtle">
+            {syncing || resyncing
+              ? 'Updating user list…'
+              : syncedAgo && `User list updated ${syncedAgo}`}
+          </p>
 
           {/* 3-dots menu — the reload/sync action lives here now. */}
           <DropdownMenu>

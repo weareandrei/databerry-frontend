@@ -39,6 +39,8 @@ export interface OverviewChartDataResource {
   chart: OverviewChartResponse | null
   loading: boolean
   error: string | null
+  /** When the shown chart was loaded (ms); null while there is none. */
+  updatedAt: number | null
   refresh: () => void
 }
 
@@ -108,7 +110,7 @@ export function useOverviewChartData(
   }, [refetch])
 
   if (primaryMetric === null) {
-    return { chart: NO_PRIMARY_CHART, loading: false, error: null, refresh }
+    return { chart: NO_PRIMARY_CHART, loading: false, error: null, updatedAt: null, refresh }
   }
 
   return {
@@ -120,6 +122,7 @@ export function useOverviewChartData(
           ? query.error.message
           : 'Failed to load overview'
         : null,
+    updatedAt: query.dataUpdatedAt || null,
     refresh,
   }
 }
