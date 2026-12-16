@@ -43,7 +43,7 @@ function fallbackIcon(sourceKey: string): PhosphorIcon {
   }
 }
 
-function faviconUrl(host: string): string {
+export function faviconUrl(host: string): string {
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`
 }
 
@@ -64,7 +64,7 @@ function isDomainLike(value: string): boolean {
   return /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(value.trim())
 }
 
-function domainForSource(sourceKey: string, label: string): string | null {
+export function domainForSource(sourceKey: string, label: string): string | null {
   return KEY_TO_DOMAIN[sourceKey] ?? (isDomainLike(label) ? label.trim() : null)
 }
 

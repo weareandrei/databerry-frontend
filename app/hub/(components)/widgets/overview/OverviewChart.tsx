@@ -8,6 +8,7 @@ import type { ChartDataPoint, ChartSeries } from '@/components/charts/types'
 import type { OverviewBucket, OverviewChartResponse } from '@/lib/api'
 import { assignChartColors, sourceStyle } from '@/constants/trafficSources'
 import type { OverviewPrimaryMetric, OverviewSecondaryMetric } from '@/types/widget'
+import { escapeHtml, sourceIconHtml } from './sourceIconHtml'
 
 interface OverviewChartProps {
   data: OverviewChartResponse
@@ -27,7 +28,6 @@ interface SourceKeyMeta {
   color: string
   label: string
   outlined?: boolean
-  logo?: string
   mergedFrom?: string[]
 }
 
@@ -35,7 +35,7 @@ function buildSourceKeys(buckets: OverviewBucket[]): {
   sourceKeys: SourceKeyMeta[]
   mergedToOther: string[]
 } {
-  const labelByKey = new Map<string, { label: string; outlined?: boolean; logo?: string }>()
+  const labelByKey = new Map<string, { label: string; outlined?: boolean }>()
   const totalByKey = new Map<string, number>()
 
   for (const b of buckets) {
@@ -45,7 +45,6 @@ function buildSourceKeys(buckets: OverviewBucket[]): {
         labelByKey.set(s.source, {
           label: style.label,
           outlined: style.outlined,
-          logo: style.logo,
         })
       }
       totalByKey.set(s.source, (totalByKey.get(s.source) ?? 0) + s.value)
@@ -61,14 +60,12 @@ function buildSourceKeys(buckets: OverviewBucket[]): {
     const meta = labelByKey.get(key) ?? {
       label: sourceStyle(key).label,
       outlined: sourceStyle(key).outlined,
-      logo: sourceStyle(key).logo,
     }
     const sk: SourceKeyMeta = {
       key,
       color: palette.colorByKey[key]!,
       label: meta.label,
       outlined: meta.outlined,
-      logo: meta.logo,
     }
     if (key === 'other' && mergedSet.size > 0) {
       sk.mergedFrom = palette.mergedToOther
@@ -84,7 +81,7 @@ function panelKeyToChartKey(
   mergedToOther: string[],
   chartSourceKeys: SourceKeyMeta[],
 ): string | null {
-  if (mergedToOther.includes(panelKey) || panelKey === 'unset') return 'other'
+  if (mergedToOther.includes(panelKey)) return 'other'
   if (chartSourceKeys.some(sk => sk.key === panelKey)) return panelKey
   return null
 }
@@ -99,11 +96,9 @@ function segmentValue(
     let sum = 0
     for (const s of bucket.bySource) {
       if (hiddenSourceKeys.has(s.source)) continue
-      if (s.source === 'other' || s.source === 'unset') {
-        sum += s.value
-        continue
-      }
-      if (mergedToOther.includes(s.source)) sum += s.value
+      // Only what has no segment of its own. `unset` ("Other") usually does
+      // have one, so adding it here too would draw those visits twice.
+      if (s.source === 'other' || mergedToOther.includes(s.source)) sum += s.value
     }
     return sum
   }
@@ -217,17 +212,22 @@ function formatSecondaryValue(v: number, m: Exclude<OverviewSecondaryMetric, nul
   }
 }
 
-function sourceSwatchHtml(meta: SourceKeyMeta, size = 10): string {
-  if (meta.logo) {
-    return `<img src="${meta.logo}" alt="" width="${size}" height="${size}" style="border-radius:2px;flex-shrink:0" />`
-  }
-  const border = meta.outlined ? 'border:1px solid #d1d5db;' : ''
-  return `<span style="display:inline-block;width:${size}px;height:${size}px;border-radius:2px;background:${meta.color};flex-shrink:0;${border}"></span>`
+/** The colour of the bar segment this source is drawn in. */
+function segmentColor(source: string, sourceKeys: SourceKeyMeta[]): string {
+  const segment =
+    sourceKeys.find(sk => sk.key === source) ?? sourceKeys.find(sk => sk.key === 'other')
+  return segment?.color ?? '#C6C6C6'
+}
+
+function swatchHtml(color: string): string {
+  return `<span style="width:10px;height:10px;border-radius:3px;background:${color};flex-shrink:0"></span>`
 }
 
 function formatBarTooltipHtml(opts: {
   bucket: OverviewBucket
   sourceKeys: SourceKeyMeta[]
+  /** Bars are split by source, so each source has a colour to point at. */
+  showColors: boolean
   primaryMetric: OverviewPrimaryMetric
   secondaryMetric: OverviewSecondaryMetric
   primaryDisplay: { label: string; isCurrency: boolean } | null
@@ -236,6 +236,7 @@ function formatBarTooltipHtml(opts: {
   const {
     bucket,
     sourceKeys,
+    showColors,
     primaryMetric,
     secondaryMetric,
     primaryDisplay,
@@ -286,17 +287,11 @@ function formatBarTooltipHtml(opts: {
     ? `<ul style="margin:0;padding:8px 12px;list-style:none;display:flex;flex-direction:column;gap:4px">
         ${sourcesSorted
           .map(s => {
-            const meta =
-              sourceKeys.find(sk => sk.key === s.source) ?? {
-                key: s.source,
-                label: s.label ?? s.source,
-                color: sourceStyle(s.source).color,
-                outlined: sourceStyle(s.source).outlined,
-                logo: sourceStyle(s.source).logo,
-              }
+            const { label, logo } = sourceStyle(s.source, s.label, s.color)
             return `<li style="display:flex;align-items:center;gap:8px">
-              ${sourceSwatchHtml(meta, 10)}
-              <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6b7280">${meta.label}</span>
+              ${showColors ? swatchHtml(segmentColor(s.source, sourceKeys)) : ''}
+              ${sourceIconHtml(s.source, label, logo)}
+              <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6b7280">${escapeHtml(label)}</span>
               <span style="font-variant-numeric:tabular-nums;color:#1B1B1B">${s.value.toLocaleString()}</span>
             </li>`
           })
@@ -317,7 +312,7 @@ function formatBarTooltipHtml(opts: {
       ? `<div style="display:flex;justify-content:space-between;gap:24px">
           <div style="display:flex;align-items:center;gap:8px">
             <span style="width:8px;height:8px;border-radius:2px;background:#FF5D78;flex-shrink:0"></span>
-            <span style="font-weight:500;color:#1B1B1B">${secondaryLbl}</span>
+            <span style="font-weight:500;color:#1B1B1B">${escapeHtml(secondaryLbl)}</span>
           </div>
           <span style="font-weight:600;font-variant-numeric:tabular-nums;color:#1B1B1B">${secondaryValue}</span>
         </div>`
@@ -325,13 +320,13 @@ function formatBarTooltipHtml(opts: {
 
   return `<div style="min-width:220px;font-size:12px;color:#1B1B1B;border:1px solid #ECECF0;border-radius:8px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.08);overflow:hidden">
     <div style="padding:8px 12px;border-bottom:1px solid #ECECF0">
-      <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#838385">${bucket.label}</p>
+      <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#838385">${escapeHtml(bucket.label)}</p>
     </div>
     <div style="padding:8px 12px;border-bottom:1px solid #ECECF0;display:flex;flex-direction:column;gap:6px">
       <div style="display:flex;justify-content:space-between;gap:24px">
         <div style="display:flex;align-items:center;gap:8px">
           <span style="width:8px;height:8px;border-radius:2px;background:linear-gradient(to bottom,var(--color-chart-bar-top,#FF5D78),var(--color-chart-bar-bottom,#FF7B5D));flex-shrink:0"></span>
-          <span style="font-weight:500;color:#1B1B1B">${primaryLbl}</span>
+          <span style="font-weight:500;color:#1B1B1B">${escapeHtml(primaryLbl)}</span>
         </div>
         <span style="font-weight:600;font-variant-numeric:tabular-nums;color:#1B1B1B">${primaryValue}</span>
       </div>
@@ -484,6 +479,7 @@ export function OverviewChart({
       return formatBarTooltipHtml({
         bucket: data.buckets[dataIndex]!,
         sourceKeys,
+        showColors: useStackedBars,
         primaryMetric,
         secondaryMetric,
         primaryDisplay,
@@ -497,6 +493,7 @@ export function OverviewChart({
       secondaryDisplay,
       secondaryMetric,
       sourceKeys,
+      useStackedBars,
     ],
   )
 
