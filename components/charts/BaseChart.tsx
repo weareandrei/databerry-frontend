@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import * as echarts from 'echarts/core'
-import { BarChart, FunnelChart as EchartsFunnelChart, LineChart } from 'echarts/charts'
+import { BarChart, LineChart } from 'echarts/charts'
 import {
   AxisPointerComponent,
   GridComponent,
@@ -18,14 +18,13 @@ import { mergeChartOptions } from './chartTheme'
 import type { BaseChartProps } from './types'
 
 // Tree-shaken ECharts: register only what our charts use instead of the
-// full `echarts` bundle. Series in use: bar, line (SimpleChart, MixedChart,
-// OverviewChart, agent-chat renderables) and funnel (FunnelChart). Adding a
+// full `echarts` bundle. Series in use: bar and line (SimpleChart,
+// MixedChart, OverviewChart, agent-chat renderables). Adding a
 // new series type or option component (dataZoom, markArea, title, …)
 // means registering it here too, or ECharts silently skips it.
 echarts.use([
   BarChart,
   LineChart,
-  EchartsFunnelChart,
   GridComponent,
   TooltipComponent,
   AxisPointerComponent,

@@ -1,40 +1,22 @@
 'use client'
 
 /**
- * Funnel card — renders a PostHog `posthog_funnel` view as a
- * horizontal "river" funnel that narrows at each step, going
- * left-to-right. See `HorizontalFunnelChart` below for the shape
- * + label rendering. Light theme; same red→orange→yellow palette
- * as the OverviewChart's bar gradient (thinner = brighter:
- * `#FF4852` at the wide start, `#FFA446` at the narrow end).
+ * Funnel card — a PostHog `posthog_funnel` view.
  *
- * Each step boundary shows two numbers (per the design spec):
- *   - above the shape: absolute count + small step-name caption
- *   - below the shape: % of starting users + drop-off count
- *
- * Display modes (same `config.displayMode` polymorphism every
- * other multi-mode tile uses):
- *   - chart  → `col-span-3 row-span-2` everywhere. 3 cols wide so
- *              the per-step pill labels don't crush on 4-5 step
- *              funnels. Demo height is NOT controlled here (the
- *              demo's parent is a flex-col card, not a grid, so
- *              row-span is inert) — see `HorizontalFunnelChart`'s
- *              `dense` prop for the demo's larger min-height.
- *   - value  → no span (default 1×1) — compact "from → to + %"
- *              tile rendered by `FunnelValueBody` (unchanged).
- * Funnel is expected to render INSIDE a CSS grid (the project
- * body's tile grid). Real dashboard's `<WidgetRenderer>`
- * dispatches through to this card; the demo's `<DemoProjectView>`
- * does the same.
+ * Display modes (`config.displayMode`, like every other multi-mode tile):
+ *   - chart  → the steps, top to bottom (`<FunnelSteps>`). 3 columns × 2 rows.
+ *   - value  → default 1×1 tile with the start → end conversion
+ *              (`FunnelValueBody`).
+ * Rendered inside the project's tile grid, so it owns its own span. In the
+ * demo the parent isn't a grid and the span does nothing.
  */
 
 import { useState } from 'react'
 import { ArrowRight, Sliders } from '@phosphor-icons/react'
-import { FunnelChart } from '@/components/charts'
-import type { FunnelStep } from '@/components/charts/types'
 import { SkeletonRows, SkeletonBlock } from '../(components)/WidgetSkeleton'
 import { BaseWidget } from '../(components)/BaseWidget'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
+import { FunnelSteps, formatShare } from './FunnelSteps'
 import { FetchErrorBadge } from '../live-value/LiveValueWidget'
 import { ReassignConnectionDialog } from '../(components)/ReassignConnectionDialog'
 import { EditFunnelModal } from '../../modals/EditFunnelModal'
@@ -42,13 +24,13 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { ConnectionMissingError, type PosthogFunnelStep } from '@/lib/api'
 import type { ViewResourceError } from '@/lib/hooks/useViewResource'
 import type { Widget } from '@/types/widget'
+import { eventLabel } from '@/lib/eventLabel'
 import { cn } from '@/lib/utils'
 
 // Shared formatter so step counts and drop-off counts are consistent.
 const fmt = new Intl.NumberFormat('en-US')
-// Show one decimal for tiny conversions (`0.4%`, `2.1%`) and integer
-// for everything `≥ 10%` so the column reads cleanly.
-const fmtPct = (v: number) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`
+/** Same fallback as the backend and the funnel editor. */
+const DEFAULT_WINDOW_SECONDS = 60 * 60 * 24 * 7
 
 /**
  * Compact "single value" body for a funnel — used when the view's
@@ -73,7 +55,7 @@ function FunnelValueBody({ steps }: { steps: PosthogFunnelStep[] }) {
     <div className="px-4 pb-5 pt-3">
       <div className="flex items-baseline gap-2">
         <p className="text-3xl font-semibold tabular-nums leading-none text-foreground">
-          {fmtPct(overallPct)}
+          {first.count > 0 ? formatShare(overallPct) : '—'}
         </p>
         <p className="text-sm tabular-nums text-muted-foreground">
           ({fmt.format(last.count)} of {fmt.format(first.count)})
@@ -83,22 +65,13 @@ function FunnelValueBody({ steps }: { steps: PosthogFunnelStep[] }) {
           arrow stays anchored in the middle so the row reads as one
           continuous "first event → last event" expression. */}
       <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span className="truncate" title={first.name}>{first.name}</span>
+        <span className="truncate" title={first.name}>{eventLabel(first.name)}</span>
         <ArrowRight size={11} weight="bold" className="shrink-0" />
-        <span className="truncate" title={last.name}>{last.name}</span>
+        <span className="truncate" title={last.name}>{eventLabel(last.name)}</span>
       </div>
     </div>
   )
 }
-
-function toFunnelSteps(steps: PosthogFunnelStep[]): FunnelStep[] {
-  return steps.map(s => ({
-    name: s.name,
-    value: s.count,
-    conversionFromStart: s.conversionFromStart,
-  }))
-}
-
 
 interface FunnelWidgetProps {
   view: Widget
@@ -160,26 +133,18 @@ export function FunnelWidget({
   // existing funnel rows in the DB don't carry `displayMode`, and the
   // step-by-step bar layout was the only mode this card supported
   // before, so unset rows should keep that look.
-  const displayMode =
-    (view.config as { displayMode?: string } | null)?.displayMode === 'value'
-      ? 'value'
-      : 'chart'
-  const isValueMode = displayMode === 'value' && steps != null && steps.length >= 2
+  const config = view.config as {
+    displayMode?: string
+    conversionWindowSeconds?: number
+    steps?: unknown[]
+  } | null
+  const isValueMode = config?.displayMode === 'value'
+  const tooFewSteps = (
+    <p className="px-4 py-2 text-xs text-muted-foreground text-pretty">
+      A funnel needs at least 2 steps. Choose them in Edit funnel.
+    </p>
+  )
 
-  // Grid span — funnel slots into the same tile grid as ChartWidget
-  // / LiveValueWidget etc., so it owns its own `col-span` / `row-span`:
-  //   - `chart` mode → `col-span-3 row-span-2` in the real
-  //     dashboard, `col-span-3 row-span-3` in the demo (`dense`).
-  //     The demo's tile grid uses `gridAutoRows: 110px`, so
-  //     row-span-3 gives the funnel a ~354 px cell — enough room
-  //     for the wider funnel shape + per-step pill labels without
-  //     squashing. Real dashboard uses row-span-2 per the "no
-  //     change" feedback on that path. Always 3 cols wide so the
-  //     per-step label columns don't crush on 4-5 step funnels.
-  //   - `value` mode → no span (default 1×1) — the compact "from →
-  //     to + percentage" tile slots into the grid alongside other
-  //     single-cell value tiles like Stripe MRR or PostHog
-  //     `daily_counter`.
   const gridSpan = isValueMode
     ? ''
     : `col-span-3 ${dense ? 'row-span-3' : 'row-span-2'}`
@@ -245,14 +210,16 @@ export function FunnelWidget({
                 <div className="px-4 pb-4 pt-2">
                   <FetchErrorBadge message="Couldn't load funnel" />
                 </div>
-              ) : (
-                <FunnelValueBody steps={steps!} />
-              )
+              ) : steps && steps.length < 2 ? (
+                tooFewSteps
+              ) : steps ? (
+                <FunnelValueBody steps={steps} />
+              ) : null
             ) : (
               <>
                 {loading ? (
                   <div className="px-4 py-3">
-                    <SkeletonRows count={4} rowClassName="h-8" />
+                    <SkeletonRows count={config?.steps?.length || 3} rowClassName="h-8" />
                   </div>
                 ) : needsReattach ? (
                   <div className="px-4 py-2">
@@ -273,12 +240,13 @@ export function FunnelWidget({
                     <FetchErrorBadge message="Couldn't load funnel" />
                   </div>
                 ) : steps && steps.length < 2 ? (
-                  <p className="px-4 py-2 text-xs text-muted-foreground">
-                    Funnel needs at least 2 steps. Edit the view to configure.
-                  </p>
+                  tooFewSteps
                 ) : steps ? (
-                  <div className="flex-1 min-h-0 px-2 pb-3">
-                    <FunnelChart steps={toFunnelSteps(steps)} dense={dense} />
+                  <div className="min-h-0 flex-1 px-4 pb-4 pt-2.5">
+                    <FunnelSteps
+                      steps={steps}
+                      windowSeconds={config?.conversionWindowSeconds ?? DEFAULT_WINDOW_SECONDS}
+                    />
                   </div>
                 ) : null}
               </>

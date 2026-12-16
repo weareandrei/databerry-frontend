@@ -18,8 +18,6 @@ export const CHART_THEME = {
   fontFamily: 'var(--font-inter), Inter, system-ui, sans-serif',
 } as const
 
-export const FUNNEL_LAYER_COLORS = ['#FF4852', '#FC5327', '#FFA446'] as const
-
 /** Hover emphasis for `MixedChart` — dims everything except the hovered segment. */
 export const MIXED_CHART_EMPHASIS = {
   focus: 'self' as const,

@@ -3,14 +3,11 @@ export type { ECharts, EChartsOption } from './BaseChart'
 
 export { SimpleChart } from './SimpleChart'
 export { MixedChart } from './MixedChart'
-export { FunnelChart } from './FunnelChart'
 export { MiniMixedChart } from './MiniMixedChart'
-export type { FunnelChartProps } from './FunnelChart'
 
 export {
   CHART_COLORS,
   CHART_THEME,
-  FUNNEL_LAYER_COLORS,
   brandBarGradient,
 } from './chartTheme'
 
@@ -24,7 +21,6 @@ export type {
   ChartDataPoint,
   ChartPoint,
   ChartSeries,
-  FunnelStep,
   MixedChartProps,
   SimpleChartProps,
 } from './types'

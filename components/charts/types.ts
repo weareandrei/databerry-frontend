@@ -5,12 +5,6 @@ export interface ChartPoint {
   value: number
 }
 
-export interface FunnelStep {
-  name: string
-  value: number
-  conversionFromStart?: number
-}
-
 export type ChartDataPoint =
   | number
   | null
