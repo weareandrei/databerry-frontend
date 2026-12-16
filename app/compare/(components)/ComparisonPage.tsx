@@ -256,9 +256,6 @@ export const ComparisonPage = ({ data }: { data: Comparison }) => {
           </section>
         </main>
 
-        {/* Blend the white panel down into the orange footer. */}
-        <div className="h-16 bg-gradient-to-b from-white to-transparent" />
-
         <Footer />
       </div>
     </>

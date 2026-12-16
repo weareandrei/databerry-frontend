@@ -105,6 +105,8 @@ export const plansQueryOptions = queryOptions({
       )
       .order('display_order', { ascending: true })
       .abortSignal(signal)
+    // Cancelled because the page moved on before it finished — not a failure.
+    signal.throwIfAborted()
     if (error) {
       // Don't toast — the picker renders its own inline error state. Log
       // so a Supabase outage / RLS misconfig still shows up in console.

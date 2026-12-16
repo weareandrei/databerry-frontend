@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Landing-page contact form. Submits via `POST /contact` to the
+ * Contact block at the top of the footer. Submits via `POST /contact` to the
  * NestJS backend, which uses Resend (server-side) to forward the
  * message to `team@heavenmade.org` with the visitor's email set as
  * the Reply-To header — so a single "Reply" in the receiving inbox
@@ -18,13 +18,18 @@
  *   - Length validation on both client + server; client provides
  *     fast feedback, server is the source of truth.
  *
- * Visual conventions match the rest of the landing page (eyebrow +
- * Bricolage heading + reveal-on-scroll). Sits below the FAQ section
- * with a `pt-0` so the spacing reads as one connected support block.
+ * Sits on the orange canvas, so it uses the hero's colours: white
+ * heading, black text, black button, white fields.
  */
 
 import { useState, type FormEvent } from 'react'
-import { PaperPlaneTilt } from '@phosphor-icons/react'
+import {
+  CheckCircle,
+  EnvelopeSimple,
+  PaperPlaneTilt,
+  WarningCircle,
+  XLogo,
+} from '@phosphor-icons/react'
 import { RevealOnScroll } from '@/app/(components)/RevealOnScroll'
 import { CtaButton } from '@/components/ui/CtaButton'
 import { EVENT, trackEvent } from '@/lib/posthog'
@@ -44,10 +49,16 @@ type Status =
   | { kind: 'sent' }
   | { kind: 'error'; message: string }
 
-export default function Contact() {
+const FIELD =
+  'w-full rounded-xl bg-white px-4 py-3 text-base text-foreground caret-secondary placeholder:text-black/55 outline-none ring-0 ring-black/25 transition-shadow duration-150 ease-out focus:ring-4 disabled:opacity-70 md:text-sm'
+const LABEL = 'mb-1.5 block text-sm font-medium text-black'
+const DIRECT_LINK =
+  'inline-flex items-center gap-2 py-1 font-medium text-black underline-offset-4 hover:underline'
+
+export function Contact() {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
-  const [website, setWebsite] = useState('')  // honeypot — see render
+  const [website, setWebsite] = useState('') // honeypot — see render
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -98,8 +109,7 @@ export default function Contact() {
         setStatus({
           kind: 'error',
           message:
-            detail ??
-            `Couldn't send your message. Try again or email ${CONTACT_EMAIL} directly.`,
+            detail ?? `Couldn't send your message. Try again or email ${CONTACT_EMAIL} directly.`,
         })
         return
       }
@@ -127,39 +137,55 @@ export default function Contact() {
     }
   }
 
+  const trackDirectLink = (section: 'contact' | 'creator', label: string, url: string) =>
+    trackEvent(EVENT.LANDING_FOOTER_LINK_CLICKED, { section, label, url })
+
+  const submitting = status.kind === 'submitting'
+
   return (
-    // `pt-0` deliberately — FAQ above already provides ample top padding,
-    // and the two sections read better as one cohesive support block
-    // than as two with a big white gap between them.
-    <section id="contact" className="relative px-[10vw] py-42 pt-0 bg-white">
-      <div className="flex flex-col items-center text-center max-w-3xl mx-auto">
-        <RevealOnScroll delay={0.05} y={16}>
-          <h2
-            className="mt-3 text-4xl md:text-5xl font-semibold tracking-tight text-foreground"
-            style={{ fontFamily: 'var(--font-bricolage)' }}
-          >
-            Contact us
-          </h2>
-        </RevealOnScroll>
-
-        <RevealOnScroll delay={0.1} y={16}>
-          <p className="mt-5 text-base leading-relaxed text-muted-foreground max-w-xl">
-            We read every message. Drop your email and what&apos;s on your mind
-            — we&apos;ll get back to you within 48&nbsp;hours.
-          </p>
-        </RevealOnScroll>
-      </div>
-
-      <RevealOnScroll delay={0.15} y={20}>
-        <form
-          onSubmit={handleSubmit}
-          className="mt-12 max-w-xl mx-auto flex flex-col gap-4"
+    <section
+      id="contact"
+      aria-labelledby="contact-heading"
+      className="grid gap-10 lg:grid-cols-2 lg:gap-20"
+    >
+      <RevealOnScroll y={16}>
+        <h2
+          id="contact-heading"
+          className="text-4xl font-semibold tracking-tight text-white md:text-5xl"
+          style={{ fontFamily: 'var(--font-bricolage)' }}
         >
+          Contact us
+        </h2>
+        <p className="mt-5 max-w-md text-base leading-relaxed text-black text-pretty">
+          We read every message. Drop your email and what&apos;s on your mind, and we&apos;ll get
+          back to you within 48&nbsp;hours.
+        </p>
+        <div className="mt-6 flex flex-col items-start gap-1 text-sm">
+          <a
+            href={`mailto:${CONTACT_EMAIL}`}
+            onClick={() => trackDirectLink('contact', CONTACT_EMAIL, `mailto:${CONTACT_EMAIL}`)}
+            className={DIRECT_LINK}
+          >
+            <EnvelopeSimple size={16} weight="bold" aria-hidden />
+            {CONTACT_EMAIL}
+          </a>
+          <a
+            href="https://x.com/xdrewmiko"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackDirectLink('creator', '@xdrewmiko', 'https://x.com/xdrewmiko')}
+            className={DIRECT_LINK}
+          >
+            <XLogo size={16} weight="bold" aria-hidden />
+            @xdrewmiko
+          </a>
+        </div>
+      </RevealOnScroll>
+
+      <RevealOnScroll delay={0.08} y={16}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
-            <label
-              htmlFor="contact-email"
-              className="block text-sm font-medium text-muted-foreground mb-1.5"
-            >
+            <label htmlFor="contact-email" className={LABEL}>
               Your email
             </label>
             <input
@@ -170,43 +196,33 @@ export default function Contact() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="you@company.com"
-              disabled={status.kind === 'submitting'}
-              className="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-foreground placeholder:text-subtle focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20 transition-shadow disabled:opacity-60"
+              disabled={submitting}
+              className={FIELD}
             />
           </div>
 
           <div>
-            <label
-              htmlFor="contact-message"
-              className="block text-sm font-medium text-muted-foreground mb-1.5"
-            >
+            <label htmlFor="contact-message" className={LABEL}>
               Message
             </label>
             <textarea
               id="contact-message"
               required
-              rows={5}
+              rows={4}
               value={message}
               onChange={e => setMessage(e.target.value)}
               placeholder="What would you like to ask or tell us?"
-              disabled={status.kind === 'submitting'}
-              className="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-foreground placeholder:text-subtle focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20 transition-shadow resize-none disabled:opacity-60"
+              disabled={submitting}
+              className={`${FIELD} block resize-none`}
             />
           </div>
 
           {/*
-            Honeypot — visually hidden via classes that defeat the
-            usual ways a screen-readered user could land on it (we
-            also `aria-hidden + tabIndex={-1}` so assistive tech and
-            keyboard nav skip it). Bots that read the DOM and
-            auto-fill every input get caught here. The field name
-            is intentionally generic ("website") so a bot has no
-            reason to skip it.
+            Honeypot — hidden from sight, assistive tech and keyboard
+            alike, so only bots that auto-fill every input in the DOM
+            get caught here. The name is deliberately generic.
           */}
-          <div
-            aria-hidden
-            className="absolute left-[-9999px] w-px h-px overflow-hidden"
-          >
+          <div aria-hidden className="absolute left-[-9999px] h-px w-px overflow-hidden">
             <label htmlFor="contact-website">Website (leave blank)</label>
             <input
               id="contact-website"
@@ -218,36 +234,36 @@ export default function Contact() {
             />
           </div>
 
-          {status.kind === 'error' && (
-            <p className="text-sm text-red-500" role="alert">
-              {status.message}
-            </p>
+          {status.kind === 'error' && <FormNotice tone="error">{status.message}</FormNotice>}
+          {status.kind === 'sent' && (
+            <FormNotice tone="success">Got it! We&apos;ll reply within 48 hours.</FormNotice>
           )}
 
           <CtaButton
             type="submit"
-            tone="brand"
-            disabled={status.kind === 'submitting'}
+            disabled={submitting}
             fullWidth
-            icon={
-              status.kind === 'submitting' ? null : <PaperPlaneTilt size={18} weight="bold" />
-            }
-            className="mt-2"
+            icon={submitting ? null : <PaperPlaneTilt size={18} weight="bold" />}
+            className="mt-1"
           >
-            {status.kind === 'submitting' ? 'Sending…' : 'Send message'}
+            {submitting ? 'Sending…' : 'Send message'}
           </CtaButton>
-
-          {status.kind === 'sent' && (
-            <p
-              className="text-sm text-center mt-2 text-emerald-600"
-              role="status"
-            >
-              Got it — we&apos;ll reply within 48 hours. Want to add more?
-              Send another message above.
-            </p>
-          )}
         </form>
       </RevealOnScroll>
     </section>
+  )
+}
+
+/** Result of a submit. On white, because red or green text can't be read on orange. */
+function FormNotice({ tone, children }: { tone: 'error' | 'success'; children: React.ReactNode }) {
+  const Icon = tone === 'error' ? WarningCircle : CheckCircle
+  return (
+    <p
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={`flex items-start gap-2 rounded-xl bg-white px-4 py-3 text-sm font-medium transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0 ${tone === 'error' ? 'text-red-700' : 'text-emerald-700'}`}
+    >
+      <Icon size={18} weight="bold" className="mt-px shrink-0" aria-hidden />
+      {children}
+    </p>
   )
 }

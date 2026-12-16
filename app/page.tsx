@@ -10,7 +10,6 @@ import MergedUsersSection from '@/app/(sections)/MergedUsersSection'
 import TimelineSection from '@/app/(sections)/TimelineSection'
 import Pricing from '@/app/(sections)/Pricing'
 import FAQ from '@/app/(sections)/FAQ'
-import Contact from '@/app/(sections)/Contact'
 import { Footer } from '@/app/(sections)/Footer'
 import { LoadingScreen } from '@/app/(components)/LoadingScreen'
 import { DATABERRY_LOGO_URL } from '@/constants/brand'
@@ -103,7 +102,6 @@ const LandingPage = () => {
       <AgentModeSection />
       <Pricing />
       <FAQ />
-      <Contact />
       <Footer />
     </main>
   )

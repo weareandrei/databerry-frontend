@@ -101,22 +101,28 @@ function FoundersJoinedBadge() {
     if (!base) return
 
     let cancelled = false
-    void fetch(`${base}/founders-joined`)
-      .then(async res => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    // Keeps trying (2s, 4s, 8s… up to 30s apart): the badge shows a loading
+    // bar until the number is here, so something must really be loading.
+    const load = async (attempt: number) => {
+      try {
+        const res = await fetch(`${base}/founders-joined`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json() as Promise<{ count: number }>
-      })
-      .then(data => {
-        if (!cancelled && typeof data.count === 'number') {
-          setCount(data.count)
+        const data = (await res.json()) as { count?: unknown }
+        if (typeof data.count !== 'number') throw new Error('No count')
+        if (!cancelled) setCount(data.count)
+      } catch {
+        if (!cancelled) {
+          timer = setTimeout(() => void load(attempt + 1), Math.min(30_000, 2000 * 2 ** attempt))
         }
-      })
-      .catch(() => {
-        // Leave the ellipsis in place on failure.
-      })
+      }
+    }
+    void load(0)
 
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
   }, [])
 
@@ -196,13 +202,43 @@ function FoundersJoinedBadge() {
               className="bg-green-500 relative z-10 h-1.5 w-1.5 rounded-full"
             />
           </span>
-          <span className="tabular-nums">
-            {count == null ? '…' : count}
-          </span>
+          {count == null ? (
+            // Loading bar — the dashboard's, in white for the orange hero.
+            <span aria-hidden className="h-[1em] w-7 animate-pulse rounded bg-white/60 blur-[1.5px]" />
+          ) : (
+            <span className="tabular-nums transition-[opacity,filter] duration-300 ease-out starting:opacity-0 starting:blur-[4px]">
+              {count}
+            </span>
+          )}
           <span>founders joined this month</span>
         </span>
       </div>
     </motion.div>
+  )
+}
+
+/**
+ * The white haze pinned to the bottom of the screen. Steps aside once the
+ * footer is in view — there it would wash out the page's last lines.
+ */
+const BottomFade = () => {
+  const [hidden, setHidden] = useState(false)
+
+  useEffect(() => {
+    const footer = document.querySelector('footer')
+    if (!footer) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setHidden(entry!.isIntersecting),
+      { rootMargin: '0px 0px -25% 0px' },
+    )
+    observer.observe(footer)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div
+      className={`pointer-events-none fixed bottom-0 left-0 right-0 h-[15vh] z-20 bg-gradient-to-t from-white to-transparent transition-opacity duration-300 ease-out ${hidden ? 'opacity-0' : ''}`}
+    />
   )
 }
 
@@ -211,8 +247,7 @@ export const Hero = () => {
     <section data-canvas-window className="relative w-full md:h-screen">
       <CanvasBackground />
 
-      {/* Bottom fade to white */}
-      <div className="pointer-events-none fixed bottom-0 left-0 right-0 h-[15vh] z-20 bg-gradient-to-t from-white to-transparent" />
+      <BottomFade />
 
       {/* Content */}
       <div className="relative md:absolute md:inset-0 z-10 flex flex-col justify-center items-center text-center px-6 pt-28 pb-12 md:pt-20 md:pb-0">
