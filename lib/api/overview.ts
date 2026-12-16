@@ -111,6 +111,40 @@ export interface OverviewPagesResponse extends OverviewProviderHealth {
   provider: 'google_analytics' | 'posthog' | null
 }
 
+export interface OverviewCampaign {
+  key: string
+  name: string
+  /** Money is in major units (12.34). `null` = not available for this row. */
+  spend: number | null
+  clicks: number | null
+  visitors: number | null
+  customers: number | null
+  revenue: number | null
+}
+
+interface CampaignSource {
+  connectionId: string | null
+  /** `restricted` (spend only) = the Google account may not see cost data. */
+  status: ConnectionStatus | 'not_connected' | 'restricted'
+}
+
+export interface OverviewCampaignsResponse {
+  campaigns: OverviewCampaign[]
+  /** `adRevenue` = revenue of the campaigns that have a spend. */
+  totals: { spend: number | null; revenue: number | null; adRevenue: number | null }
+  /** Payers who came some other way. */
+  noCampaign: { customers: number; revenue: number } | null
+  /** Payers whose visit we couldn't find, so their campaign is unknown. */
+  unlinked: { customers: number; revenue: number } | null
+  spendCurrency: string | null
+  revenueCurrency: string | null
+  sources: {
+    spend: CampaignSource
+    visitors: CampaignSource & { provider: 'google_analytics' | 'posthog' | null }
+    revenue: CampaignSource
+  }
+}
+
 export const PROJECT_OVERVIEW = {
   getWorkspaceTotals: (dateFrom: string, dateTo: string) => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -170,6 +204,14 @@ export const PROJECT_OVERVIEW = {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
     return apiFetch<OverviewPagesResponse>(
       `/project-overview/pages?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&limit=${limit}&tz=${encodeURIComponent(tz)}`,
+    )
+  },
+
+  /** Ad spend, visitors and revenue per campaign. */
+  getCampaigns: (projectId: string, dateFrom: string, dateTo: string) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    return apiFetch<OverviewCampaignsResponse>(
+      `/project-overview/campaigns?projectId=${projectId}&dateFrom=${dateFrom}&dateTo=${dateTo}&tz=${encodeURIComponent(tz)}`,
     )
   },
 

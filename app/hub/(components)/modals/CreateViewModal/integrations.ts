@@ -86,8 +86,9 @@ export function viewOptionsForIntegration(integration: string): ViewOption[] {
       //       composite branch)
       //   [2] custom_chart          → standalone chart, no sources
       //   [3] project_users         → cross-platform users list
-      // We expose [0], [2] AND [3] but skip [1].
-      return [COMPOSITE_VIEW_OPTIONS[0], COMPOSITE_VIEW_OPTIONS[2], COMPOSITE_VIEW_OPTIONS[3]]
+      //   [4] project_campaigns     → spend, visitors and revenue per campaign
+      // We expose everything but [1].
+      return COMPOSITE_VIEW_OPTIONS.filter(o => o.type !== 'project_overview_sources')
     default:
       return []
   }

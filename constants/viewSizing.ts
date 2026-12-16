@@ -66,6 +66,8 @@ const VIEW_SIZING: Record<string, CellSpan> = {
   // Cross-platform users list — same footprint as the PostHog users
   // list and other list tiles (3 wide, 2 tall).
   project_users:            { cols: 3,      rows: 2 },
+  // Campaigns table — six columns, so one cell wider than the lists.
+  project_campaigns:        { cols: 4,      rows: 2 },
 
   // ── PostHog ──────────────────────────────────────────────────────────
   daily_counter:    { cols: 1, rows: 1 },   // value-mode default (chart → 3×2)

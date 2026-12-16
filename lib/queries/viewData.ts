@@ -31,6 +31,8 @@ export const viewDataKeys = {
     tab: 'sources' | 'countries' | 'pages',
     params: { projectId: string; dateFrom: string; dateTo: string },
   ) => ['view-data', 'overview-tab', tab, params] as const,
+  campaigns: (params: { projectId: string; dateFrom: string; dateTo: string }) =>
+    ['view-data', 'campaigns', params] as const,
   connectionSeries: (params: {
     metricKey: string
     dateFrom: string

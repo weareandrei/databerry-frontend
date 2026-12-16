@@ -33,6 +33,7 @@ import { SortableTile } from '@/app/hub/(components)/widgets/(components)/dnd/So
 import { OverviewChartWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewChartWidgetConnected'
 import { OverviewSourcesWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewSourcesWidgetConnected'
 import { WidgetTileBoundary } from '@/app/hub/(components)/widgets/(components)/WidgetTileBoundary'
+import { ProjectCampaignsWidget } from '@/app/hub/(components)/widgets/campaigns/ProjectCampaignsWidget'
 import { ProjectUsersWidget } from '@/app/hub/(components)/widgets/users/ProjectUsersWidget'
 import {
   WidePosthogWidgetRenderer,
@@ -170,6 +171,17 @@ export function WidgetsGrid({
       return (
         <ProjectUsersWidget
           view={view}
+          onUntrack={handleUntrack}
+          onPin={handlePin}
+        />
+      )
+    }
+    if (view.type === 'project_campaigns') {
+      return (
+        <ProjectCampaignsWidget
+          view={view}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
           onUntrack={handleUntrack}
           onPin={handlePin}
         />

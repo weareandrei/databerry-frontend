@@ -108,6 +108,14 @@ export const COMPOSITE_VIEW_OPTIONS: ViewOption[] = [
     kind: 'list',
     modes: ['list'],
   },
+  {
+    // Joins GA (ad spend), PostHog (visitors) and Stripe (payments). Index [4].
+    type: 'project_campaigns',
+    name: 'Campaigns',
+    desc: 'What each ad campaign cost, who it brought and how much they paid',
+    kind: 'list',
+    modes: ['list'],
+  },
 ]
 
 // PostHog view types — funnel/retention/users join the existing dynamic

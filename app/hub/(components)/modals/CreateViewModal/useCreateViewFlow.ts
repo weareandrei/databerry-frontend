@@ -241,6 +241,16 @@ export function useCreateViewFlow() {
       config: {},
     })
 
+  /** "General → Campaigns" — spend, visitors and revenue per campaign. */
+  const createProjectCampaigns = () =>
+    createView({
+      connectionId: null,
+      connectionType: 'composite',
+      type: 'project_campaigns',
+      name: COMPOSITE_VIEW_OPTIONS[4].name,
+      config: {},
+    })
+
   // ── Click flow per ViewPickerBar ─────────────────────────────────────────
 
   const handlePickViewOption = async (integration: string, option: ViewOption) => {
@@ -254,6 +264,8 @@ export function useCreateViewFlow() {
         createCustomChart()
       } else if (option.type === 'project_users') {
         createProjectUsers()
+      } else if (option.type === 'project_campaigns') {
+        createProjectCampaigns()
       }
       return
     }

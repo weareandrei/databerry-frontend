@@ -72,6 +72,8 @@ export type {
   OverviewCountriesResponse,
   OverviewPage,
   OverviewPagesResponse,
+  OverviewCampaign,
+  OverviewCampaignsResponse,
   OverviewProviderHealth,
 } from './overview'
 

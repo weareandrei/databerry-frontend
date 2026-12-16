@@ -9,6 +9,8 @@ import { getHomeProjectSections } from '@/app/hub/home/(components)/homeProjectS
 import { projectDisplayLabel } from '@/app/hub/project/(components)/projectViewUtils'
 import { OverviewChartWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewChartWidgetConnected'
 import { OverviewSourcesWidgetConnected } from '@/app/hub/(components)/widgets/overview/OverviewSourcesWidgetConnected'
+import { ProjectCampaignsWidget } from '@/app/hub/(components)/widgets/campaigns/ProjectCampaignsWidget'
+import { ProjectUsersWidget } from '@/app/hub/(components)/widgets/users/ProjectUsersWidget'
 import { WidgetTileBoundary } from '@/app/hub/(components)/widgets/(components)/WidgetTileBoundary'
 import {
   WidePosthogWidgetRenderer,
@@ -167,7 +169,11 @@ function partitionPins(pins: Widget[]): PinPartition {
 }
 
 function pinnedTileWrapperClass(view: Widget, stackTiles: boolean): string {
-  if (stackTiles) return ''
+  // Stacked tiles size to their content, but these two are long lists that
+  // scroll inside the tile — give them their usual two-row height.
+  if (stackTiles) {
+    return view.type === 'project_users' || view.type === 'project_campaigns' ? 'h-[304px]' : ''
+  }
   const displayMode = (view.config as { displayMode?: string } | null)?.displayMode
   return cellSpanClasses(getViewSizing(view.type, displayMode))
 }
@@ -285,17 +291,29 @@ export function PinnedWidgetsGrid({
           {regular.map(pin => (
             <div key={pin.id} className={pinnedTileWrapperClass(pin, stackTiles)}>
               <WidgetTileBoundary resetKeys={[pin.id, dateFrom, dateTo]}>
-                <WidgetRenderer
-                  view={pin}
-                  isRange={isRange}
-                  dateFrom={dateFrom}
-                  dateTo={dateTo}
-                  mode={mode}
-                  tz={tz}
-                  onPin={unpinView}
-                  onConnectionAssigned={onConnectionAssigned}
-                  forcePinned
-                />
+                {pin.type === 'project_campaigns' ? (
+                  <ProjectCampaignsWidget
+                    view={pin}
+                    dateFrom={dateFrom}
+                    dateTo={dateTo}
+                    onPin={unpinView}
+                    isPinned
+                  />
+                ) : pin.type === 'project_users' ? (
+                  <ProjectUsersWidget view={pin} onPin={unpinView} isPinned />
+                ) : (
+                  <WidgetRenderer
+                    view={pin}
+                    isRange={isRange}
+                    dateFrom={dateFrom}
+                    dateTo={dateTo}
+                    mode={mode}
+                    tz={tz}
+                    onPin={unpinView}
+                    onConnectionAssigned={onConnectionAssigned}
+                    forcePinned
+                  />
+                )}
               </WidgetTileBoundary>
             </div>
           ))}
