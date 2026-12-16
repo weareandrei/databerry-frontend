@@ -36,6 +36,8 @@ import {
 import type { PersonRow } from '@/lib/api'
 import { useRelativeAgo } from '@/hooks/useRelativeAgo'
 import { usePeopleList, useSyncPeople } from '@/lib/queries/people'
+import { sourceStyle } from '@/constants/trafficSources'
+import { cn } from '@/lib/utils'
 import { CountryFlag } from '@/components/CountryFlag'
 import { SearchBar } from '@/components/SearchBar'
 import { PersonEventsSheet } from './PersonEventsSheet'
@@ -126,6 +128,9 @@ const COL_HEAD =
   'sticky top-0 z-10 bg-white border-b border-stroke px-3 py-2 text-left text-xs font-medium text-subtle whitespace-nowrap'
 const CELL = 'px-3 py-2.5 align-middle whitespace-nowrap'
 
+/** Longest list shown in full; anything longer scrolls (8 rows ≈ 460px). */
+const MAX_UNSCROLLED_ROWS = 7
+
 /** Skeleton placeholder rows shown at the top while a resync is incoming. */
 const RESYNC_SKELETON_ROWS = 2
 
@@ -190,9 +195,10 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
 
   const visible = filtered.slice(0, visibleCount)
   const remaining = filtered.length - visible.length
+  const scrolls = visible.length + (resyncing ? RESYNC_SKELETON_ROWS : 0) > MAX_UNSCROLLED_ROWS
 
   return (
-    <div>
+    <div className="flex h-full flex-col">
       {/* Search + menu only once there's something to search or refresh. */}
       {!isEmpty && (
         <div className="flex items-center justify-between gap-3 mb-4">
@@ -254,9 +260,10 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
           No people match &ldquo;{query.trim()}&rdquo;.
         </p>
       ) : (
-        // Height-capped scroll container: the body scrolls inside it
-        // and you scroll down to reach "Load more" at the bottom.
-        <div className="max-h-[460px] overflow-auto">
+        // A long list scrolls inside the card: 460px tall, or more when the
+        // card beside it is taller, so it never stops short of the bottom.
+        // "Load more" is at the end of the scroll.
+        <div className={cn('overflow-auto', scrolls && 'min-h-0 flex-[1_0_460px]')}>
           <table className="w-full text-sm">
             <thead>
               <tr>
@@ -319,6 +326,7 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
                         <SourceIcon
                           sourceKey={p.initialSource}
                           label={p.initialSource}
+                          logo={sourceStyle(p.initialSource).logo}
                           size={18}
                         />
                         {sourceLabel(p.initialSource)}

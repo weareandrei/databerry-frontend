@@ -6,8 +6,9 @@
  * project's Google Analytics connection). Looks like the overview's Sources
  * list and sits beside the People table, about as wide as Sources.
  *
- * Meant to be checkable: it names the site and the dates, shows Google's own
- * totals, says what's missing from the list, and links to the same report.
+ * Meant to be checkable: it shows Google's own totals and links to the same
+ * report. The site, the dates and what's missing from the list sit behind the
+ * "i", for whoever wonders why the rows don't add up.
  *
  * Every state other than "here are the searches" explains its fix, since
  * each one is a different thing to do (connect Google, reconnect it, add
@@ -30,6 +31,7 @@ import {
   useElementWidth,
 } from '@/app/hub/(components)/widgets/(components)/BarList'
 import { PALETTE as PAGE_PALETTE } from '@/app/hub/(components)/widgets/overview/OverviewPagesPanel'
+import { InfoHint } from '@/components/ui/info-hint'
 import { SkeletonRows } from '@/app/hub/(components)/widgets/(components)/WidgetSkeleton'
 import {
   AnalyticsNotice,
@@ -54,8 +56,18 @@ export function SearchesWidget({
     <ViewWrapper id="project-searches" className="min-w-0">
       <section className="h-full rounded-2xl border border-stroke bg-white p-5 shadow-card">
         <header className="mb-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-sm font-semibold text-foreground">Google searches</h2>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold text-foreground">Google searches</h2>
+              <InfoHint label="About these numbers">
+                <p>
+                  Searches where{' '}
+                  {siteUrl ? siteLabel(siteUrl, data?.websiteHost ?? null) : 'your site'} showed up
+                  in Google, {formatIsoDateRange(from, to)}.
+                </p>
+                {data?.status === 'ok' && <SearchesFootnotes data={data} />}
+              </InfoHint>
+            </div>
             {siteUrl && (
               <a
                 href={searchConsoleUrl(siteUrl, from, to)}
@@ -69,10 +81,6 @@ export function SearchesWidget({
               </a>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground text-pretty">
-            Where {siteUrl ? siteLabel(siteUrl, data?.websiteHost ?? null) : 'your site'} showed up,{' '}
-            {formatIsoDateRange(from, to)}
-          </p>
         </header>
 
         {isPending ? (
@@ -100,7 +108,7 @@ export function SearchesWidget({
 }
 
 function SearchResults({ data }: { data: TopSearchesResponse }) {
-  const { rows, totals, hidden, queryCount } = data
+  const { rows, totals } = data
   const [listRef, listWidth] = useElementWidth<HTMLUListElement>()
   const barCounts = useMemo(
     () =>
@@ -136,6 +144,12 @@ function SearchResults({ data }: { data: TopSearchesResponse }) {
         </p>
       )}
 
+      {rows.length === 0 && (
+        <p className="text-xs text-muted-foreground text-pretty">
+          Each search was too rare for Google to name.
+        </p>
+      )}
+
       {rows.length > 0 && (
         <>
           <div className="flex justify-between px-3 text-xs text-muted-foreground" aria-hidden>
@@ -163,26 +177,32 @@ function SearchResults({ data }: { data: TopSearchesResponse }) {
           onNext={() => setPage(Math.min(totalPages, currentPage + 1))}
         />
       )}
-
-      <div className="space-y-1 text-xs text-muted-foreground text-pretty">
-        {hidden && hidden.impressions > 0 && (
-          <p>
-            Not listed: {hidden.impressions.toLocaleString()} times shown
-            {hidden.clicks > 0 &&
-              ` and ${hidden.clicks.toLocaleString()} ${hidden.clicks === 1 ? 'click' : 'clicks'}`}
-            , from searches too rare for Google to name.
-          </p>
-        )}
-        {queryCount > rows.length && (
-          <p>
-            Top {rows.length} of {queryCount.toLocaleString()} searches.
-          </p>
-        )}
-        {totals?.incompleteFrom && (
-          <p>Google is still counting from {formatDay(totals.incompleteFrom)}.</p>
-        )}
-      </div>
     </div>
+  )
+}
+
+/** Why the rows don't add up to the totals, and which days can still change. */
+function SearchesFootnotes({ data }: { data: TopSearchesResponse }) {
+  const { rows, totals, hidden, queryCount } = data
+  return (
+    <>
+      {hidden && hidden.impressions > 0 && (
+        <p>
+          Not listed: {hidden.impressions.toLocaleString()} times shown
+          {hidden.clicks > 0 &&
+            ` and ${hidden.clicks.toLocaleString()} ${hidden.clicks === 1 ? 'click' : 'clicks'}`}
+          , from searches too rare for Google to name.
+        </p>
+      )}
+      {queryCount > rows.length && (
+        <p>
+          Top {rows.length} of {queryCount.toLocaleString()} searches.
+        </p>
+      )}
+      {totals?.incompleteFrom && (
+        <p>Google is still counting from {formatDay(totals.incompleteFrom)}.</p>
+      )}
+    </>
   )
 }
 
