@@ -1,15 +1,16 @@
 'use client'
 
 /**
- * Funnel steps, top to bottom: one row per step with how many people got
- * there, what share of the starters that is, and how many were lost since
- * the step before.
+ * The funnel: one column per step, left to right, with a shape running
+ * through them that narrows where people leave.
  *
- * The bar is the number: its width IS the share of people from step 1, so a
- * step nobody reached has no bar. Text sits on the row, not inside the bar,
- * so it reads at any size.
+ * The shape is drawn to scale. Inside a step it is flat and its height IS the
+ * share of people from step 1; it only slopes on the way to the next step. A
+ * step nobody reached has no shape at all. Numbers sit above it, never on it,
+ * so they read at any size.
  */
 
+import { useId } from 'react'
 import type { PosthogFunnelStep } from '@/lib/api'
 import { eventLabel } from '@/lib/eventLabel'
 import { cn } from '@/lib/utils'
@@ -33,8 +34,37 @@ function formatWindow(seconds: number): string {
   return `${Math.round(hours / 24)} days`
 }
 
-const ROW =
-  'grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] items-center @md:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5rem]'
+/** One step's width in the drawing; its height is 100. */
+const STEP = 100
+/** Where, inside a step, the shape starts sloping towards the next one. */
+const SLOPE_FROM = 55
+/** Thinnest the shape gets while anyone is left: 1 in 5,000 is not nobody. */
+const MIN_HEIGHT = 2
+
+/** Outline of the funnel: along the top edge, then back along the bottom. */
+function funnelPath(shares: number[]): string {
+  const half = shares.map(s => (s > 0 ? Math.max(MIN_HEIGHT, Math.min(1, s) * 100) / 2 : 0))
+  const last = half.length - 1
+  const top = (i: number) => 50 - half[i]
+  const bottom = (i: number) => 50 + half[i]
+  const slope = (i: number) => {
+    const from = i * STEP + SLOPE_FROM
+    const to = (i + 1) * STEP
+    return { from, to, mid: (from + to) / 2 }
+  }
+
+  let d = `M0 ${top(0)}`
+  for (let i = 0; i < last; i++) {
+    const { from, to, mid } = slope(i)
+    d += ` H${from} C${mid} ${top(i)} ${mid} ${top(i + 1)} ${to} ${top(i + 1)}`
+  }
+  d += ` H${(last + 1) * STEP} V${bottom(last)}`
+  for (let i = last - 1; i >= 0; i--) {
+    const { from, to, mid } = slope(i)
+    d += ` H${to} C${mid} ${bottom(i + 1)} ${mid} ${bottom(i)} ${from} ${bottom(i)}`
+  }
+  return `${d} H0 Z`
+}
 
 export function FunnelSteps({
   steps,
@@ -43,8 +73,11 @@ export function FunnelSteps({
   steps: PosthogFunnelStep[]
   windowSeconds: number
 }) {
+  const gradientId = useId()
   const start = steps[0]?.count ?? 0
   const finished = steps[steps.length - 1]?.count ?? 0
+  // Narrow columns: names get two lines on a small card, and "dropped" is cut.
+  const twoLineNames = steps.length > 3
 
   if (start === 0) {
     return (
@@ -57,80 +90,78 @@ export function FunnelSteps({
 
   return (
     <div className="@container flex h-full min-h-0 flex-col">
-      <div className={cn(ROW, 'pb-1.5 text-right text-xs text-muted-foreground')} aria-hidden>
-        <span className="text-left">Step</span>
-        <span>People</span>
-        <span>Of start</span>
-        <span className="hidden @md:block">Dropped</span>
+      <div className="relative min-h-0 flex-1">
+        <ol
+          className="grid h-full"
+          style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+        >
+          {steps.map((step, i) => {
+            const label = eventLabel(step.name)
+            const previous = i === 0 ? step.count : steps[i - 1].count
+            const lost = previous - step.count
+            return (
+              <li
+                key={`${i}-${step.name}`}
+                title={
+                  i === 0
+                    ? `${label}: ${fmt.format(step.count)} people started here`
+                    : `${label}: ${fmt.format(step.count)} of the ${fmt.format(previous)} people from the step before (${formatShare(step.conversionFromPrev)})`
+                }
+                className={cn('min-w-0 border-stroke pr-2', i > 0 && 'border-l pl-2 @xl:pl-3')}
+              >
+                <p
+                  className={cn(
+                    'text-xs text-muted-foreground @xl:block @xl:h-auto @xl:truncate',
+                    twoLineNames ? 'line-clamp-2 h-8 break-words' : 'truncate',
+                  )}
+                >
+                  {label}
+                </p>
+                <p className="mt-0.5 text-base font-semibold leading-tight tabular-nums text-foreground @xl:text-xl @xl:leading-tight">
+                  {fmt.format(step.count)}
+                  <span className="sr-only"> people</span>
+                </p>
+                <p className="truncate text-xs tabular-nums text-muted-foreground">
+                  {formatShare(step.conversionFromStart)}
+                  {lost > 0 && (
+                    <span className="hidden @xl:inline">
+                      {' · '}−{fmt.format(lost)}
+                      <span className={steps.length > 4 ? 'sr-only' : undefined}> dropped</span>
+                    </span>
+                  )}
+                </p>
+              </li>
+            )
+          })}
+        </ol>
+
+        {/* Grows in from the left once, when the numbers arrive. */}
+        <svg
+          aria-hidden
+          viewBox={`0 0 ${steps.length * STEP} 100`}
+          preserveAspectRatio="none"
+          className={cn(
+            'pointer-events-none absolute inset-x-0 bottom-0 w-full @xl:h-[calc(100%-4.5rem)]',
+            twoLineNames ? 'h-[calc(100%-5rem)]' : 'h-[calc(100%-4rem)]',
+            'transition-[clip-path] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+            '[clip-path:inset(0_round_8px)] starting:[clip-path:inset(0_100%_0_0_round_8px)]',
+          )}
+        >
+          <defs>
+            {/* The overview chart's brand gradient, laid on its side. */}
+            <linearGradient id={gradientId} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="var(--c-primary)" />
+              <stop offset="1" stopColor="var(--c-chart-bar-bottom)" />
+            </linearGradient>
+          </defs>
+          <path d={funnelPath(steps.map(s => s.count / start))} fill={`url(#${gradientId})`} />
+        </svg>
       </div>
 
-      <ol className="grid min-h-0 flex-1 auto-rows-[minmax(1.5rem,3rem)] content-start gap-1">
-        {steps.map((step, i) => {
-          const previous = i === 0 ? step.count : steps[i - 1].count
-          const lost = previous - step.count
-          const label = eventLabel(step.name)
-          const detail =
-            i === 0
-              ? `${label}: ${fmt.format(step.count)} people started here`
-              : `${label}: ${fmt.format(step.count)} of the ${fmt.format(previous)} people from the step before (${formatShare(step.conversionFromPrev)})`
-          return (
-            <li key={`${i}-${step.name}`} title={detail} className={cn(ROW, 'text-sm')}>
-              <span className="relative flex h-full min-w-0 items-center overflow-hidden rounded-md bg-surface">
-                <Bar share={step.count / start} />
-                <span className="relative truncate px-2.5 text-foreground">{label}</span>
-              </span>
-              <Cell label="people" className="font-semibold text-foreground">
-                {fmt.format(step.count)}
-              </Cell>
-              <Cell label="of those who started" className="text-foreground">
-                {formatShare(step.conversionFromStart)}
-              </Cell>
-              <span className="hidden text-right tabular-nums text-muted-foreground @md:block">
-                {i > 0 && (lost > 0 ? `−${fmt.format(lost)}` : '0')}
-                {i > 0 && <span className="sr-only"> dropped</span>}
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-
-      <p className="pt-2 text-xs text-muted-foreground text-pretty">
+      <p className="pt-2.5 text-xs text-muted-foreground text-pretty">
         {fmt.format(finished)} of {fmt.format(start)} people did every step in this order, within{' '}
         {formatWindow(windowSeconds)}.
       </p>
     </div>
-  )
-}
-
-/** Grows in from the left once, when the numbers arrive. */
-function Bar({ share }: { share: number }) {
-  if (share <= 0) return null
-  return (
-    <span
-      aria-hidden
-      // A sliver stays visible: 1 person out of 5,000 is not nobody.
-      style={{ width: `max(3px, ${Math.min(1, share) * 100}%)` }}
-      className={cn(
-        'absolute inset-y-0 left-0 rounded-md bg-primary/35 [clip-path:inset(0)] starting:[clip-path:inset(0_100%_0_0)]',
-        'transition-[clip-path] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
-      )}
-    />
-  )
-}
-
-function Cell({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <span className={cn('text-right tabular-nums', className)}>
-      {children}
-      <span className="sr-only"> {label}</span>
-    </span>
   )
 }

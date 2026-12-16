@@ -4,7 +4,7 @@
  * Funnel card — a PostHog `posthog_funnel` view.
  *
  * Display modes (`config.displayMode`, like every other multi-mode tile):
- *   - chart  → the steps, top to bottom (`<FunnelSteps>`). 3 columns × 2 rows.
+ *   - chart  → the steps, left to right (`<FunnelSteps>`). 3 columns × 2 rows.
  *   - value  → default 1×1 tile with the start → end conversion
  *              (`FunnelValueBody`).
  * Rendered inside the project's tile grid, so it owns its own span. In the
