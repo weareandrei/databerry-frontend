@@ -36,7 +36,7 @@ const BAR_STEP = BAR_WIDTH + BAR_GAP
 // Same palette as the Countries panel — paths have no brand colours,
 // so a stable index-based assignment keeps rows distinguishable while
 // blending with the overview chart on the left.
-const PALETTE = [
+export const PALETTE = [
   '#FFA446',
   '#FC5327',
   '#FF4852',

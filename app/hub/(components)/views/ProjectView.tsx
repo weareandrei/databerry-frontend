@@ -72,10 +72,11 @@ export function ProjectView({ project, folderId }: ProjectViewProps) {
         />
       )}
 
-      {folderId == null && <PeopleWidget projectId={project.id} />}
-
       {folderId == null && (
-        <SearchesWidget projectId={project.id} dateFrom={dateFrom} dateTo={dateTo} />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <PeopleWidget projectId={project.id} />
+          <SearchesWidget projectId={project.id} dateFrom={dateFrom} dateTo={dateTo} />
+        </div>
       )}
 
       <WidgetsView

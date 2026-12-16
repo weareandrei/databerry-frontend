@@ -1,4 +1,4 @@
-/** Google Search Console — what people searched before landing on the site. */
+/** Google Search Console — the searches the site showed up for in Google. */
 import { apiFetch } from './client'
 
 export interface SearchQueryRow {
@@ -32,7 +32,20 @@ export interface TopSearchesResponse {
   connectionId: string | null
   siteUrl: string | null
   websiteHost: string | null
+  /** Most shown first. */
   rows: SearchQueryRow[]
+  /** How many searches Google named — `rows` may be only the top of them. */
+  queryCount: number
+  /** The period's real totals, unnamed searches included. */
+  totals: {
+    clicks: number
+    impressions: number
+    position: number | null
+    /** First day (YYYY-MM-DD) Google is still counting; null = all final. */
+    incompleteFrom: string | null
+  } | null
+  /** Part of `totals` from searches too rare for Google to name; null = unknown. */
+  hidden: { clicks: number; impressions: number } | null
 }
 
 export const SEARCH_CONSOLE = {

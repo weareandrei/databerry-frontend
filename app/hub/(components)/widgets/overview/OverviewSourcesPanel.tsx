@@ -1,11 +1,11 @@
 'use client'
 
-import { motion } from 'framer-motion'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretLeft, CaretRight, Funnel, FunnelX, Question } from '@phosphor-icons/react'
+import { useEffect, useMemo, useState } from 'react'
+import { Funnel, FunnelX, Question } from '@phosphor-icons/react'
 import type { OverviewSource } from '@/lib/api'
 import { assignChartColors, sourceStyle } from '@/constants/trafficSources'
 import { cn } from '@/lib/utils'
+import { BAR_MIN, BarListPager, computeBarCounts, MiniBars, useElementWidth } from '../(components)/BarList'
 import { SourceIcon } from '../(components)/SourceIcon'
 import {
   Tooltip,
@@ -52,64 +52,6 @@ interface OverviewSourcesPanelProps {
   hiddenSourceKeys?: ReadonlySet<string>
   /** Click a source row to show/hide its bar segment in the chart. */
   onSourceToggle?: (sourceKey: string) => void
-}
-
-// ---- Bar-geometry constants (kept in one place so math stays in sync) ---------
-const BAR_WIDTH = 7 // px — each mini-bar
-const BAR_GAP = 2 // px — between bars
-const BAR_HEIGHT = 18 // px — vertical size of each mini-bar
-const LEFT_BREATHING_RATIO = 0.15 // leave 15% empty on the left of the biggest row
-const BAR_MIN = 1 // never render zero bars — always show at least one
-const BAR_STEP = BAR_WIDTH + BAR_GAP
-
-// ---- Width-tracking hook (native ResizeObserver, matches existing codebase use)
-function useElementWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T | null>(null)
-  const [width, setWidth] = useState(0)
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    // Seed with current width (ResizeObserver may skip the initial paint).
-    setWidth(el.clientWidth)
-    const ro = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        // contentBoxSize is the modern accessor; fall back to contentRect for older browsers.
-        const w = entry.contentRect.width
-        setWidth(Math.round(w))
-      }
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-
-  return [ref, width]
-}
-
-// ---- Bar-count math ------------------------------------------------------------
-// For a given row width, determine how many bars the *leader* row should have,
-// then scale every other row relative to it so visitors/maxVisitors * leaderBars.
-function computeBarCounts(
-  sources: OverviewSource[],
-  rowWidth: number,
-): Map<string, number> {
-  const out = new Map<string, number>()
-  if (rowWidth <= 0 || sources.length === 0) return out
-
-  const maxVisitors = sources.reduce((m, s) => Math.max(m, s.visitors), 0)
-  if (maxVisitors <= 0) return out
-
-  const usable = Math.max(0, rowWidth * (1 - LEFT_BREATHING_RATIO))
-  // Bars fit exactly: N * BAR_WIDTH + (N-1) * BAR_GAP <= usable
-  //   => N <= (usable + BAR_GAP) / BAR_STEP
-  const leaderBars = Math.max(BAR_MIN, Math.floor((usable + BAR_GAP) / BAR_STEP))
-
-  for (const s of sources) {
-    const ratio = s.visitors / maxVisitors
-    const n = Math.max(BAR_MIN, Math.round(ratio * leaderBars))
-    out.set(s.source, n)
-  }
-  return out
 }
 
 // ---- Row ----------------------------------------------------------------------
@@ -229,30 +171,7 @@ function SourceRow({
           Bars are bottom-aligned so the scaleY-on-hover animation grows
           upward without visibly shifting the baseline. */}
       <div className="flex items-center gap-2 shrink-0">
-        <div
-          className="flex items-end justify-end shrink-0"
-          style={{ gap: `${BAR_GAP}px` }}
-          aria-hidden
-        >
-          {Array.from({ length: barCount }).map((_, i) => (
-            <motion.span
-              key={i}
-              animate={{
-                scaleY: isHovered && !isHidden ? 1.1 : 1,
-                filter: isHovered && !isHidden ? 'brightness(0.9)' : 'brightness(1)',
-                opacity: isHidden ? 0.35 : 1,
-              }}
-              transition={{ duration: 0.15, ease: 'easeOut' }}
-              className="block rounded-[2px]"
-              style={{
-                width: BAR_WIDTH,
-                height: BAR_HEIGHT,
-                backgroundColor: color,
-                transformOrigin: 'bottom',
-              }}
-            />
-          ))}
-        </div>
+        <MiniBars count={barCount} color={color} active={isHovered} dimmed={isHidden} />
         <span className="tabular-nums text-sm text-foreground font-medium shrink-0 min-w-[2ch] text-right">
           {source.visitors.toLocaleString()}
         </span>
@@ -288,7 +207,7 @@ export function OverviewSourcesPanel({
   // `sources` and looking up by `source` key during render keeps the visual
   // hierarchy consistent as the user pages.
   const barCounts = useMemo(
-    () => computeBarCounts(sources, barsSlotWidth),
+    () => computeBarCounts(sources, barsSlotWidth, s => s.source, s => s.visitors),
     [sources, barsSlotWidth],
   )
 
@@ -407,52 +326,13 @@ export function OverviewSourcesPanel({
       </ul>
 
       {showPager && (
-        <Pager
+        <BarListPager
           page={currentPage}
           totalPages={totalPages}
           onPrev={() => setPage(p => Math.max(1, p - 1))}
           onNext={() => setPage(p => Math.min(totalPages, p + 1))}
         />
       )}
-    </div>
-  )
-}
-
-// ---- Pager --------------------------------------------------------------------
-
-interface PagerProps {
-  page: number
-  totalPages: number
-  onPrev: () => void
-  onNext: () => void
-}
-
-function Pager({ page, totalPages, onPrev, onNext }: PagerProps) {
-  const atStart = page <= 1
-  const atEnd = page >= totalPages
-  return (
-    <div className="flex items-center justify-end gap-2 pt-1 text-xs text-foreground">
-      <button
-        type="button"
-        onClick={onPrev}
-        disabled={atStart}
-        aria-label="Previous page"
-        className="inline-flex size-6 items-center justify-center rounded-md border border-stroke bg-white text-foreground transition-colors hover:bg-hover-fill disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
-      >
-        <CaretLeft size={11} weight="bold" />
-      </button>
-      <span className="tabular-nums select-none text-muted-foreground">
-        Page {page} of {totalPages}
-      </span>
-      <button
-        type="button"
-        onClick={onNext}
-        disabled={atEnd}
-        aria-label="Next page"
-        className="inline-flex size-6 items-center justify-center rounded-md border border-stroke bg-white text-foreground transition-colors hover:bg-hover-fill disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
-      >
-        <CaretRight size={11} weight="bold" />
-      </button>
     </div>
   )
 }

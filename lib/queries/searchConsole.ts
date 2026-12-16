@@ -3,7 +3,7 @@ import { SEARCH_CONSOLE, withSignal } from '@/lib/api'
 import { viewDataKeys } from './viewData'
 
 /**
- * Google searches that led to the project's site (Search Console). Shared
+ * Google searches the project's site showed up for (Search Console). Shared
  * by the overview's Searches tab on web and mobile; `enabled` lets a tab
  * fetch only once it's opened.
  */
