@@ -38,6 +38,12 @@ export function campaignHint(data: OverviewCampaignsResponse): CampaignHint | nu
   }
   const spendIssue = issueOf(spend, 'google_analytics')
   if (spendIssue) return spendIssue
+  if (revenue.status === 'unmatched') {
+    return {
+      kind: 'text',
+      text: 'We couldn’t match any customer to a visit. Call posthog.identify(email) when people sign up or pay.',
+    }
+  }
   if (revenue.status !== 'ok' && revenue.status !== 'not_connected') {
     return { kind: 'text', text: 'Couldn’t load payments. Try refreshing.' }
   }
@@ -58,7 +64,7 @@ export function campaignHint(data: OverviewCampaignsResponse): CampaignHint | nu
       text: 'Your Google account can’t see ad costs. Ask your Google Analytics admin for cost access.',
     }
   }
-  if (data.campaigns.every(c => c.spend === null)) {
+  if (spend.status === 'no_ads_link' || data.campaigns.every(c => c.spend === null)) {
     return {
       kind: 'text',
       text: 'Using Google Ads? To see costs, link it in Google Analytics: Admin → Google Ads links.',

@@ -9,6 +9,7 @@ import { List, X, CaretDown } from '@phosphor-icons/react'
 import { createClient } from '@/lib/supabase/client'
 import { COMPARISON_LINKS } from '@/app/compare/comparisons'
 import { CtaButton } from '@/components/ui/CtaButton'
+import { Pressable } from '@/components/ui/Pressable'
 
 const CORNER_PATH = 'M5.50871e-06 0C-0.00788227 37.3001 8.99616 50.0116 50 50H5.50871e-06V0Z'
 
@@ -78,17 +79,14 @@ export function NotchBar({
 function CompareDropdown() {
   return (
     <div className="relative group">
-      <button
-        type="button"
-        className="flex items-center gap-1 text-sm font-medium text-foreground transition-colors group-hover:text-black cursor-pointer"
-      >
+      <Pressable press="none" className="flex items-center gap-1 text-sm font-medium text-foreground group-hover:text-black">
         Compare
         <CaretDown
           size={11}
           weight="bold"
           className="mt-px transition-transform duration-150 group-hover:rotate-180"
         />
-      </button>
+      </Pressable>
       {/* `pt-3` is a transparent hover-bridge so moving from the trigger
           into the panel doesn't break the `group-hover`. */}
       <div className="absolute left-0 top-full pt-3 opacity-0 invisible translate-y-1 transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
@@ -188,9 +186,8 @@ const Navbar = () => {
       {/* Mobile burger — sits outside the white notch, over the hero.
           White when closed; switches to black when the full-screen
           white menu is open so the X stays visible. */}
-      <button
-        type="button"
-        className="md:hidden fixed top-3 z-[101] flex items-center justify-center w-12 h-12 rounded-full transition-colors"
+      <Pressable
+        className="md:hidden fixed top-3 z-[101] flex items-center justify-center w-12 h-12 rounded-full"
         style={{ right: 'calc(11.25vw - 24px)' }}
         onClick={() => setMenuOpen(v => !v)}
         aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -221,7 +218,7 @@ const Navbar = () => {
             </motion.span>
           )}
         </AnimatePresence>
-      </button>
+      </Pressable>
 
       <NotchBar widthClassName="w-[70%] md:w-[720px] lg:w-[780px]">
         {/* Left cluster — logo + desktop nav. On mobile the logo

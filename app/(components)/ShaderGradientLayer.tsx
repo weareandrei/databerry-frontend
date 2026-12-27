@@ -1,5 +1,6 @@
 'use client'
 import { ShaderGradientCanvas, ShaderGradient } from '@shadergradient/react'
+import { BRAND_SHADER_COLORS } from '@/constants/brand'
 
 /**
  * The animated three.js shader behind `CanvasBackground`. Kept in its own
@@ -7,16 +8,18 @@ import { ShaderGradientCanvas, ShaderGradient } from '@shadergradient/react'
  * and @shadergradient stay out of the initial bundle of every page that
  * shows the backdrop, and the static CSS gradient covers the gap.
  */
+const [color1, color2, color3] = BRAND_SHADER_COLORS
+
 const GradientProps = {
   animate: 'on',
-  brightness: 1.2,
+  brightness: 1.3,
   cAzimuthAngle: 180,
   cDistance: 2.4,
   cPolarAngle: 95,
   cameraZoom: 1,
-  color1: '#ff6a1a',
-  color2: '#c73c00',
-  color3: '#FD4912',
+  color1,
+  color2,
+  color3,
   destination: 'onCanvas',
   embedMode: 'off',
   envPreset: 'city',
@@ -33,7 +36,7 @@ const GradientProps = {
   range: 'disabled',
   rangeEnd: 40,
   rangeStart: 0,
-  reflection: 0.1,
+  reflection: 0,
   rotationX: 0,
   rotationY: 0,
   rotationZ: 225,

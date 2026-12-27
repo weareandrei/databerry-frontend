@@ -4,11 +4,11 @@
  * Server component on purpose: the comparison copy is rendered into the
  * HTML for SEO + AI answer engines, while the decorative/interactive
  * bits (`CanvasBackground`, `Navbar`, `Footer`) come in as client
- * islands. The page reuses the landing-page frame — the orange shader
+ * islands. The page reuses the landing-page frame — the brand-coloured shader
  * canvas, the notch navbar, the white bezel and the footer — so it
  * reads as part of the same site.
  *
- * Layout: the "Databerry vs X" header sits on the orange canvas at the
+ * Layout: the "Databerry vs X" header sits on the brand-coloured canvas at the
  * top; the comparison itself — stat strip, one-line key points, a
  * table, and a green/red "who it's for" split — lives on a full-width
  * white panel; the footer sits back on the canvas below.
@@ -73,7 +73,7 @@ export const ComparisonPage = ({ data }: { data: Comparison }) => {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Landing-page frame — orange shader canvas behind everything,
+      {/* Landing-page frame — brand-coloured shader canvas behind everything,
           white bezel decoration, notch navbar. */}
       <CanvasBackground />
       <PhoneBezel />
@@ -82,7 +82,7 @@ export const ComparisonPage = ({ data }: { data: Comparison }) => {
       {/* `relative z-10` lifts the page above the fixed `z-0` canvas. */}
       <div className="relative z-10">
         <main>
-          {/* ── Hero header, on the orange canvas ───────────────────── */}
+          {/* ── Hero header, on the brand-coloured canvas ───────────────────── */}
           <section className="px-6 pt-36 pb-12 md:pt-48 md:pb-16 text-center">
             <Breadcrumbs
               className="mb-6"
@@ -107,11 +107,11 @@ export const ComparisonPage = ({ data }: { data: Comparison }) => {
             </p>
           </section>
 
-          {/* Blend the orange hero down into the white panel. */}
+          {/* Blend the brand-coloured hero down into the white panel. */}
           <div className="h-16" />
 
           {/* ── Comparison content, on a full-width white panel ─────
-              The panel spans edge-to-edge (so the orange canvas only
+              The panel spans edge-to-edge (so the brand-coloured canvas only
               shows in the hero + footer, not flanking the text); the
               copy stays at a readable `max-w-3xl` centered inside it. */}
           <section className="bg-white">

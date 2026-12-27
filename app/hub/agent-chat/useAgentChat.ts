@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * `useAgentChat` — all the agent-chat STATE: message history
- * (localStorage-persisted per user + per scope), the send pipeline
+ * `useAgentChat` — all the agent-chat STATE: the open conversation
+ * (every chat kept on its own, see `chatStore`), the send pipeline
  * (POST /chat via the shared API client → error framing → assistant
  * message),
  * and the `?q=` auto-send. `<AgentChatBody>` stays presentational.
@@ -17,18 +17,16 @@ import { useSelector } from 'react-redux'
 import { v4 as uuidv4 } from 'uuid'
 import { EVENT, trackEvent, captureError } from '@/lib/posthog'
 import { ALGORITHM, ApiError } from '@/lib/api'
+import { onNewChat } from '@/lib/newChatBus'
 import { createClient } from '@/lib/supabase/client'
 import type { RootState } from '@/store'
+import { findChat, loadChats, openChatId, saveChat, setOpenChat } from './chatStore'
+import { rememberAskedAgent } from './useHasAskedAgent'
 import type {
   ChatMessage as Msg,
   Renderable,
   ToolCallTrace,
 } from './(components)/types'
-
-// localStorage key prefix — per-user so two accounts on the same
-// browser don't bleed into each other. Bumped if the message shape
-// ever changes (today: v1).
-const STORAGE_PREFIX = 'databerry:chat:v1:'
 
 /** `POST /chat` response body. */
 interface ChatReply {
@@ -39,39 +37,19 @@ interface ChatReply {
   message?: string
 }
 
-const storageKeyFor = (userId: string, projectId?: string) =>
-  STORAGE_PREFIX + userId + (projectId ? `:project:${projectId}` : '')
-
-function loadHistory(storageKey: string): Msg[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw = localStorage.getItem(storageKey)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-function saveHistory(storageKey: string, messages: Msg[]): void {
-  if (typeof window === 'undefined') return
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(messages))
-  } catch {
-    /* quota exceeded — fall back to in-memory only */
-  }
-}
-
 interface UseAgentChatOpts {
   /** Optional first message to auto-send once hydrated — the
    *  `/hub/agent-chat?q=…` deep-link hand-off. */
   initialQuery?: string
+  /** Start a new conversation instead of opening the last one. */
+  fresh?: boolean
+  /** Open this saved chat: `?chat=…`. */
+  chatId?: string
   /** Scope the conversation (history + backend context) to a project. */
   projectId?: string
 }
 
-export function useAgentChat({ initialQuery, projectId }: UseAgentChatOpts) {
+export function useAgentChat({ initialQuery, fresh = false, chatId, projectId }: UseAgentChatOpts) {
   const tz = useSelector((s: RootState) => s.ui.globalTimeZone)
 
   const [userId, setUserId] = useState<string | null>(null)
@@ -80,42 +58,58 @@ export function useAgentChat({ initialQuery, projectId }: UseAgentChatOpts) {
   const [sending, setSending] = useState(false)
   const didSendInitial = useRef(false)
 
-  const storageKey = userId ? storageKeyFor(userId, projectId) : null
+  // The conversation on screen; a new one gets its id here and is kept once something is asked.
+  const [conversationId, setConversationId] = useState<string>(() => uuidv4())
+  const scope = projectId ?? null
+  // What the page was opened with: read once, so tidying the address later changes nothing.
+  const opened = useRef({ chatId, startsNew: fresh })
 
-  // Resolve the auth user once on mount, then hydrate the chat log
-  // for that user + scope. localStorage can't be read during render
-  // because the user id is async; the empty state flashes briefly,
-  // which is acceptable for a chat surface.
+  // Who's signed in (only then can the saved chats be read), then which chat to show:
+  // the one asked for, a new one for a question from Home, or the one open last here.
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const supabase = createClient()
-      const { data } = await supabase.auth.getSession()
+      const { data } = await createClient().auth.getSession()
       const uid = data.session?.user.id ?? null
       if (cancelled) return
       setUserId(uid)
-      if (uid) setMessages(loadHistory(storageKeyFor(uid, projectId)))
+      if (!uid) return
+      const { chatId: wanted, startsNew } = opened.current
+      const asked = wanted ? findChat(uid, wanted) : null
+      const last = !asked && !startsNew ? openChatId(uid, scope) : null
+      const chat = asked ?? (last ? findChat(uid, last) : null)
+      if (chat) {
+        setConversationId(chat.id)
+        setMessages(chat.messages)
+      }
     })()
     return () => {
       cancelled = true
     }
-  }, [projectId])
+  }, [scope])
 
-  // Persist on every message change.
+  // Keep the conversation, and remember it as the one open on this page.
   useEffect(() => {
-    if (storageKey) saveHistory(storageKey, messages)
-  }, [messages, storageKey])
+    if (!userId || messages.length === 0) return
+    saveChat(userId, { id: conversationId, projectId: scope, messages })
+    setOpenChat(userId, scope, conversationId)
+  }, [messages, userId, conversationId, scope])
 
   const send = useCallback(
-    async (rawContent: string) => {
+    async (
+      rawContent: string,
+      { newChat = false, before }: { newChat?: boolean; before?: Msg[] } = {},
+    ) => {
       const content = rawContent.trim()
       if (!content || sending) return
 
       const userMsg: Msg = { id: uuidv4(), role: 'user', content }
-      const next = [...messages, userMsg]
+      // `before`: the conversation up to this question, when it's asked again.
+      const next = [...(newChat ? [] : (before ?? messages)), userMsg]
       setMessages(next)
       setInput('')
       setSending(true)
+      if (userId) rememberAskedAgent(userId)
 
       // Submit-side props that travel on BOTH the submit event and
       // (if it happens) the error event — same name on both by
@@ -207,21 +201,76 @@ export function useAgentChat({ initialQuery, projectId }: UseAgentChatOpts) {
         setSending(false)
       }
     },
-    [messages, sending, tz, projectId],
+    [messages, sending, tz, projectId, userId],
   )
 
   // Auto-send the deep-link `?q=` prompt once we've hydrated.
   useEffect(() => {
     if (initialQuery && !didSendInitial.current && userId) {
       didSendInitial.current = true
-      send(initialQuery)
+      // Or reloading the page would ask it again.
+      const url = new URL(window.location.href)
+      url.searchParams.delete('q')
+      url.searchParams.delete('new')
+      window.history.replaceState(null, '', url)
+      send(initialQuery, { newChat: fresh })
     }
-  }, [initialQuery, userId, send])
+  }, [initialQuery, fresh, userId, send])
 
+  // A new chat; the one before stays saved.
   const clear = useCallback(() => {
+    const id = uuidv4()
+    setConversationId(id)
     setMessages([])
-    if (storageKey) saveHistory(storageKey, [])
-  }, [storageKey])
+    if (userId) setOpenChat(userId, scope, id)
+  }, [userId, scope])
 
-  return { messages, input, setInput, sending, send, clear }
+  useEffect(() => onNewChat(clear), [clear])
+
+  /** Show a saved chat of this page instead. */
+  const openChat = useCallback(
+    (id: string) => {
+      const chat = userId ? findChat(userId, id) : null
+      if (!userId || !chat || sending) return
+      setConversationId(chat.id)
+      setMessages(chat.messages)
+      setOpenChat(userId, scope, chat.id)
+    },
+    [userId, scope, sending],
+  )
+
+  /** Ask the last question again, in place of the answer that failed. */
+  const retry = useCallback(() => {
+    const last = messages.findLastIndex(m => m.role === 'user')
+    if (last < 0) return
+    void send(messages[last]!.content, { before: messages.slice(0, last) })
+  }, [messages, send])
+
+  return { messages, input, setInput, sending, send, retry, openChat, hydrated: userId !== null }
+}
+
+/** A page's last chats, newest first, to open again. Empty until the user is known. */
+export function useRecentChats(
+  projectId: string | null,
+  limit = 3,
+): { id: string; title: string; projectId: string | null }[] {
+  const [chats, setChats] = useState<{ id: string; title: string; projectId: string | null }[]>([])
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const { data } = await createClient().auth.getSession()
+      const uid = data.session?.user.id
+      if (cancelled || !uid) return
+      setChats(
+        loadChats(uid)
+          .filter(c => c.title && c.projectId === projectId)
+          .slice(0, limit)
+          .map(({ id, title, projectId }) => ({ id, title, projectId })),
+      )
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [projectId, limit])
+  return chats
 }

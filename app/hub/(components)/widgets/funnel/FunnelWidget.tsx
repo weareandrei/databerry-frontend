@@ -17,9 +17,10 @@ import { SkeletonRows, SkeletonBlock } from '../(components)/WidgetSkeleton'
 import { BaseWidget } from '../(components)/BaseWidget'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
 import { FunnelSteps, formatShare } from './FunnelSteps'
-import { FetchErrorBadge } from '../live-value/LiveValueWidget'
+import { FetchErrorBadge } from '../(components)/FetchErrorBadge'
 import { ReassignConnectionDialog } from '../(components)/ReassignConnectionDialog'
-import { EditFunnelModal } from '../../modals/EditFunnelModal'
+import { ReattachConnectionButton } from '../(components)/ReattachConnectionButton'
+import { useOpenHubPanel } from '../../panel/useOpenHubPanel'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { ConnectionMissingError, type PosthogFunnelStep } from '@/lib/api'
 import type { ViewResourceError } from '@/lib/hooks/useViewResource'
@@ -123,7 +124,7 @@ export function FunnelWidget({
   className,
 }: FunnelWidgetProps) {
   const [reassignOpen, setReassignOpen] = useState(false)
-  const [editOpen, setEditOpen] = useState(false)
+  const openPanel = useOpenHubPanel()
   const isDisconnected = !view.connectionId
   const isConnectionMissing = error instanceof ConnectionMissingError
   const needsReattach = isDisconnected || isConnectionMissing
@@ -175,7 +176,7 @@ export function FunnelWidget({
             extraMenuItems={
               view.connectionId ? (
                 <DropdownMenuItem
-                  onClick={() => setEditOpen(true)}
+                  onClick={() => openPanel({ kind: 'edit-funnel', view })}
                   className="text-sm gap-2"
                 >
                   <Sliders size={13} weight="bold" />
@@ -186,7 +187,7 @@ export function FunnelWidget({
           />
         }
         body={
-          <div data-no-dnd="true" style={{ display: 'contents' }}>
+          <>
             {isValueMode ? (
               loading ? (
                 <div className="px-4 pb-4 pt-3">
@@ -194,17 +195,7 @@ export function FunnelWidget({
                 </div>
               ) : needsReattach ? (
                 <div className="px-4 pb-4 pt-2">
-                  <button
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation()
-                      setReassignOpen(true)
-                    }}
-                    className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                    aria-label="Attach a connection to this view"
-                  >
-                    <FetchErrorBadge message="Connection missing — click to reattach" />
-                  </button>
+                  <ReattachConnectionButton onClick={() => setReassignOpen(true)} />
                 </div>
               ) : error ? (
                 <div className="px-4 pb-4 pt-2">
@@ -223,17 +214,7 @@ export function FunnelWidget({
                   </div>
                 ) : needsReattach ? (
                   <div className="px-4 py-2">
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation()
-                        setReassignOpen(true)
-                      }}
-                      className="self-start rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                      aria-label="Attach a connection to this view"
-                    >
-                      <FetchErrorBadge message="Connection missing — click to reattach" />
-                    </button>
+                    <ReattachConnectionButton onClick={() => setReassignOpen(true)} />
                   </div>
                 ) : error ? (
                   <div className="px-4 py-2">
@@ -251,7 +232,7 @@ export function FunnelWidget({
                 ) : null}
               </>
             )}
-          </div>
+          </>
         }
       />
 
@@ -260,25 +241,6 @@ export function FunnelWidget({
         open={reassignOpen}
         onOpenChange={setReassignOpen}
         onAssigned={onConnectionAssigned}
-      />
-
-      {/* Edit-funnel modal — mounted unconditionally (cheap when
-          closed), opened by the dropdown item above. On save we
-          bubble the updated view via the existing
-          `onConnectionAssigned` channel (parent patches its local
-          state so the modal's next open reads the new config) AND
-          fire `onRefresh` so the `usePosthogFunnel` hook re-fetches
-          with the new steps — the hook keys on `view.id`, not on
-          the config, so a config-only change wouldn't otherwise
-          trigger a refetch. */}
-      <EditFunnelModal
-        view={view}
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        onSaved={updated => {
-          onConnectionAssigned?.(updated)
-          onRefresh?.()
-        }}
       />
     </>
   )

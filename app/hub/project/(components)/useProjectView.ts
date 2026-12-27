@@ -1,24 +1,12 @@
 'use client'
 
 /**
- * Project-level state hook — drives `<ProjectPageBody>` (project root
- * and folder pages) with the same fetch path.
- *
- * Owns:
- *   - the views query for the current container (project root or a
- *     folder) + range (`lib/queries/projectViews`), invalidated when a
- *     view is added to this project
- *   - folder navigation — route-driven on desktop, internal state on
- *     mobile (`openFolder` / `goBack`)
- *   - overview-composite derivation
- *   - date-range awareness (`isRange` — historical vs current period)
- *   - optimistic untrack / pin / connection-reassign handlers with
- *     stable identities (refs, see below)
- *   - drag-reorder persistence with snapshot rollback
- *   - the plan-gated create-view modal opener
+ * The saved widgets of a project, or of one of its folders, and everything
+ * that can be done to them: remove, pin, reconnect, reorder. Changes show
+ * right away and roll back if saving fails.
  */
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useEffect, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSelector } from 'react-redux'
@@ -26,71 +14,34 @@ import { toast } from 'sonner'
 import { EVENT, trackEvent } from '@/lib/posthog'
 import { useStripeSyncOnMount } from '@/lib/hooks/useStripeSyncOnMount'
 import { useDashboard } from '@/contexts/DashboardContext'
-import { usePlanLimits } from '@/hooks/usePlanLimits'
 import { projectViewKeys, projectViewsQueryOptions } from '@/lib/queries/projectViews'
-import { periodBoundariesInTz, todayInTz } from '@/utils/dateHelpers'
+import { currentPeriod, todayIn } from '@/utils/dateHelpers'
+import { BUCKET_OF_PERIOD } from '@/types/dates'
 import type { RootState } from '@/store'
 import type { Project } from '@/types/project'
 import type { Folder } from '@/types/folder'
 import type { Widget } from '@/types/widget'
-import {
-  deriveOverviewComposite,
-  getProjectBackPath,
-} from './projectViewUtils'
+import { getProjectBackPath, isOverviewWidgetType } from './projectViewUtils'
 
-export function useProjectView(
-  project: Project,
-  controlledFolderId?: string | null,
-) {
+export function useProjectView(project: Project, folderId: string | null) {
   const router = useRouter()
-  const isControlled = controlledFolderId !== undefined
   const { folders: foldersCtx, widgets: widgetsCtx, pins: pinsCtx } = useDashboard()
-  const { enforceViewLimit } = usePlanLimits()
-  const globalDateMode = useSelector((s: RootState) => s.ui.globalDateMode)
+  const period = useSelector((s: RootState) => s.ui.globalPeriod)
+  const bucketSize = BUCKET_OF_PERIOD[period]
   const globalDateFrom = useSelector((s: RootState) => s.ui.globalDateFrom)
   const globalDateTo = useSelector((s: RootState) => s.ui.globalDateTo)
+  const periodEnd = useSelector((s: RootState) => s.ui.globalPeriodEnd)
   const tz = useSelector((s: RootState) => s.ui.globalTimeZone)
 
-  // Folder navigation is CONTROLLED on desktop — the folder id comes
-  // from the route (`/hub/project/[id]/folder/[folderId]`), so a
-  // folder opened from the body grid OR the sidebar lands on the
-  // exact same URL/view. It's UNCONTROLLED on mobile (internal state
-  // driven by the in-place back/click handlers below).
-  //   `controlledFolderId === undefined` → uncontrolled (mobile)
-  //   `string | null`                    → controlled (desktop route)
-  const [internalFolderId, setInternalFolderId] = useState<string | null>(null)
-  const currentFolderId =
-    controlledFolderId !== undefined ? controlledFolderId : internalFolderId
+  const current = currentPeriod(period, todayIn(tz))
+  const isRange = globalDateFrom !== current.from || periodEnd !== current.to
 
-  // isRange = selected period is not the current period in the current mode.
-  // Used for gating behaviours that only apply to historical data.
-  //
-  // Defer `today()` until after hydration. The redux store carries
-  // server-computed dates across hydration; computing `today()` on the server
-  // vs the client can flip `isRange` and cause a React 19 hydration mismatch
-  // (and we'd kick off the wrong fetches on first render). Pre-mount we treat
-  // the period as "current" (isRange=false), which matches the most common
-  // case and never triggers historical-only branches inadvertently.
-  //
-  // tz-aware: "current period" uses the user's wall-clock day, not UTC.
-  // While tz is null (settings still loading) we fall back to UTC so the
-  // computation has *some* answer; once it lands, the boundaries re-compute.
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => { setMounted(true) }, [])
-  const effectiveTz = tz ?? 'UTC'
-  const currentBoundaries = mounted
-    ? periodBoundariesInTz(globalDateMode, todayInTz(effectiveTz), effectiveTz)
-    : null
-  const isRange = currentBoundaries
-    ? globalDateFrom !== currentBoundaries.from || globalDateTo !== currentBoundaries.to
-    : false
-
-  const currentFolder = currentFolderId
-    ? (foldersCtx.folders.find(f => f.id === currentFolderId) ?? null)
+  const currentFolder = folderId
+    ? (foldersCtx.folders.find(f => f.id === folderId) ?? null)
     : null
 
-  const subFolders = currentFolderId
-    ? foldersCtx.folders.filter(f => f.parentId === currentFolderId)
+  const subFolders = folderId
+    ? foldersCtx.folders.filter(f => f.parentId === folderId)
     : foldersCtx.folders.filter(f => f.projectId === project.id && f.parentId === null)
 
   // Per-project refresh tick — bumps ONLY when this project's views
@@ -112,7 +63,7 @@ export function useProjectView(
   const queryClient = useQueryClient()
   const viewsQueryOptions = projectViewsQueryOptions({
     projectId: project.id,
-    folderId: currentFolderId,
+    folderId: folderId,
     dateFrom: globalDateFrom,
     dateTo: globalDateTo,
   })
@@ -246,49 +197,25 @@ export function useProjectView(
     })
   }, [])
 
-  const openFolder = useCallback((folderId: string) => {
-    const folder = foldersCtx.folders.find(f => f.id === folderId)
+  const openFolder = useCallback((id: string) => {
+    const folder = foldersCtx.folders.find(f => f.id === id)
     if (!folder) return
     trackFolderOpened(folder)
-    if (isControlled) {
-      router.push(`/hub/project/${project.id}/folder/${folder.id}`)
-      return
-    }
-    setInternalFolderId(folder.id)
-  }, [foldersCtx.folders, isControlled, project.id, router, trackFolderOpened])
+    router.push(`/hub/project/${project.id}/folder/${folder.id}`)
+  }, [foldersCtx.folders, project.id, router, trackFolderOpened])
 
-  const goBack = useCallback(() => {
-    if (isControlled) {
-      router.push(getProjectBackPath(project.id, currentFolder))
-      return
-    }
-    setInternalFolderId(null)
-  }, [currentFolder, isControlled, project.id, router])
+  // On Overview the graph and its sources have their own place above the board.
+  const chartView = folderId === null ? views.find(v => v.type === 'project_overview') : undefined
+  const boardViews = useMemo(
+    () => (folderId === null ? views.filter(v => !isOverviewWidgetType(v.type)) : views),
+    [folderId, views],
+  )
 
-  /**
-   * Persist a new ordering for the views in the current container after
-   * a drag. `newDispatchTilesIds` is the new sequence of the
-   * SORTABLE-only subset (the composite project_overview pair is the
-   * immovable anchor and isn't reorderable by DnD).
-   *
-   * The persisted order always lists the composite pair first (chart
-   * then sources) when it exists, then the dragged subset — that's the
-   * shape the dashboard reads back into the same anchored layout on
-   * next load. Optimistic: local state swaps immediately; on persist
-   * failure we restore the snapshot and surface a toast.
-   */
-  const handleReorder = async (newDispatchTilesIds: string[]) => {
+  /** Saves the board's new order. The graph and its sources stay first. */
+  const handleReorder = async (boardIds: string[]) => {
     const snapshot = views
-    const chartView = views.find(v => v.type === 'project_overview')
-    const sourcesView = views.find(v => v.type === 'project_overview_sources')
-    const anchorIds: string[] = []
-    // Only the FULL composite pair anchors at the top — when one half
-    // is missing the surviving half goes back into the sortable set
-    // (it's no longer "the composite") and participates in dispatch.
-    if (chartView && sourcesView) {
-      anchorIds.push(chartView.id, sourcesView.id)
-    }
-    const fullOrderedIds = [...anchorIds, ...newDispatchTilesIds]
+    const onBoard = new Set(boardIds)
+    const fullOrderedIds = [...views.filter(v => !onBoard.has(v.id)).map(v => v.id), ...boardIds]
     const byId = new Map(views.map(v => [v.id, v] as const))
     const reorderedViews = fullOrderedIds
       .map(id => byId.get(id))
@@ -296,7 +223,7 @@ export function useProjectView(
     const key = startEdit()
     setViewsAt(key, reorderedViews)
     try {
-      await widgetsCtx.reorderWidgets(project.id, currentFolderId, fullOrderedIds)
+      await widgetsCtx.reorderWidgets(project.id, folderId, fullOrderedIds)
       invalidateOtherContainers(key)
     } catch {
       setViewsAt(key, snapshot)
@@ -304,59 +231,25 @@ export function useProjectView(
     }
   }
 
-  const openCreateViewModal = () => {
-    // Gate the create flow behind the plan's per-project view limit.
-    // We count from the live Redux store — accurate when the user
-    // has just navigated the project. Edge case: a fresh page where
-    // the user clicks "Create view" before any fetch lands shows
-    // count=0 and lets the click through; the server should
-    // separately enforce the cap.
-    const projectViewCount = widgetsCtx.widgets.filter(
-      v => v.projectId === project.id,
-    ).length
-    if (!enforceViewLimit(projectViewCount)) return
-    widgetsCtx.openModal(currentFolderId, project.id)
-  }
-
-  const isEmpty = !loading && subFolders.length === 0 && views.length === 0
-
-  const visibleViews = views
-  const visibleFolders = subFolders
-  const { chartView, sourcesView, hasComposite, tileCount } = useMemo(
-    () => deriveOverviewComposite(visibleViews),
-    [visibleViews],
-  )
-  const showOverviewBlock =
-    controlledFolderId == null && (loading || hasComposite)
-
   return {
-    views,
     loading,
     currentFolder,
+    parentPath: getProjectBackPath(project.id, currentFolder),
     subFolders,
     isRange,
     dateFrom: globalDateFrom,
     dateTo: globalDateTo,
-    mode: globalDateMode,
-    // `tz` is exposed by the hook (rather than read inside the tile
-    // renderers) so the rendering tree stays pure prop-drilling — no
-    // `useSelector` below this point.
+    /** The period's last day, which can still be to come: the graph leaves room for it. */
+    periodEnd,
+    bucketSize,
     tz,
-    isEmpty,
-    visibleViews,
-    visibleFolders,
     chartView,
-    sourcesView,
-    hasComposite,
-    tileCount,
-    showOverviewBlock,
+    boardViews,
     handleUntrack,
     handlePin,
     handleConnectionAssigned,
     handleReorder,
     openFolder,
-    goBack,
-    openCreateViewModal,
     foldersCtx,
   }
 }

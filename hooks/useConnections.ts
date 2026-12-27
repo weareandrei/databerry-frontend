@@ -9,7 +9,6 @@ import {
   updateConnection as updateConnectionAction,
   setLoading,
 } from '@/store/slices/connectionsSlice'
-import { openCreateConnectionModal, closeCreateConnectionModal } from '@/store/slices/uiSlice'
 import { ALGORITHM } from '@/lib/api'
 import { createConnectionRecord } from '@/lib/connections/connectionFlows'
 import { invalidateAllViewData } from '@/lib/queries/viewData'
@@ -22,13 +21,6 @@ export function useConnections() {
   const dispatch = useDispatch<AppDispatch>()
   const connections = useSelector((state: RootState) => state.connections.items)
   const loading = useSelector((state: RootState) => state.connections.loading)
-  const isModalOpen = useSelector((state: RootState) => state.ui.createConnectionModalOpen)
-  const createConnectionFolderId = useSelector(
-    (state: RootState) => state.ui.createConnectionFolderId,
-  )
-  const createConnectionProjectId = useSelector(
-    (state: RootState) => state.ui.createConnectionProjectId,
-  )
 
   const loadConnections = useCallback(async () => {
     dispatch(setLoading(true))
@@ -148,43 +140,26 @@ export function useConnections() {
     return promise
   }, [])
 
-  const openModal = useCallback(
-    (folderId: string | null = null, projectId: string | null = null) =>
-      dispatch(openCreateConnectionModal({ folderId, projectId })),
-    [dispatch],
-  )
-  const closeModal = useCallback(() => dispatch(closeCreateConnectionModal()), [dispatch])
-
   return useMemo(
     () => ({
       connections,
       loading,
-      isModalOpen,
-      createConnectionFolderId,
-      createConnectionProjectId,
       loadConnections,
       getConnectionsByType,
       createConnection,
       reassignProject,
       deleteConnection,
       reloadStripe,
-      openModal,
-      closeModal,
     }),
     [
       connections,
       loading,
-      isModalOpen,
-      createConnectionFolderId,
-      createConnectionProjectId,
       loadConnections,
       getConnectionsByType,
       createConnection,
       reassignProject,
       deleteConnection,
       reloadStripe,
-      openModal,
-      closeModal,
     ],
   )
 }

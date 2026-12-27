@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ArrowsClockwise, Plug } from '@phosphor-icons/react'
+import { Pressable } from '@/components/ui/Pressable'
 import { startReconnect } from '@/lib/connections/connectionFlows'
 import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
 import type { IntegrationReauthError } from '@/lib/api'
@@ -44,11 +45,10 @@ export function IntegrationReauthBanner({
   }
 
   return (
-    <button
-      type="button"
+    <Pressable
       onClick={handleClick}
       disabled={busy}
-      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 transition-colors text-xs font-medium disabled:opacity-60 disabled:cursor-progress"
+      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 text-xs font-medium"
       title={`Reconnect ${label} to restore this view`}
     >
       {busy ? (
@@ -57,6 +57,6 @@ export function IntegrationReauthBanner({
         <Plug size={11} weight="bold" />
       )}
       Reconnect {label}
-    </button>
+    </Pressable>
   )
 }

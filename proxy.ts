@@ -143,7 +143,7 @@ export const config = {
     /*
      * Match all paths except:
      * - _next/static, _next/image (Next.js internals)
-     * - favicon.ico, public assets
+     * - favicon.ico and /icon (the browser icon), public assets
      * - /api/avatar/* — public, deterministic, immutably-cached person
      *   avatars; no point running an auth round-trip on a static-art
      *   endpoint (it would also turn the SVG response into a 307 → /login).
@@ -153,6 +153,6 @@ export const config = {
      *   events were silently dropped, and PostHog's script loads got the
      *   login page back ("SyntaxError: Unexpected token '<'").
      */
-    '/((?!_next/static|_next/image|favicon.ico|api/avatar|ingest/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icon$|api/avatar|ingest/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

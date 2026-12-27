@@ -28,8 +28,9 @@ import {
 import { SkeletonRows } from '../(components)/WidgetSkeleton'
 import { BaseWidget } from '../(components)/BaseWidget'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
-import { FetchErrorBadge } from '../live-value/LiveValueWidget'
+import { FetchErrorBadge } from '../(components)/FetchErrorBadge'
 import { ReassignConnectionDialog } from '../(components)/ReassignConnectionDialog'
+import { ReattachConnectionButton } from '../(components)/ReattachConnectionButton'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -221,7 +222,7 @@ export function SentryIssuesWidget({
         }
         body={
           <>
-            <div data-no-dnd="true" className="px-4 pt-1 pb-2 flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="px-4 pt-1 pb-2 flex items-center gap-2 text-xs text-muted-foreground">
               <DropdownMenu>
                 <DropdownMenuTrigger className="inline-flex items-center gap-1 rounded-md border border-stroke bg-white px-2 py-1 text-xs text-foreground hover:bg-hover-fill transition-colors">
                   {PERIOD_LABELS[localPeriod]}
@@ -261,22 +262,12 @@ export function SentryIssuesWidget({
               </DropdownMenu>
             </div>
 
-            <div data-no-dnd="true" className="flex-1 overflow-y-auto min-h-0 px-4 pb-3">
+            <div className="flex-1 overflow-y-auto min-h-0 px-4 pb-3">
               {loading ? (
                 <SkeletonRows count={5} rowClassName="h-9" />
               ) : needsReattach ? (
                 <div className="py-2">
-                  <button
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation()
-                      setReassignOpen(true)
-                    }}
-                    className="self-start rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                    aria-label="Attach a connection to this view"
-                  >
-                    <FetchErrorBadge message="Connection missing — click to reattach" />
-                  </button>
+                  <ReattachConnectionButton onClick={() => setReassignOpen(true)} />
                 </div>
               ) : error ? (
                 <div className="py-2"><FetchErrorBadge message="Couldn't load errors" /></div>

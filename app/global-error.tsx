@@ -9,6 +9,7 @@
 import { useEffect } from 'react'
 import { Inter, Bricolage_Grotesque } from 'next/font/google'
 import { ErrorScreen } from '@/app/(components)/ErrorScreen'
+import { BRAND_CSS_VARS } from '@/constants/brand'
 import './globals.css'
 
 const inter = Inter({
@@ -33,7 +34,11 @@ export default function GlobalError({
   }, [error])
 
   return (
-    <html lang="en" className={`${inter.variable} ${bricolage.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${bricolage.variable} h-full antialiased`}
+      style={BRAND_CSS_VARS}
+    >
       <body className="min-h-full bg-white text-foreground">
         <title>Something went wrong · Databerry</title>
         <ErrorScreen

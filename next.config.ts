@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      // Browsers and search engines still ask for this address directly.
+      { source: '/favicon.ico', destination: '/icon' },
       {
         source: '/ingest/static/:path*',
         destination: `${POSTHOG_HOST}/static/:path*`,

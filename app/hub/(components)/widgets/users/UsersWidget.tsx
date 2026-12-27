@@ -7,8 +7,9 @@ import { CountryFlag } from '@/components/CountryFlag'
 import { BaseWidget } from '../(components)/BaseWidget'
 import { WidgetBody } from '../(components)/WidgetBody'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
-import { FetchErrorBadge } from '../live-value/LiveValueWidget'
+import { FetchErrorBadge } from '../(components)/FetchErrorBadge'
 import { ReassignConnectionDialog } from '../(components)/ReassignConnectionDialog'
+import { ReattachConnectionButton } from '../(components)/ReattachConnectionButton'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ConnectionMissingError, type PosthogUserRow } from '@/lib/api'
 import type { ViewResourceError } from '@/lib/hooks/useViewResource'
@@ -243,6 +244,7 @@ export function UsersWidget({
             refreshing={refreshing}
             onPin={onPin}
             isPinned={isPinned}
+            view={view}
           />
         }
         body={
@@ -251,17 +253,7 @@ export function UsersWidget({
               <SkeletonRows count={5} rowClassName="h-9" />
             ) : needsReattach ? (
               <div className="py-2">
-                <button
-                  type="button"
-                  onClick={e => {
-                    e.stopPropagation()
-                    setReassignOpen(true)
-                  }}
-                  className="self-start rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                  aria-label="Attach a connection to this view"
-                >
-                  <FetchErrorBadge message="Connection missing — click to reattach" />
-                </button>
+                <ReattachConnectionButton onClick={() => setReassignOpen(true)} />
               </div>
             ) : error ? (
               <div className="py-2"><FetchErrorBadge message="Couldn't load users" /></div>

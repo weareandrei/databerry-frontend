@@ -1,19 +1,20 @@
+import { BRAND_COLOR, BRAND_COLOR_LIGHT, BRAND_TINTS } from '@/constants/brand'
 import type { EChartsOption } from 'echarts'
 
-export const CHART_COLORS = [
-  '#FF5D78',
-  '#FF7B5D',
-  '#FC5327',
-  '#FFA446',
-  '#3D8BFD',
-  '#A56AF2',
-] as const
+/**
+ * Colour for the nth biggest item (0 = biggest) in a ranked list or stack.
+ * Past the last shade everything shares the palest one — rows carry their
+ * own names, so the colour only has to say "bigger" or "smaller".
+ */
+export function rankColor(rank: number): string {
+  return BRAND_TINTS[Math.min(rank, BRAND_TINTS.length - 1)]!
+}
 
 export const CHART_THEME = {
-  primary: CHART_COLORS[0],
-  barGradientBottom: CHART_COLORS[1],
-  stroke: '#ECECF0',
-  muted: '#838385',
+  primary: BRAND_COLOR,
+  barGradientBottom: BRAND_COLOR_LIGHT,
+  stroke: '#E7E5E2',
+  muted: '#706E6B',
   foreground: '#1B1B1B',
   fontFamily: 'var(--font-inter), Inter, system-ui, sans-serif',
 } as const
@@ -39,7 +40,7 @@ export function overviewBarCategoryGap(categoryCount: number): string {
   return '20%'
 }
 
-/** Crosshair snap labels on X/Y axes — brand pink, not ECharts' default blue-grey. */
+/** Crosshair snap labels on X/Y axes — brand colour, not ECharts' default blue-grey. */
 export const AXIS_POINTER_LABEL = {
   backgroundColor: CHART_THEME.primary,
   color: '#ffffff',
@@ -139,9 +140,15 @@ export function mergeChartOptions(
     ? option.yAxis.map(axis => mergeYAxisItem(axis as object))
     : mergeYAxisItem((option.yAxis as object | undefined) ?? {})
 
+  // ECharts shows a hand over bars and lines by default, but ours aren't
+  // clickable — they only show a tooltip.
+  const series = [option.series ?? []]
+    .flat()
+    .map(s => ({ cursor: 'default', ...s })) as EChartsOption['series']
+
   return {
     animation: false,
-    color: [...CHART_COLORS],
+    color: [...BRAND_TINTS],
     textStyle: {
       fontFamily: CHART_THEME.fontFamily,
       color: CHART_THEME.foreground,
@@ -151,5 +158,6 @@ export function mergeChartOptions(
     tooltip,
     xAxis,
     yAxis,
+    series,
   }
 }

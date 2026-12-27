@@ -1,110 +1,150 @@
 'use client'
 
 /**
- * Hub home — the workspace-level landing page.
- *
- * Layout (per the structural redesign):
- *   - Top bar: project select + global date controls.
- *   - Centered greeting + agent ask box. Submitting the box deep-links
- *     to `/hub/agent-chat?q=…`, which auto-sends the prompt — the
- *     conversation itself never happens on the home page.
- *   - Mini project overview cards — one per project, visitors + revenue
- *     for the globally selected date range.
- *
- * Gone from this page (moved, not lost):
- *   - The Dashboard/Agent toggle — replaced by the launcher + the
- *     dedicated agent routes.
- *   - The all-projects grid — projects now live at
- *     `/hub/project/[id]`, reached via the icon rail.
+ * All projects together: the totals, the chat (or what's new), each project's graph,
+ * then the widgets pinned from them. Once something is asked, the chat block grows
+ * a little to hold the conversation; the rest of the page stays as it is.
  */
 
-import { useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { useDashboard } from '@/contexts/DashboardContext'
-import { DashboardHeader } from '@/app/hub/(components)/navigation/DashboardHeader'
-import { HomeGreetingHeader } from '@/app/hub/home/(components)/HomeGreetingHeader'
-import { ProjectsSummaryView } from '@/app/hub/(components)/views/ProjectsSummaryView'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { HelpImproveCard, SuggestFeatureDialog } from '@/app/hub/(components)/feedback/SuggestFeature'
+import { PAGE_SHEET, PageBody, PageSheet } from '@/app/hub/(components)/layout/PageBody'
 import { PinnedWidgetsView } from '@/app/hub/(components)/views/PinnedWidgetsView'
+import { SkeletonBlock } from '@/app/hub/(components)/widgets/(components)/WidgetSkeleton'
+import { AgentChat } from '@/app/hub/agent-chat/AgentChat'
+import { GettingStarted } from '@/app/hub/home/(components)/GettingStarted'
+import {
+  EXPAND_EASE,
+  EXPAND_SECONDS,
+  HomeChatLinks,
+  useRestingHeight,
+  type HomeChatLink,
+} from '@/app/hub/home/(components)/HomeChatExpand'
+import { HomeInsights } from '@/app/hub/home/(components)/HomeInsights'
+import { HomeProjects } from '@/app/hub/home/(components)/HomeProjects'
+import { HomeSideCard, type HomeTab } from '@/app/hub/home/(components)/HomeSideCard'
+import { HomeTotals } from '@/app/hub/home/(components)/HomeTotals'
 import { WelcomeEmpty } from '@/app/hub/home/(components)/WelcomeEmpty'
-import { ChatEmpty } from '@/app/hub/agent-chat/(components)/ChatEmpty'
-import { MobileTopBar } from '@/app/hub/(components)/mobile/MobileTopBar/MobileTopBar'
-import { MobileHomeBody } from '@/app/hub/(components)/mobile/MobileHomeBody/MobileHomeBody'
+import { useDashboard } from '@/contexts/DashboardContext'
+import { cn } from '@/lib/utils'
+
+/** The chat shown on Home; a new `key` is a new one. Home starts on a new conversation. */
+type ChatSession = HomeChatLink & { key: number }
+
+/** How much taller the chat block gets with a conversation in it. */
+const GROWTH = 1.3
 
 export default function HomePage() {
-  const router = useRouter()
-  const { projects: projectsCtx, connections, pins: pinsCtx } = useDashboard()
-  const [prompt, setPrompt] = useState('')
+  const { projects: projectsCtx, pins: pinsCtx } = useDashboard()
+  const reduceMotion = useReducedMotion()
+  const [tab, setTab] = useState<HomeTab>('ask')
+  const [suggestOpen, setSuggestOpen] = useState(false)
+  const [session, setSession] = useState<ChatSession>({ key: 0, fresh: true })
+  const [expanded, setExpanded] = useState(false)
+  const [sheet, setSheet] = useState<HTMLDivElement | null>(null)
+  const resting = useRestingHeight(sheet, expanded)
 
-  const projects = useMemo(
-    () => projectsCtx.projects.filter(p => !p.id.startsWith('temp-')),
-    [projectsCtx.projects],
+  const expand = useCallback(() => {
+    setTab('ask')
+    setExpanded(true)
+  }, [])
+  const openLink = useCallback(
+    (link: HomeChatLink) => {
+      setSession(s => ({ ...link, key: s.key + 1 }))
+      expand()
+    },
+    [expand],
   )
+  // Back to everything, with a new conversation in the box; the one before is kept.
+  const back = useCallback(() => {
+    setExpanded(false)
+    setSession(s => ({ key: s.key + 1, fresh: true }))
+  }, [])
 
-  const mcpConnections = useMemo(
-    () => connections.connections.filter(c => c.type === 'mcp'),
-    [connections.connections],
-  )
+  // A conversation opened from further down the page: bring the chat into view.
+  useEffect(() => {
+    if (expanded) sheet?.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' })
+  }, [expanded, sheet, reduceMotion])
 
-  const launchAgent = (q?: string) => {
-    const trimmed = (q ?? '').trim()
-    router.push(
-      trimmed ? `/hub/agent-chat?q=${encodeURIComponent(trimmed)}` : '/hub/agent-chat',
-    )
-  }
-
-  const showWelcome = !projectsCtx.loading && projects.length === 0
-  const projectsLoading = projectsCtx.loading
-  const pinsLoading = pinsCtx.loading
-  const showPinnedSection = pinsCtx.pinnedViews.length > 0
+  // One that's still being created has nothing to load yet.
+  const projects = projectsCtx.projects.filter(p => !p.id.startsWith('temp-'))
+  const loading = projectsCtx.loading && projects.length === 0
 
   return (
     <>
-      <div className="lg:hidden h-[calc(100dvh-60px)] flex flex-col bg-white">
-        <MobileTopBar variant="home" />
-        <MobileHomeBody />
-      </div>
-
-      <div className="hidden lg:flex h-screen flex-col">
-        <DashboardHeader
-          showProjectSelectDropdown
-          showCreateProjectButton
-          onCreateProject={() => projectsCtx.openModal()}
-        />
-
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-          {showWelcome ? (
+      <PageBody title="Home" split>
+        <Suspense>
+          <HomeChatLinks onOpen={openLink} />
+        </Suspense>
+        {!loading && projects.length === 0 ? (
+          <PageSheet>
             <WelcomeEmpty onCreate={() => projectsCtx.openModal()} />
-          ) : (
-            <div className="flex flex-col gap-10 px-6 pt-8 pb-12">
-              <section className="flex flex-col items-center">
-                <HomeGreetingHeader />
-                <div className="w-full max-w-3xl">
-                  <ChatEmpty
-                    value={prompt}
-                    onChange={setPrompt}
-                    onSubmit={() => launchAgent(prompt)}
-                    sending={false}
-                    mcpConnections={mcpConnections}
-                    hideTitle
-                  />
-                </div>
-              </section>
+          </PageSheet>
+        ) : (
+          <>
+            <PageSheet className="@container shrink-0">
+              <HomeTotals />
+            </PageSheet>
 
-              <ProjectsSummaryView projects={projects} loading={projectsLoading} />
-
-              {(showPinnedSection || pinsLoading) && (
-                <PinnedWidgetsView
-                  pins={pinsCtx.pinnedViews}
-                  projects={projects}
-                  loading={pinsLoading}
-                  unpinView={pinsCtx.unpinView}
-                  onConnectionAssigned={pinsCtx.replacePin}
-                />
+            {/* The chat, what's new, or what to do first: one centred block. */}
+            <motion.div
+              ref={setSheet}
+              initial={false}
+              animate={{
+                height: expanded && resting > 0 ? Math.round(resting * GROWTH) : 'auto',
+              }}
+              transition={reduceMotion ? { duration: 0 } : { duration: EXPAND_SECONDS, ease: EXPAND_EASE }}
+              className={cn(
+                PAGE_SHEET,
+                '@container relative flex shrink-0 flex-col overflow-hidden p-4 md:p-6 lg:p-8',
+                // The conversation starts near the top.
+                expanded && 'pt-3 md:pt-4 lg:pt-5',
               )}
-            </div>
-          )}
+            >
+              <HomeSideCard
+                tab={tab}
+                onSelect={setTab}
+                expanded={expanded}
+                ask={
+                  <AgentChat
+                    key={session.key}
+                    initialQuery={session.initialQuery}
+                    chatId={session.chatId}
+                    fresh={session.fresh}
+                    onActive={expand}
+                    onBack={expanded ? back : undefined}
+                  />
+                }
+                insights={<HomeInsights />}
+                gettingStarted={<GettingStarted project={projects[0]} />}
+              />
+            </motion.div>
+
+            {loading ? (
+              <PageSheet>
+                <SkeletonBlock className="h-[320px] w-full rounded-[20px]" />
+              </PageSheet>
+            ) : (
+              <HomeProjects projects={projects} />
+            )}
+
+            {pinsCtx.pinnedViews.length > 0 && (
+              <PinnedWidgetsView
+                pins={pinsCtx.pinnedViews}
+                projects={projects}
+                onUnpin={pinsCtx.unpinView}
+                onConnectionAssigned={pinsCtx.replacePin}
+              />
+            )}
+          </>
+        )}
+        {/* On a computer this is in the bottom bar's menu. */}
+        <div className="lg:hidden">
+          <HelpImproveCard onSuggest={() => setSuggestOpen(true)} />
         </div>
-      </div>
+      </PageBody>
+      <SuggestFeatureDialog open={suggestOpen} onOpenChange={setSuggestOpen} />
     </>
   )
 }

@@ -43,9 +43,11 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, X } from '@phosphor-icons/react'
+import { X } from '@phosphor-icons/react'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Pressable } from '@/components/ui/Pressable'
+import { TextBackButton } from '../layout/TextBackButton'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { ALGORITHM } from '@/lib/api'
 
@@ -250,14 +252,12 @@ export function FeedbackWidget() {
   if (hidden) return null
 
   return (
-    // `fixed bottom-4 right-4 md:bottom-6 md:right-6`: anchors to the
-    // viewport corner. Mobile gets less margin so the pill doesn't
-    // crowd against the thumb-reach zone; desktop has more breathing
-    // room. `z-40` keeps it below `z-50` modals (so opening a sheet
+    // Bottom-right corner, above the phone's "Create" button and, where the
+    // window is too narrow for both, above the bottom bar. `z-40` keeps it below `z-50` modals (so opening a sheet
     // covers the widget cleanly) but above page content.
     <div
       ref={containerRef}
-      className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-40 flex flex-col items-end"
+      className="fixed right-4 bottom-20 z-40 flex flex-col items-end md:right-6 md:bottom-6 lg:max-[1480px]:bottom-24"
     >
       {/* Popover. Renders ABOVE the trigger pill (the trigger stays
           visible in place underneath) so the user always sees the
@@ -273,14 +273,7 @@ export function FeedbackWidget() {
                 <h3 className="text-sm font-semibold text-foreground">
                   How are you finding Databerry?
                 </h3>
-                <button
-                  type="button"
-                  onClick={closeAndDismiss}
-                  className="inline-flex size-6 items-center justify-center rounded-md text-subtle hover:text-foreground hover:bg-hover-fill transition-colors cursor-pointer"
-                  aria-label="Close feedback"
-                >
-                  <X size={14} weight="bold" />
-                </button>
+                <CloseButton onClick={closeAndDismiss} />
               </div>
               {/* The emoji row. `text-3xl` keeps the faces large
                   enough to read as a feeling rather than as an
@@ -289,16 +282,15 @@ export function FeedbackWidget() {
                   beat without committing yet. */}
               <div className="grid grid-cols-5 gap-1">
                 {RATINGS.map(r => (
-                  <button
+                  <Pressable
                     key={r.value}
-                    type="button"
                     onClick={() => handlePickRating(r.value)}
                     aria-label={r.label}
                     title={r.label}
-                    className="group flex items-center justify-center aspect-square rounded-xl text-3xl transition-all hover:bg-primary/10 hover:scale-110 active:scale-95 cursor-pointer"
+                    className="group flex items-center justify-center aspect-square rounded-xl text-3xl hover:bg-primary/10 hover:scale-110"
                   >
                     {r.emoji}
-                  </button>
+                  </Pressable>
                 ))}
               </div>
               {/* Hint copy below the ladder. The emojis themselves
@@ -318,23 +310,10 @@ export function FeedbackWidget() {
           {stage === 'compose' && selectedRating && (
             <div className="p-4">
               <div className="flex items-center justify-between mb-3">
-                <button
-                  type="button"
-                  onClick={() => setStage('rating')}
-                  className="inline-flex items-center gap-1 text-xs text-subtle hover:text-foreground transition-colors cursor-pointer"
-                  aria-label="Back to rating"
-                >
-                  <ArrowLeft size={12} weight="bold" />
-                  <span>Change rating</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={closeAndDismiss}
-                  className="inline-flex size-6 items-center justify-center rounded-md text-subtle hover:text-foreground hover:bg-hover-fill transition-colors cursor-pointer"
-                  aria-label="Close feedback"
-                >
-                  <X size={14} weight="bold" />
-                </button>
+                <TextBackButton onClick={() => setStage('rating')} aria-label="Back to rating">
+                  Change rating
+                </TextBackButton>
+                <CloseButton onClick={closeAndDismiss} />
               </div>
               {/* Show the picked emoji as the new "header" — visual
                   confirmation that we registered the rating, so the
@@ -355,30 +334,24 @@ export function FeedbackWidget() {
                   placeholder="Optional — anything on your mind?"
                   rows={4}
                   maxLength={2000}
-                  className="mt-1.5 w-full text-sm border border-stroke rounded-md px-3 py-2 bg-white outline-none focus:ring-1 focus:ring-brand/30 focus:border-primary/40 resize-none placeholder:text-subtle"
+                  className="mt-1.5 w-full text-sm border border-stroke rounded-md px-3 py-2 bg-white outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/40 resize-none placeholder:text-subtle"
                   autoFocus
                 />
               </label>
               <div className="mt-3 flex items-center justify-end gap-2">
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  pill
                   onClick={closeAndDismiss}
                   disabled={submitting}
-                  className="text-xs text-subtle hover:text-foreground px-2 py-1 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                  className="text-xs text-subtle"
                 >
                   Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={submitting}
-                  className={cn(
-                    'inline-flex items-center justify-center rounded-full h-8 px-4 text-xs font-medium transition-colors cursor-pointer',
-                    'bg-primary text-white hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed',
-                  )}
-                >
+                </Button>
+                <Button pill onClick={handleSubmit} disabled={submitting} className="px-4 text-xs">
                   {submitting ? 'Sending…' : 'Send feedback'}
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -419,16 +392,29 @@ export function FeedbackWidget() {
           than mobile (`h-12`) because pointer targets stay easy to
           hit at both scales without dominating the layout. */}
       {stage === 'closed' && (
-        <button
-          type="button"
+        <Pressable
           onClick={() => setStage('rating')}
           aria-expanded={false}
           aria-label="Open feedback widget"
-          className="inline-flex items-center justify-center rounded-full border border-stroke bg-white shadow-card h-12 w-12 md:h-14 md:w-14 text-2xl md:text-3xl leading-none hover:bg-hover-fill hover:scale-105 active:scale-95 transition-all cursor-pointer"
+          className="inline-flex items-center justify-center rounded-full border border-stroke bg-white shadow-card h-12 w-12 md:h-14 md:w-14 text-2xl md:text-3xl leading-none hover:bg-hover-fill hover:scale-105"
         >
           <span aria-hidden="true">🙂</span>
-        </button>
+        </Pressable>
       )}
     </div>
+  )
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      onClick={onClick}
+      className="text-subtle"
+      aria-label="Close feedback"
+    >
+      <X size={14} weight="bold" />
+    </Button>
   )
 }

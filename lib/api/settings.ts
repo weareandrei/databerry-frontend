@@ -39,15 +39,16 @@ export interface ProjectSettings {
   projectId: string
   conversionConnectionId: string | null
   conversionEvent: string | null
+  /** Tiles in Overview's top row, in order; `null` until someone picks them. */
+  keyTiles: string[] | null
 }
+
+export type ProjectSettingsPatch = Partial<Omit<ProjectSettings, 'projectId'>>
 
 export const PROJECT_SETTINGS = {
   get: (projectId: string) => apiFetch<ProjectSettings>(`/project-settings/${projectId}`),
 
-  update: (
-    projectId: string,
-    patch: { conversionConnectionId?: string | null; conversionEvent?: string | null },
-  ) =>
+  update: (projectId: string, patch: ProjectSettingsPatch) =>
     apiFetch<ProjectSettings>(`/project-settings/${projectId}`, {
       method: 'PUT',
       body: JSON.stringify(patch),

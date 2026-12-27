@@ -38,6 +38,12 @@ export interface Connection {
   gaPropertyId?: string | null
   gaPropertyName?: string | null
   vercelProjectName?: string | null
+  /** Where the connection lives at the provider — for "Check in …" links. */
+  posthogHost?: string | null
+  posthogProjectId?: string | null
+  stripeAccountId?: string | null
+  stripeTestMode?: boolean
+  sentryOrgSlug?: string | null
   /** Set when `type === 'mcp'` — the MCP server endpoint. Shown on
    *  the row in the MCP connections section so the user can identify
    *  which server it points at. Credentials are NOT round-tripped. */

@@ -1,6 +1,7 @@
 'use client'
 
 import { cn } from '@/lib/utils'
+import { Pressable } from '@/components/ui/Pressable'
 import type { TimelineAxisTick } from '../types'
 
 export function TimelineAxisMark({
@@ -39,11 +40,11 @@ export function TimelineAxisMark({
 
   if (onDayClick && tick.at) {
     return (
-      <button
-        type="button"
+      <Pressable
+        press="none"
         onClick={() => onDayClick(tick.at!)}
         className={cn(
-          'flex h-full w-full cursor-pointer transition-colors hover:bg-hover-fill',
+          'flex h-full w-full hover:bg-hover-fill',
           fullCell
             ? 'items-start justify-center rounded-none pt-3'
             : 'items-center justify-center rounded-md px-0.5',
@@ -51,7 +52,7 @@ export function TimelineAxisMark({
         aria-label={`View ${tick.accentLabel ?? ''} ${tick.primaryLabel}`.trim()}
       >
         {label}
-      </button>
+      </Pressable>
     )
   }
 

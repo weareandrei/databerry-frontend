@@ -16,13 +16,13 @@
 
   /* ── App palette ── */
   --color-surface: var(--c-surface);                 /* F7F6F9 — dashboard / muted surfaces */
-  --color-layer: var(--c-layer);                     /* F9F7F8 — 3D card tray below tiles     */
   --color-stroke: var(--c-stroke);                   /* ECECF0 — default borders             */
-  --color-primary: var(--c-primary);                 /* FF5D78 — primary accent              */
+  --color-primary: var(--c-primary);                 /* the brand colour — constants/brand.ts */
   --color-subtle: var(--c-subtle);                   /* A8A2AF — placeholders, icons, hints   */
   --color-hover-fill: var(--c-hover-fill);           /* hover / active fills on surfaces     */
+  --color-brand-secondary: var(--brand-secondary);   /* the second brand colour — constants/brand.ts */
   --color-chart-bar-top: var(--c-primary);           /* overview chart bar gradient (top)    */
-  --color-chart-bar-bottom: var(--c-chart-bar-bottom); /* overview chart bar gradient (bottom) — FF7B5D only */
+  --color-chart-bar-bottom: var(--c-chart-bar-bottom); /* overview chart bar gradient (bottom) — lighter brand colour */
   --shadow-card: 2px 2px 20px 2px rgba(0, 0, 0, 0.05); /* shared card shadow                */
   --shadow-pill: 2px 2px 5px rgba(0, 0, 0, 0.05);      /* round-icon pill drop shadow       */
   --shadow-control: 0px 1px 2px 0px rgba(0, 0, 0, 0.08); /* compact control / icon shadow   */
@@ -170,12 +170,12 @@ html {
 }
 
 :root {
-  /* ── Shared palette primitives ── */
+  /* ── Shared palette primitives ──
+     `--brand` / `--brand-light` come from constants/brand.ts (set on <html>). */
   --c-surface: #F7F6F9;
-  --c-layer: #F9F7F8;
   --c-stroke: #ECECF0;
-  --c-primary: #FF5D78;
-  --c-chart-bar-bottom: #FF7B5D;
+  --c-primary: var(--brand);
+  --c-chart-bar-bottom: var(--brand-light);
   --c-subtle: #A8A2AF;
   --c-hover-fill: #EFEDF2;
 
@@ -185,18 +185,18 @@ html {
   --card-foreground: #1B1B1B;
   --popover: #ffffff;
   --popover-foreground: #1B1B1B;
-  --primary: #FF5D78;
+  --primary: var(--brand);
   --primary-foreground: #ffffff;
-  --secondary: #FC5327;
+  --secondary: var(--brand);
   --secondary-foreground: #ffffff;
   --muted: #F7F6F9;
-  --muted-foreground: #838385;
+  --muted-foreground: #6F6E75;
   --accent: #F7F6F9;
   --accent-foreground: #1B1B1B;
   --destructive: oklch(0.577 0.245 27.325);
   --border: #ECECF0;
   --input: #ECECF0;
-  --ring: #FF5D78;
+  --ring: var(--brand);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -205,12 +205,12 @@ html {
   --radius: 0.625rem;
   --sidebar: #F7F6F9;
   --sidebar-foreground: #1B1B1B;
-  --sidebar-primary: #FF5D78;
+  --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #EFEDF2;
   --sidebar-accent-foreground: #1B1B1B;
   --sidebar-border: #ECECF0;
-  --sidebar-ring: #FF5D78;
+  --sidebar-ring: var(--brand);
 }
 
 .dark {
@@ -251,10 +251,39 @@ html {
   * {
     @apply border-border outline-ring/50;
   }
+  /* Every button and clickable label gets the hand, wherever it's drawn
+     (Tailwind 4 leaves buttons with the arrow). Disabled ones don't. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  label[for],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  /* Never leave one word alone on the last line. */
+  h1, h2, h3, h4, h5, h6 {
+    text-wrap: balance;
+  }
+  p, li, blockquote, figcaption {
+    text-wrap: pretty;
+  }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* The dashboard's backdrop: the grey surface with a faint dot grid. */
+@layer utilities {
+  .dotted-backdrop {
+    background-color: var(--c-surface);
+    background-image: radial-gradient(circle, #d9d6e0 1px, transparent 1.2px);
+    background-size: 18px 18px;
+    background-position: 9px 9px;
+    background-attachment: local;
   }
 }

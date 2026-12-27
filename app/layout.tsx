@@ -7,6 +7,7 @@ import { PostHogProvider } from '@/app/(components)/PostHogProvider'
 import { QueryProvider } from '@/lib/queries/QueryProvider'
 import './globals.css'
 import { Analytics } from '@vercel/analytics/next'
+import { BRAND_CSS_VARS } from '@/constants/brand'
 import { SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from '@/constants/seo'
 
 const inter = Inter({
@@ -49,7 +50,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${bricolage.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${bricolage.variable} h-full antialiased`}
+      style={BRAND_CSS_VARS}
+    >
       <head>
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-W42QXKQN2L"
@@ -66,10 +71,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
 
       <body className="min-h-full bg-background text-foreground">
-        <PostHogProvider
-          token={process.env.POSTHOG_PROJECT_TOKEN}
-          host={process.env.POSTHOG_HOST}
-        >
+        <PostHogProvider token={process.env.POSTHOG_PROJECT_TOKEN} host={process.env.POSTHOG_HOST}>
           <QueryProvider>
             <AuthProvider>
               <Analytics />

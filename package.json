@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3007",
     "build": "next build",
     "start": "next start",
     "format": "prettier --write \"{app,components,constants,contexts,hooks,lib,store,types,utils}/**/*.{ts,tsx}\" \"*.ts\""
@@ -22,7 +22,6 @@
     "@supabase/ssr": "^0.10.0",
     "@supabase/supabase-js": "^2.101.0",
     "@tanstack/react-query": "^5.108.4",
-    "@tanstack/react-query-devtools": "^5.108.4",
     "@tanstack/react-virtual": "^3.14.5",
     "@vercel/analytics": "^2.0.1",
     "camera-controls": "^3.1.2",

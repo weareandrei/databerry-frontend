@@ -4,9 +4,8 @@
  * CenterDialog — the original centered popup, extracted verbatim from the
  * legacy `components/ui/dialog.tsx`. Use for confirmations and small forms.
  *
- * For multi-step flows (create connection, create view, connection detail),
- * use `BottomDialog` from the same folder instead — that one's a bottom
- * sheet with internal page navigation and drag-to-dismiss.
+ * Multi-step flows (connections, views, plans) open in the hub panel
+ * (`useHubPanel`) instead.
  *
  * The legacy `Dialog`/`DialogContent`/etc. names still work via the shim at
  * `components/ui/dialog.tsx`, which re-exports these under the old names.

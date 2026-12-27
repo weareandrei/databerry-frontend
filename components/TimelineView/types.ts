@@ -34,7 +34,7 @@ export interface TimelineRenderNodeProps<T> {
  *   and virtualization — the parts that are hard to get right.
  * - **renderNode** is the single extension point for card chrome.
  * - **Data fetching** uses `useTimelineNodes` in a domain wrapper
- *   (e.g. `PersonEventsTimeline`) when you need loading/empty/filter
+ *   (e.g. the project Timeline) when you need loading/empty/filter
  *   logic around the fetch. Pass resolved `nodes` into TimelineView.
  *   For trivial cases (no pre-render filtering), you may pass `fetchNodes`
  *   via `TimelineViewWithData` instead.

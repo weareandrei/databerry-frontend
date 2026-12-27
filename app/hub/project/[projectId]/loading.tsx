@@ -1,17 +1,13 @@
-/**
- * Route-transition fallback for every `/hub/project/[id]/*` page.
- */
+import { PageBody } from '@/app/hub/(components)/layout/PageBody'
 
-import { BodySkeleton } from '@/app/hub/(components)/skeletons/BodySkeleton'
-import { DashboardHeaderSkeleton } from '@/app/hub/(components)/navigation/DashboardHeader'
-
-export default function ProjectSubpageLoading() {
+/** While one of a project's pages loads. */
+export default function ProjectPageLoading() {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <DashboardHeaderSkeleton showActions />
-      <div className="flex-1 min-h-0 overflow-hidden">
-        <BodySkeleton />
+    <PageBody title="Loading">
+      <div aria-hidden className="flex animate-pulse flex-col gap-4">
+        <div className="h-24 rounded-2xl bg-surface" />
+        <div className="h-80 rounded-2xl bg-surface" />
       </div>
-    </div>
+    </PageBody>
   )
 }

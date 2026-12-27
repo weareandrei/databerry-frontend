@@ -11,10 +11,11 @@
  * table says how to fix it (`campaignHint`).
  */
 
-import { useRouter } from 'next/navigation'
 import { MegaphoneSimple } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { useHubPanel } from '@/hooks/useHubPanel'
 import { cn } from '@/lib/utils'
+import { Pressable } from '@/components/ui/Pressable'
 import type { OverviewCampaign, OverviewCampaignsResponse } from '@/lib/api'
 import type { Widget } from '@/types/widget'
 import { BaseWidget } from '../(components)/BaseWidget'
@@ -22,7 +23,7 @@ import { WidgetBody } from '../(components)/WidgetBody'
 import { SkeletonRows } from '../(components)/WidgetSkeleton'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
 import { useCampaignsData } from '../data/useCampaignsData'
-import { FetchErrorBadge } from '../live-value/LiveValueWidget'
+import { FetchErrorBadge } from '../(components)/FetchErrorBadge'
 import {
   AnalyticsNotice,
   ProviderIssueNotice,
@@ -61,7 +62,7 @@ const NUM = 'whitespace-nowrap py-2 pl-3 text-right tabular-nums @lg:pl-4'
 /** Columns that step aside when the tile is narrow (its own width). */
 const WIDE_ONLY = 'hidden @lg:table-cell'
 
-function CampaignsTable({ data }: { data: OverviewCampaignsResponse }) {
+export function CampaignsTable({ data }: { data: OverviewCampaignsResponse }) {
   const { spendCurrency, totals } = data
   // No payments in the period means no currency from Stripe — a bare "0" next
   // to "$0" reads like a count.
@@ -71,7 +72,7 @@ function CampaignsTable({ data }: { data: OverviewCampaignsResponse }) {
   const comparable = !spendCurrency || !revenueCurrency || spendCurrency === revenueCurrency
 
   const row = (c: OverviewCampaign) => (
-    <tr key={c.key} className="border-b border-black/[0.06]">
+    <tr key={c.key} className="border-b border-stroke last:border-b-0">
       <td className="max-w-0 py-2 font-medium" title={c.name}>
         <span className="line-clamp-2 break-words leading-snug @lg:line-clamp-1">{c.name}</span>
       </td>
@@ -102,8 +103,8 @@ function CampaignsTable({ data }: { data: OverviewCampaignsResponse }) {
 
   return (
     <table className="w-full text-sm">
-      <thead className="sticky top-0 z-[1] bg-white text-xs text-muted-foreground">
-        <tr className="[&>th]:pb-1.5 [&>th]:font-normal">
+      <thead className="sticky top-0 z-[1] bg-white text-xs text-subtle">
+        <tr className="border-b border-stroke [&>th]:pb-2 [&>th]:font-medium">
           <th scope="col" className="w-full text-left">
             Campaign
           </th>
@@ -130,8 +131,8 @@ function CampaignsTable({ data }: { data: OverviewCampaignsResponse }) {
       </thead>
       <tbody>{data.campaigns.map(row)}</tbody>
       <tfoot>
-        <tr className="font-medium">
-          <td className="py-2">All campaigns</td>
+        <tr className="border-t border-stroke font-medium text-foreground">
+          <td className="py-2 text-muted-foreground">Total</td>
           <td className={cn(NUM, WIDE_ONLY)} />
           <td className={cn(NUM, WIDE_ONLY)} />
           <td className={NUM}>{formatMoney(totals.spend, spendCurrency)}</td>
@@ -150,9 +151,6 @@ function CampaignsTable({ data }: { data: OverviewCampaignsResponse }) {
     </table>
   )
 }
-
-const HINT_BUTTON =
-  'shrink-0 cursor-pointer font-medium text-foreground underline-offset-2 hover:underline disabled:cursor-progress disabled:opacity-60'
 
 function HintLine({
   hint,
@@ -184,14 +182,19 @@ function HintLine({
         : null
 
   return (
-    <div className="mt-2 flex items-start justify-between gap-3 border-t border-black/[0.06] pt-2 text-xs text-muted-foreground">
+    <div className="mt-2 flex items-start justify-between gap-3 rounded-lg bg-surface px-3 py-2 text-xs text-muted-foreground">
       <p className="text-pretty">
         {hint.kind === 'issue' ? providerIssueCopy(hint.issue).title : hint.text}
       </p>
       {action && (
-        <button type="button" onClick={action.run} disabled={action.busy} className={HINT_BUTTON}>
+        <Pressable
+          press="none"
+          onClick={action.run}
+          disabled={action.busy}
+          className="shrink-0 font-medium text-foreground underline-offset-2 hover:underline"
+        >
           {action.label}
-        </button>
+        </Pressable>
       )}
     </div>
   )
@@ -205,6 +208,8 @@ interface Props {
   onPin?: (id: string) => void
   isPinned?: boolean
   projectName?: string
+  /** No border: it sits straight on the page. */
+  chromeless?: boolean
 }
 
 export function ProjectCampaignsWidget({
@@ -215,17 +220,20 @@ export function ProjectCampaignsWidget({
   onPin,
   isPinned,
   projectName,
+  chromeless = false,
 }: Props) {
   const query = useCampaignsData(view.projectId, dateFrom, dateTo)
   const refresh = () => void query.refetch()
 
   return (
     <BaseWidget
+      variant={chromeless ? 'borderless' : 'default'}
       header={
         <WidgetTileHeader
           name={view.name}
           connectionType={view.connectionType}
           connectionLabel="Spend and revenue"
+          icon={MegaphoneSimple}
           onUntrack={onUntrack}
           viewId={view.id}
           projectName={projectName}
@@ -237,18 +245,33 @@ export function ProjectCampaignsWidget({
       }
       body={
         <WidgetBody className="mt-2 pb-3">
-          {query.isPending ? (
-            <SkeletonRows count={5} rowClassName="h-9" />
-          ) : query.isError ? (
-            <div className="py-2">
-              <FetchErrorBadge message="Couldn't load campaigns" />
-            </div>
-          ) : (
-            <CampaignsBody projectId={view.projectId} data={query.data} onRetry={refresh} />
-          )}
+          <CampaignsPanel projectId={view.projectId} dateFrom={dateFrom} dateTo={dateTo} />
         </WidgetBody>
       }
     />
+  )
+}
+
+/** The table, or why there isn't one. */
+export function CampaignsPanel({
+  projectId,
+  dateFrom,
+  dateTo,
+}: {
+  projectId: string
+  dateFrom: string
+  dateTo: string
+}) {
+  const query = useCampaignsData(projectId, dateFrom, dateTo)
+  if (query.isPending) return <SkeletonRows count={5} rowClassName="h-9" />
+  if (query.isError)
+    return (
+      <div className="py-2">
+        <FetchErrorBadge message="Couldn't load campaigns" />
+      </div>
+    )
+  return (
+    <CampaignsBody projectId={projectId} data={query.data} onRetry={() => void query.refetch()} />
   )
 }
 
@@ -261,8 +284,8 @@ function CampaignsBody({
   data: OverviewCampaignsResponse
   onRetry: () => void
 }) {
-  const router = useRouter()
-  const openConnections = () => router.push(`/hub/project/${projectId}/connections`)
+  const panel = useHubPanel()
+  const openConnections = () => panel.open({ kind: 'connections', projectId })
   const noAnalytics = useNoAnalyticsNotice(openConnections)
   const hint = campaignHint(data)
 

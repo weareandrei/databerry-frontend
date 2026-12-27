@@ -1,6 +1,5 @@
-/** Stripe OAuth, view data, product filter and sync. */
+/** Stripe view data, product filter and sync. */
 import { apiFetch, tzParam } from './client'
-import { oauthStartQuery, type OAuthStartOptions } from './oauthStart'
 
 /** Top-customer row for the `stripe_top_customers` list tile. */
 export interface StripeTopCustomer {
@@ -55,11 +54,6 @@ export interface StripeAccountStatus {
 export const stripeApi = {
   // ── Stripe ────────────────────────────────────────────────────────────────
 
-  /** Stripe Connect. `reconnectConnectionId` must be an oauth `stripe`
-   *  connection — `stripe_manual` (API key) can't be reconnected via OAuth. */
-  getStripeOAuthUrl: (opts?: OAuthStartOptions) =>
-    apiFetch<{ url: string }>(`/stripe/oauth/start${oauthStartQuery(opts)}`),
-
   getStripeManualLiveValue: (
     connectionId: string,
     viewType: string,
@@ -74,13 +68,12 @@ export const stripeApi = {
   getStripeManualChartData: (
     connectionId: string,
     viewType: string,
-    dateFrom?: string,
-    dateTo?: string,
-    mode?: 'daily' | 'weekly' | 'monthly',
+    dateFrom: string,
+    dateTo: string,
     tz?: string | null,
   ) =>
     apiFetch<{ points: { label: string; value: number }[] }>(
-      `/stripe/views/chart-data?connectionId=${connectionId}&viewType=${viewType}${dateFrom ? `&dateFrom=${dateFrom}&dateTo=${dateTo ?? dateFrom}` : ''}${mode ? `&mode=${mode}` : ''}${tzParam(tz)}`,
+      `/stripe/views/chart-data?connectionId=${connectionId}&viewType=${viewType}&dateFrom=${dateFrom}&dateTo=${dateTo}&mode=weekly${tzParam(tz)}`,
     ),
 
   /**

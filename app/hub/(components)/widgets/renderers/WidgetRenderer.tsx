@@ -56,7 +56,7 @@ import { ListWidget } from '@/app/hub/(components)/widgets/list/ListWidget'
 import { SentryIssuesWidget } from '@/app/hub/(components)/widgets/sentry/SentryIssuesWidget'
 import { formatIsoDateRange } from '@/utils/dateHelpers'
 import type { Widget } from '@/types/widget'
-import { padPointsToPeriod } from '../data/padPointsToPeriod'
+import type { BucketSize } from '@/types/dates'
 
 // ── View-type dispatch helpers ─────────────────────────────────────────────
 
@@ -97,14 +97,14 @@ interface WidgetRendererProps {
   isRange: boolean
   dateFrom: string
   dateTo: string
-  mode: 'daily' | 'weekly' | 'monthly'
+  bucketSize: BucketSize
   /** User's currently-selected timezone, threaded into per-view data
    *  hooks so day-bucketing math runs in wall-clock time. Read once at
    *  the top of `useProjectView` from `state.ui.globalTimeZone`. */
   tz: string | null
   /** Omit on home pins — Unpin replaces Untrack there. */
   onUntrack?: (id: string) => void
-  onPin: (viewId: string) => void
+  onPin?: (viewId: string) => void
   onConnectionAssigned?: (updated: Widget) => void
   /**
    * When true, the picked `<LiveValueWidget*>` renders without its own
@@ -125,7 +125,7 @@ function WidgetRendererImpl({
   isRange,
   dateFrom,
   dateTo,
-  mode,
+  bucketSize,
   tz,
   onUntrack,
   onPin,
@@ -134,9 +134,9 @@ function WidgetRendererImpl({
   forcePinned,
 }: WidgetRendererProps) {
   const live = useWidgetLiveValue(view, { dateFrom, dateTo, tz })
-  const stripeChart = useStripeChart(view, { dateFrom, dateTo, mode, tz })
-  const gaChart = useGAChart(view, { dateFrom, dateTo, mode, tz })
-  const posthogChart = usePosthogChart(view, { dateFrom, dateTo, tz })
+  const stripeChart = useStripeChart(view, { dateFrom, dateTo, bucketSize, tz })
+  const gaChart = useGAChart(view, { dateFrom, dateTo, bucketSize, tz })
+  const posthogChart = usePosthogChart(view, { dateFrom, dateTo, bucketSize, tz })
   const meetings = useCalendlyMeetings(view, { dateFrom, dateTo, tz })
   const customers = useStripeTopCustomers(view, { dateFrom, dateTo, tz })
   // `usePosthogFunnel` short-circuits when the view isn't a funnel
@@ -161,7 +161,7 @@ function WidgetRendererImpl({
     ? formatIsoDateRange(dateFrom, dateTo) ?? undefined
     : undefined
 
-  const handlePin = () => onPin(view.id)
+  const handlePin = onPin && (() => onPin(view.id))
   const isPinned = forcePinned ?? view.isPinned
   const sharedCardProps = {
     view,
@@ -177,7 +177,7 @@ function WidgetRendererImpl({
     return (
       <ChartWidget
         {...sharedCardProps}
-        points={padPointsToPeriod(stripeChart.points, mode, dateFrom)}
+        points={stripeChart.points}
         loading={stripeChart.loading}
         error={stripeChart.error}
         total={stripeChart.total}
@@ -190,7 +190,7 @@ function WidgetRendererImpl({
     return (
       <ChartWidget
         {...sharedCardProps}
-        points={padPointsToPeriod(gaChart.points, mode, dateFrom)}
+        points={gaChart.points}
         loading={gaChart.loading}
         error={gaChart.error}
         total={gaChart.total}
@@ -203,7 +203,7 @@ function WidgetRendererImpl({
     return (
       <ChartWidget
         {...sharedCardProps}
-        points={padPointsToPeriod(posthogChart.points, mode, dateFrom)}
+        points={posthogChart.points}
         loading={posthogChart.loading}
         error={posthogChart.error}
         total={posthogChart.total}

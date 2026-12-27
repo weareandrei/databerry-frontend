@@ -5,7 +5,7 @@
  * home page (`<MobileHomeBody>` renders `<HelpImproveCard>` directly).
  *
  * Two pieces:
- *   - `HelpImproveCard` — the presentational promo card (orange chip
+ *   - `HelpImproveCard` — the presentational promo card (brand-coloured chip
  *     → heading → blurb → brand "Suggest feature" CTA). Caller wires
  *     `onSuggest` to open the dialog.
  *   - `SuggestFeatureDialog` — the modal: textarea → POST
@@ -24,11 +24,12 @@ import {
   CenterDialogHeader,
 } from '@/components/ui/Dialog/CenterDialog'
 import { ALGORITHM } from '@/lib/api'
+import { Button } from '@/components/ui/button'
 
 export function HelpImproveCard({ onSuggest }: { onSuggest: () => void }) {
   return (
-    <div className="rounded-xl border border-stroke shadow-card bg-white p-4 flex flex-col items-center text-center">
-      {/* Orange chip — the visual the rail button mirrors. */}
+    <div className="rounded-xl border border-stroke bg-white p-4 flex flex-col items-center text-center">
+      {/* Brand-coloured chip — the visual the rail button mirrors. */}
       <div className="w-11 h-11 rounded-full bg-primary flex items-center justify-center mb-3">
         <ChatCircleDots size={22} weight="fill" className="text-white" />
       </div>
@@ -36,13 +37,9 @@ export function HelpImproveCard({ onSuggest }: { onSuggest: () => void }) {
       <p className="text-xs text-muted-foreground leading-relaxed mb-4">
         Tell us the feature you need. We will add it to our todo list!
       </p>
-      <button
-        type="button"
-        onClick={onSuggest}
-        className="w-full rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-semibold py-2.5 transition-colors cursor-pointer"
-      >
+      <Button size="lg" onClick={onSuggest} className="h-10 w-full font-semibold">
         Suggest feature
-      </button>
+      </Button>
     </div>
   )
 }
@@ -111,27 +108,30 @@ export function SuggestFeatureDialog({
           rows={5}
           maxLength={5000}
           disabled={submitting}
-          className="w-full text-sm border border-stroke rounded-md px-3 py-2.5 bg-white outline-none focus:ring-1 focus:ring-brand/30 focus:border-primary/40 resize-none placeholder:text-subtle disabled:opacity-60"
+          className="w-full text-sm border border-stroke rounded-md px-3 py-2.5 bg-white outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/40 resize-none placeholder:text-subtle disabled:opacity-60"
           autoFocus
         />
 
         <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="lg"
+            pill
             onClick={() => onOpenChange(false)}
             disabled={submitting}
-            className="text-xs text-subtle hover:text-foreground px-3 py-2 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+            className="text-xs text-subtle"
           >
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            size="lg"
+            pill
             onClick={submit}
             disabled={submitting || text.trim().length === 0}
-            className="inline-flex items-center justify-center rounded-full h-9 px-4 text-xs font-medium bg-primary hover:bg-primary/90 text-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-4 text-xs"
           >
             {submitting ? 'Sending…' : 'Send suggestion'}
-          </button>
+          </Button>
         </div>
       </CenterDialogContent>
     </CenterDialog>

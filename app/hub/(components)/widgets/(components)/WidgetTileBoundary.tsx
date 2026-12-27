@@ -13,6 +13,7 @@
 import type { ReactNode } from 'react'
 import { Warning } from '@phosphor-icons/react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { Pressable } from '@/components/ui/Pressable'
 import { BaseWidget } from './BaseWidget'
 
 interface WidgetTileBoundaryProps {
@@ -41,13 +42,13 @@ function WidgetErrorCard({ onRetry }: { onRetry: () => void }) {
       >
         <Warning size={20} className="text-muted-foreground" aria-hidden />
         <p className="text-sm font-medium text-foreground">Couldn&apos;t render this widget</p>
-        <button
-          type="button"
+        <Pressable
+          press="none"
           onClick={onRetry}
-          className="cursor-pointer text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
         >
           Try again
-        </button>
+        </Pressable>
       </div>
     </BaseWidget>
   )

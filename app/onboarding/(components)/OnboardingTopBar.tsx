@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { DATABERRY_LOGO_PATH } from '@/constants/brand'
 import { NotchBar } from '@/app/(components)/navbar'
 import { cn } from '@/lib/utils'
+import { Pressable } from '@/components/ui/Pressable'
 import { STEPS } from '../constants'
 
 export function OnboardingTopBar({
@@ -41,13 +42,13 @@ export function OnboardingTopBar({
           </span>
         ))}
       </div>
-      <button
-        type="button"
+      <Pressable
+        press="none"
         onClick={signOut}
-        className="text-sm font-medium text-foreground underline underline-offset-2 hover:text-black transition-colors cursor-pointer"
+        className="text-sm font-medium text-foreground underline underline-offset-2 hover:text-black"
       >
         Sign out
-      </button>
+      </Pressable>
     </NotchBar>
   )
 }

@@ -2,7 +2,6 @@
 
 /** Overview chart metric pill: predefined options plus per-connection cascade submenus. */
 import { useMemo } from 'react'
-import Image from 'next/image'
 import { CaretDown, Check } from '@phosphor-icons/react'
 import {
   DropdownMenu,
@@ -26,13 +25,6 @@ import {
 } from './overviewChartMetrics'
 
 /**
- * Metric picker rendered as a single pill: a chart-type icon (bar vs line,
- * SVG from `/public/icons/`) on the left, the current metric label in the
- * middle, a caret on the right. The old textual "Primary" / "Overlay"
- * labels were dropped — the icon now indicates whether the metric is
- * plotted as bars or as the overlay line.
- */
-/**
  * Metric dropdown — handles both predefined options (top group) and
  * connection-sourced metrics (cascade submenus). The component is
  * stateless: it displays the CURRENT selection (either a predefined
@@ -52,8 +44,6 @@ import {
  * can't actually fetch data for would just produce empty charts.
  */
 export function MetricDropdown<T extends string | null>({
-  iconSrc,
-  iconAlt,
   value,
   options,
   onChange,
@@ -62,10 +52,10 @@ export function MetricDropdown<T extends string | null>({
   onRequestPosthogEvent,
   projectId,
   connectionsOverride,
-  fullWidth = false,
+  mark,
+  quiet = false,
+  emptyLabel,
 }: {
-  iconSrc: string
-  iconAlt: string
   value: T
   options: { value: T; label: string }[]
   onChange: (next: T) => void
@@ -90,8 +80,12 @@ export function MetricDropdown<T extends string | null>({
    *  page demo, where there's no `DashboardProvider`). Real callers
    *  omit it and the cascade reads from dashboard context as before. */
   connectionsOverride?: { id: string; type: string; projectId: string | null }[] | null
-  /** Phone overview footer — full-width stacked triggers with taller py. */
-  fullWidth?: boolean
+  /** The metric's colour key: the button doubles as the legend. */
+  mark: React.ReactNode
+  /** A plain label instead of a pill. */
+  quiet?: boolean
+  /** Says this while nothing is picked, instead of the option's name. */
+  emptyLabel?: string
 }) {
   // `useDashboardOptional` returns null on the landing-page demo (no
   // `DashboardProvider` in that tree). Without the optional variant,
@@ -128,12 +122,12 @@ export function MetricDropdown<T extends string | null>({
   // places, not "Event count" in one and the name in the other).
   const connectionDerived = connectionDisplay(connectionMetric)
   const current = options.find(o => o.value === value) ?? options[0]
-  const triggerLabel = connectionDerived?.label ?? current.label
+  const triggerLabel = connectionDerived?.label ?? (value === null && emptyLabel ? emptyLabel : current.label)
 
   // Resolve a picked cascade option into a concrete connection
   // ref. We grab the FIRST eligible connection of the matching type
   // — same convention as the rest of the dashboard when multiple
-  // connections of one type exist (see CreateViewModal's
+  // connections of one type exist (see `AddViewSteps`'
   // `connList[0]` selection). Future iteration: push a connection
   // picker sub-page when count > 1.
   const handlePickConnectionMetric = (opt: ConnectionMetricOption) => {
@@ -168,20 +162,19 @@ export function MetricDropdown<T extends string | null>({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          'inline-flex items-center gap-2 rounded-lg border border-stroke bg-white pl-3 pr-2.5 text-sm font-medium text-foreground shadow-none transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/10 cursor-pointer',
-          fullWidth ? 'h-auto w-full max-w-none py-3' : 'h-9 max-w-[200px]',
+          'inline-flex max-w-[200px] cursor-pointer items-center gap-2 rounded-full font-medium transition-[background-color,color,scale] duration-150 ease-out hover:bg-hover-fill focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none active:scale-[0.97] data-popup-open:bg-hover-fill',
+          quiet
+            ? // Its text lines up with what's under it; the hover reaches past it.
+              'relative -mx-2.5 h-8 px-2.5 text-[13px] text-muted-foreground before:absolute before:-inset-y-1.5 before:inset-x-0 hover:text-foreground data-popup-open:text-foreground'
+            : 'h-9 bg-surface pr-3 pl-3.5 text-sm text-foreground',
         )}
       >
-        <Image src={iconSrc} alt={iconAlt} width={16} height={16} className="shrink-0" />
+        {mark}
         {connectionMetric && (
           <ConnectionIcon type={connectionMetric.connectionType} size={14} className="shrink-0" />
         )}
         <span className="min-w-0 truncate">{triggerLabel}</span>
-        <CaretDown
-          size={12}
-          weight="bold"
-          className={cn('shrink-0 text-subtle', fullWidth && 'ml-auto')}
-        />
+        <CaretDown size={12} weight="bold" className="shrink-0 text-subtle" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6} className="min-w-[200px]">
         {/* Predefined options — the existing top group. Selecting one

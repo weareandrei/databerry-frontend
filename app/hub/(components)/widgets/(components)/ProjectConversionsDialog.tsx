@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { CaretDown, Check, X as XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   Dialog,
   DialogContent,
@@ -20,6 +21,10 @@ import { useDashboard } from '@/contexts/DashboardContext'
 import { ConnectionIcon } from '@/app/hub/(components)/connections/(components)/ConnectionIcon'
 import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
 import { PROJECT_OVERVIEW, PROJECT_SETTINGS, type ProjectSettings } from '@/lib/api'
+import { projectSettingsKeys, useProjectSettings } from '@/lib/queries/projectSettings'
+import { SkeletonBlock } from './WidgetSkeleton'
+import { cn } from '@/lib/utils'
+import { Pressable, pressable } from '@/components/ui/Pressable'
 
 const CONVERSION_TYPES = ['posthog', 'google_analytics'] as const
 
@@ -27,15 +32,21 @@ interface ProjectConversionsDialogProps {
   projectId: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The sign-up event (or its connection) changed. */
+  onSaved?: () => void
 }
 
 export function ProjectConversionsDialog({
   projectId,
   open,
   onOpenChange,
+  onSaved,
 }: ProjectConversionsDialogProps) {
   const { connections } = useDashboard()
-  const [settings, setSettings] = useState<ProjectSettings | null>(null)
+  const queryClient = useQueryClient()
+  // Shared with the rest of the project, so it's usually there before the dialog opens.
+  const { data: settings, isPending: settingsLoading, isError: settingsFailed } =
+    useProjectSettings(projectId)
   const [events, setEvents] = useState<{ name: string }[] | null>(null)
   const [eventsLoading, setEventsLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -43,22 +54,6 @@ export function ProjectConversionsDialog({
   const eligible = connections.connections.filter(c =>
     CONVERSION_TYPES.includes(c.type as (typeof CONVERSION_TYPES)[number]),
   )
-
-  // Load current project settings when the dialog opens
-  useEffect(() => {
-    if (!open) return
-    let cancelled = false
-    PROJECT_SETTINGS.get(projectId)
-      .then(data => {
-        if (!cancelled) setSettings(data)
-      })
-      .catch(() => {
-        if (!cancelled) toast.error('Failed to load conversion settings')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open, projectId])
 
   const connectionId = settings?.conversionConnectionId ?? null
   const eventName = settings?.conversionEvent ?? null
@@ -90,6 +85,15 @@ export function ProjectConversionsDialog({
     }
   }, [open, connectionId])
 
+  /** Everything on screen that counts sign-ups reads again: settings, numbers, graphs, journey. */
+  const refreshProject = (saved: ProjectSettings) => {
+    queryClient.setQueryData(projectSettingsKeys.project(projectId), saved)
+    void queryClient.invalidateQueries({
+      predicate: q => q.queryKey[0] === 'view-data' && JSON.stringify(q.queryKey).includes(projectId),
+    })
+    onSaved?.()
+  }
+
   const saveConnection = async (id: string | null) => {
     setSaving(true)
     try {
@@ -97,7 +101,7 @@ export function ProjectConversionsDialog({
         conversionConnectionId: id,
         conversionEvent: null,
       })
-      setSettings(saved)
+      refreshProject(saved)
     } catch {
       toast.error('Failed to save')
     } finally {
@@ -109,8 +113,12 @@ export function ProjectConversionsDialog({
     setSaving(true)
     try {
       const saved = await PROJECT_SETTINGS.update(projectId, { conversionEvent: name })
-      setSettings(saved)
-      if (name) toast.success('Conversion event saved')
+      refreshProject(saved)
+      if (name) {
+        toast.success('Sign-up event saved')
+        // Picking the event is the whole job: nothing left to do here.
+        onOpenChange(false)
+      }
     } catch {
       toast.error('Failed to save')
     } finally {
@@ -129,14 +137,28 @@ export function ProjectConversionsDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {settingsLoading ? (
+          <div className="space-y-4 pt-2" aria-busy="true" aria-label="Loading conversion settings">
+            {['Connection', 'Event'].map(label => (
+              <div key={label}>
+                <p className="mb-1.5 text-xs text-subtle">{label}</p>
+                <SkeletonBlock className="h-[42px] w-full" />
+              </div>
+            ))}
+          </div>
+        ) : settingsFailed ? (
+          <p className="pt-2 text-[13px] text-muted-foreground">
+            Couldn&apos;t load this project&apos;s settings. Close this and try again.
+          </p>
+        ) : (
         <div className="space-y-4 pt-2">
           {/* Connection */}
           <div>
             <p className="text-xs text-subtle mb-1.5">Connection</p>
             <DropdownMenu>
-              <DropdownMenuTrigger
+              <PickerTrigger
                 disabled={saving}
-                className="flex w-full items-center gap-2 rounded-lg border border-stroke bg-white px-3 py-2.5 text-left text-[13px] font-medium text-foreground hover:bg-surface transition-colors cursor-pointer disabled:opacity-60"
+                onClear={connectionId ? () => void saveConnection(null) : undefined}
               >
                 {selectedConnection ? (
                   <ConnectionIcon
@@ -148,20 +170,7 @@ export function ProjectConversionsDialog({
                 <span className="flex-1 truncate">
                   {selectedConnection ? selectedConnection.name : 'Choose a connection…'}
                 </span>
-                {connectionId && (
-                  <button
-                    onClick={e => {
-                      e.stopPropagation()
-                      void saveConnection(null)
-                    }}
-                    className="text-subtle hover:text-foreground shrink-0"
-                    aria-label="Clear"
-                  >
-                    <XIcon size={12} weight="bold" />
-                  </button>
-                )}
-                <CaretDown size={10} weight="bold" className="text-muted-foreground shrink-0" />
-              </DropdownMenuTrigger>
+              </PickerTrigger>
               <DropdownMenuContent align="start" className="min-w-[260px]">
                 {eligible.length === 0 ? (
                   <DropdownMenuItem disabled className="text-xs text-subtle">
@@ -194,39 +203,25 @@ export function ProjectConversionsDialog({
             <div>
               <p className="text-xs text-subtle mb-1.5">Event</p>
               <DropdownMenu>
-                <DropdownMenuTrigger
-                  disabled={saving || eventsLoading}
-                  className="flex w-full items-center gap-2 rounded-lg border border-stroke bg-white px-3 py-2.5 text-left text-[13px] font-medium text-foreground hover:bg-surface transition-colors cursor-pointer disabled:opacity-60"
+                <PickerTrigger
+                  disabled={saving}
+                  onClear={eventName ? () => void saveEvent(null) : undefined}
                 >
+                  {/* The saved event is known before the list of events arrives. */}
                   <span className="flex-1 truncate">
-                    {eventsLoading
-                      ? 'Loading events…'
-                      : eventName
-                        ? eventName
-                        : 'Choose an event…'}
+                    {eventName ?? (eventsLoading ? 'Loading events…' : 'Choose an event…')}
                   </span>
-                  {eventName && (
-                    <button
-                      onClick={e => {
-                        e.stopPropagation()
-                        void saveEvent(null)
-                      }}
-                      className="text-subtle hover:text-foreground shrink-0"
-                      aria-label="Clear"
-                    >
-                      <XIcon size={12} weight="bold" />
-                    </button>
-                  )}
-                  <CaretDown size={10} weight="bold" className="text-muted-foreground shrink-0" />
-                </DropdownMenuTrigger>
+                </PickerTrigger>
                 <DropdownMenuContent
                   align="start"
                   className="min-w-[260px] max-h-72 overflow-y-auto"
                 >
                   {events === null || eventsLoading ? (
-                    <DropdownMenuItem disabled className="text-xs text-subtle">
-                      Loading…
-                    </DropdownMenuItem>
+                    <div className="space-y-1.5 p-1.5" aria-busy="true" aria-label="Loading events">
+                      {[0, 1, 2, 3].map(i => (
+                        <SkeletonBlock key={i} className="h-7 w-full" />
+                      ))}
+                    </div>
                   ) : events.length === 0 ? (
                     <DropdownMenuItem disabled className="text-xs text-subtle">
                       No events found for this connection.
@@ -250,7 +245,48 @@ export function ProjectConversionsDialog({
             </div>
           )}
         </div>
+        )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * A picker's trigger, with an × beside it that clears the choice. The × sits
+ * over the trigger's right side but outside it: a button can't hold a button.
+ */
+function PickerTrigger({
+  disabled,
+  onClear,
+  children,
+}: {
+  disabled: boolean
+  onClear?: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div className="relative">
+      <DropdownMenuTrigger
+        disabled={disabled}
+        className={cn(
+          pressable('none'),
+          'flex w-full items-center gap-2 rounded-lg border border-stroke bg-white px-3 py-2.5 text-left text-[13px] font-medium text-foreground hover:bg-surface',
+          onClear && 'pr-12',
+        )}
+      >
+        {children}
+        <CaretDown size={10} weight="bold" className="ml-auto shrink-0 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      {onClear && (
+        <Pressable
+          onClick={onClear}
+          disabled={disabled}
+          className="absolute top-1/2 right-7 -translate-y-1/2 rounded-sm p-0.5 text-subtle hover:text-foreground"
+          aria-label="Clear"
+        >
+          <XIcon size={12} weight="bold" />
+        </Pressable>
+      )}
+    </div>
   )
 }

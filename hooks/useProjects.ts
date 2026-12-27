@@ -5,7 +5,8 @@ import { v4 as uuidv4 } from 'uuid'
 import type { RootState, AppDispatch } from '@/store'
 import { addProject, removeProject, setProjects, updateProject, setProjectsLoading } from '@/store/slices/projectsSlice'
 import { openCreateProjectModal, closeCreateProjectModal } from '@/store/slices/uiSlice'
-import { ALGORITHM } from '@/lib/api'
+import { ALGORITHM, ApiError } from '@/lib/api'
+import { openTierPicker } from '@/hooks/useTierPicker'
 import type { Project } from '@/types/project'
 
 // TODO(tanstack-query): projects still live in Redux (read via
@@ -54,9 +55,14 @@ export function useProjects() {
       dispatch(removeProject(tempId))
       dispatch(addProject(created))
       return created
-    } catch {
+    } catch (err) {
       dispatch(removeProject(tempId))
-      toast.error('Failed to create project')
+      // Over the plan's limit: say so and offer the upgrade, not "failed".
+      if (err instanceof ApiError && err.status === 403) {
+        toast.error(err.message, { action: { label: 'Upgrade', onClick: () => openTierPicker('project-limit') } })
+      } else {
+        toast.error('Failed to create project')
+      }
       return null
     }
   }, [dispatch])

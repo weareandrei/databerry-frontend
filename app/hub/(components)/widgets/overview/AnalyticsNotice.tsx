@@ -25,6 +25,7 @@ import {
 } from '@phosphor-icons/react'
 import { useDashboardOptional } from '@/contexts/DashboardContext'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import {
   providerIssueCopy,
   useProviderIssueAction,
@@ -213,7 +214,11 @@ export function AnalyticsNotice({
   )
 
   if (variant === 'plain') {
-    return <div className={cn('flex justify-center px-4 py-10', className)}>{row}</div>
+    // `grow`: cards stretch to match their neighbours, so take the whole
+    // body and sit in its middle instead of under its top edge.
+    return (
+      <div className={cn('flex grow items-center justify-center px-4 py-10', className)}>{row}</div>
+    )
   }
   return <Veil className={className}>{row}</Veil>
 }
@@ -239,15 +244,10 @@ function Veil({ children, className }: { children: React.ReactNode; className?: 
 
 function NoticeButton({ action }: { action: NonNullable<AnalyticsNoticeContent['action']> }) {
   return (
-    <button
-      type="button"
-      onClick={action.run}
-      disabled={action.busy}
-      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-foreground px-3 text-xs font-medium text-white transition-[background-color,scale] duration-150 ease-out hover:bg-foreground/85 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-progress disabled:opacity-60"
-    >
+    <Button variant="dark" onClick={action.run} disabled={action.busy} className="px-3 text-xs">
       {action.busy && <ArrowsClockwise size={12} weight="bold" className="animate-spin" />}
       {action.label}
-    </button>
+    </Button>
   )
 }
 

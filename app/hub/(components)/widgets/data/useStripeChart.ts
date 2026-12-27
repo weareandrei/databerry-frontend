@@ -17,7 +17,9 @@ import { useViewResource, type ViewResourceError } from '@/lib/hooks/useViewReso
 import { useStripeRefreshListener } from '@/lib/hooks/useStripeSyncOnMount'
 import type { ChartPoint } from '@/components/charts/types'
 import type { Widget } from '@/types/widget'
-import type { PerViewHookOptions } from './types'
+import type { ChartRangeOptions } from './types'
+import type { BucketSize } from '@/types/dates'
+import { groupDays } from '@/utils/buckets'
 
 // Legacy chart-only types — these always render as a chart. `stripe_gross`
 // is the consolidated polymorphic type (chart by default, value when
@@ -53,17 +55,15 @@ export interface StripeChartResource {
   refresh: (() => void) | undefined
 }
 
-interface StripeChartOptions extends PerViewHookOptions {
-  /** Bucket granularity for the chart. Folder page passes `undefined`
-   *  and lets the API default kick in (per-day for short ranges, etc.). */
-  mode?: 'daily' | 'weekly' | 'monthly'
+interface StripeChartOptions extends ChartRangeOptions {
+  bucketSize: BucketSize
 }
 
 export function useStripeChart(
   view: Widget,
-  options: StripeChartOptions = {},
+  options: StripeChartOptions,
 ): StripeChartResource {
-  const { dateFrom, dateTo, mode, enabled = true, tz = null } = options
+  const { dateFrom, dateTo, bucketSize, enabled = true, tz = null } = options
   const isApplicable = enabled && isStripeChartView(view) && !!view.connectionId
 
   const fetcher = isApplicable
@@ -74,7 +74,6 @@ export function useStripeChart(
             view.type,
             dateFrom,
             dateTo,
-            mode,
             tz,
           ),
           ALGORITHM.getStripeManualLiveValue(
@@ -95,7 +94,12 @@ export function useStripeChart(
             : chartRes.points.length > 0
               ? chartRes.points.reduce((s, p) => s + p.value, 0)
               : null
-        return { points: chartRes.points, total }
+        // Two old kinds of view have dates of their own: today by the hour, and this week.
+        const points =
+          view.type === 'stripe_gross'
+            ? groupDays(chartRes.points, bucketSize, { from: dateFrom, to: dateTo })
+            : chartRes.points
+        return { points, total }
       }
     : null
 
@@ -112,7 +116,7 @@ export function useStripeChart(
     view.type,
     dateFrom,
     dateTo,
-    mode,
+    bucketSize,
     tz,
     isApplicable,
   ])

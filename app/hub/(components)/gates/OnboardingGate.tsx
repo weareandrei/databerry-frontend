@@ -39,6 +39,24 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { BrandLockup } from '@/app/(components)/BrandLockup'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAccount } from '@/hooks/useAccount'
+import { OAUTH_CALLBACK_PARAMS } from '@/lib/connections/connectionFlows'
+
+/**
+ * The OAuth callback's result params (`?google_analytics=error&reason=…`)
+ * on the current URL, if any. A callback that lands on /hub (its
+ * `returnTo` was lost) carries them over to /onboarding, so the flow can
+ * still say what happened instead of the error vanishing.
+ */
+function oauthResult(): string {
+  const from = new URLSearchParams(window.location.search)
+  const kept = new URLSearchParams()
+  for (const key of OAUTH_CALLBACK_PARAMS) {
+    const value = from.get(key)
+    if (value != null) kept.set(key, value)
+  }
+  const query = kept.toString()
+  return query ? `?${query}` : ''
+}
 
 /** Per-user cache key — `'1'` once we've seen onboarding complete. */
 const cacheKey = (userId: string) => `db_onboarded_${userId}`
@@ -76,7 +94,7 @@ export function OnboardingGate() {
       // `replace` so the half-loaded dashboard doesn't linger in
       // history — Back from onboarding shouldn't return to a page
       // that immediately re-bounces.
-      router.replace('/onboarding')
+      router.replace(`/onboarding${oauthResult()}`)
     }
   }, [onboardingComplete, user?.id, router])
 

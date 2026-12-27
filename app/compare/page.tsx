@@ -63,7 +63,7 @@ export default function CompareHub() {
 
       <div className="relative z-10">
         <main>
-          {/* Hero, on the orange canvas. */}
+          {/* Hero, on the brand-coloured canvas. */}
           <section className="px-6 pt-36 pb-12 md:pt-48 md:pb-16 text-center">
             <span className="inline-block mb-6 rounded-full bg-white/20 px-4 py-1.5 text-sm font-medium text-white shadow-[0_4px_24px_rgba(0,0,0,0.25)] backdrop-blur-sm">
               Comparisons

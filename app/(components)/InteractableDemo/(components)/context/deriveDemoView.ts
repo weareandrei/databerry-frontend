@@ -2,6 +2,7 @@
 import type { DemoView } from './demoSeedViews'
 import { chartPoints, lastColumn, sumColumn, type DemoTimeSeriesRow } from './demoTimeSeries'
 import type { DemoGlobalDate } from './demoContextTypes'
+import { demoOnlineNow, demoSubscriptions, demoTotal } from './demoOverviewChart'
 
 // ─── Time-series → view derivation ───────────────────────────────────────
 //
@@ -85,6 +86,45 @@ export function deriveView(
     case 'view-side-ga-users':
       return cast({ ...v, mockValue: String(sumColumn(rows, from, to, 'side_ga_users')) })
     default:
-      return v
+      return deriveAdded(v, range, rows)
   }
+}
+
+/** A widget added in the demo shows the same numbers as the rest of the page. */
+function deriveAdded(v: DemoView, range: DemoGlobalDate, rows: DemoTimeSeriesRow[]): DemoView {
+  const { from, to } = range
+  const gross = v.projectId === 'proj-acme' ? 'acme_gross_cents' : 'side_gross_cents'
+
+  if (v.kind === 'chart' && v.viewType === 'stripe_gross') {
+    const total = sumColumn(rows, from, to, gross)
+    return {
+      ...v,
+      mockValue: String(total),
+      chartTotal: total,
+      chartPoints: chartPoints(rows, from, to, gross),
+    }
+  }
+  if (v.kind !== 'value') return v
+
+  const value = (() => {
+    const subscriptions = demoSubscriptions(v.projectId, range, rows)
+    switch (v.viewType) {
+      case 'stripe_mrr':
+        return subscriptions && Math.round(subscriptions.mrr * 100)
+      case 'stripe_active_subs':
+        return subscriptions?.subscribers
+      case 'stripe_churn_rate':
+        return subscriptions?.churn
+      case 'ga_active_users':
+        return demoOnlineNow(v.projectId, rows)
+      case 'ga_users_today':
+        return demoTotal(v.projectId, range, rows, 'visitors')
+      case 'ga_sessions_today':
+        // Some people visit more than once.
+        return Math.round((demoTotal(v.projectId, range, rows, 'visitors') ?? 0) * 1.2)
+      case 'ga_pageviews_today':
+        return demoTotal(v.projectId, range, rows, 'pageviews')
+    }
+  })()
+  return value == null ? v : { ...v, mockValue: String(value) }
 }

@@ -34,7 +34,7 @@ import {
 } from '../demoMocks'
 import { INITIAL_VIEWS, type DemoView } from './demoSeedViews'
 import { loadDemoTimeSeries, type DemoTimeSeriesRow } from './demoTimeSeries'
-import type { DemoContextValue, DemoPage, DistributiveOmit } from './demoContextTypes'
+import type { DemoContextValue, DemoHomeTab, DemoPage, DemoPanel, DemoStep, DistributiveOmit } from './demoContextTypes'
 import { useDemoGlobalDate } from './demoDate'
 import { deriveView } from './deriveDemoView'
 import { useDemoChat } from './demoChat'
@@ -51,28 +51,33 @@ export type {
 export type {
   DemoPage,
   DemoChatMessage,
-  DateMode,
   DemoGlobalDate,
 } from './demoContextTypes'
 export { DEMO_POSTHOG_EVENTS, buildOverviewChart } from './demoOverviewChart'
-export { PRECONFIGURED_QA, DEMO_SCRIPT, type DemoQA } from './demoChat'
+export { PRECONFIGURED_QA, DEMO_SCRIPT, DEMO_STARTERS, type DemoQA } from './demoChat'
 
 const DemoContext = createContext<DemoContextValue | null>(null)
 
 // ─── Provider ─────────────────────────────────────────────────────────────
 
-export function DemoProvider({ children }: { children: React.ReactNode }) {
-  // The demo's outer container element — populated by <DemoContent>'s
-  // callback ref. Lives in state (not a useRef) so consumers like
-  // <BottomDialog container={…}> re-render once the ref resolves.
-  const [dialogContainer, setDialogContainer] = useState<HTMLElement | null>(null)
+/** What a project's top row starts with, after revenue and visitors. */
+const DEFAULT_KEY_NUMBERS: readonly string[] = [
+  'top-customer',
+  'best-day',
+  'conversion',
+  'session',
+  'online',
+  'pageviews',
+  'mrr',
+]
 
+export function DemoProvider({ children }: { children: React.ReactNode }) {
   // Navigation — opens on home, matching `/hub/home`.
   const [pageOpen, setPageOpen] = useState<DemoPage>('home')
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null)
 
   // Date pill
-  const { globalDate, setGlobalDateMode, setGlobalDateRange, shiftGlobalPeriod } =
+  const { globalDate, setGlobalPeriod, shiftGlobalPeriod } =
     useDemoGlobalDate()
 
   // Entities
@@ -104,17 +109,51 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   // Chat
-  const { chat, sendChatMessage, clearChat, pushChatMessage } = useDemoChat()
+  const { chat, sendChatMessage: send, clearChat, pushChatMessage } = useDemoChat()
+
+  // First steps
+  const [homeTab, setHomeTab] = useState<DemoHomeTab>('ask')
+  const [doneSteps, setDoneSteps] = useState<ReadonlySet<DemoStep>>(new Set())
+  const finishStep = useCallback((step: DemoStep) => {
+    setDoneSteps(prev => (prev.has(step) ? prev : new Set(prev).add(step)))
+  }, [])
+  const sendChatMessage = useCallback(
+    (content: string, answer?: string) => {
+      send(content, answer)
+      finishStep('ask')
+    },
+    [send, finishStep],
+  )
 
   // Notice
   const [notice, setNotice] = useState<string | null>(null)
 
   // ─── Navigation ────────────────────────────────────────────────────────
+  const [panel, setPanel] = useState<DemoPanel | null>(null)
+  const closePanel = useCallback(() => setPanel(null), [])
+
   const goToPage = useCallback((page: DemoPage, projectId: string | null = null) => {
+    // Connections aren't a page: they open over whatever you're looking at.
+    if (page === 'connections') return setPanel({ kind: 'connections' })
+    setPanel(null)
     setPageOpen(page)
     // The caller decides scoping: project surfaces pass a project id (so
     // the sidebar shows), home + global connections pass null.
     setCurrentProjectId(projectId)
+  }, [])
+
+  // ─── Key numbers ───────────────────────────────────────────────────────
+  const [pickedNumbers, setPickedNumbers] = useState<Record<string, readonly string[]>>({})
+  const keyNumbers = useCallback(
+    (projectId: string) => pickedNumbers[projectId] ?? DEFAULT_KEY_NUMBERS,
+    [pickedNumbers],
+  )
+  const toggleKeyNumber = useCallback((projectId: string, id: string) => {
+    setPickedNumbers(prev => {
+      const now = prev[projectId] ?? DEFAULT_KEY_NUMBERS
+      const next = now.includes(id) ? now.filter(n => n !== id) : [...now, id]
+      return { ...prev, [projectId]: next }
+    })
   }, [])
 
   // ─── Project mutations ─────────────────────────────────────────────────
@@ -167,9 +206,10 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const id = uid('view')
       const newView = { id, ...input } as unknown as DemoView
       setRawViews(prev => [...prev, newView])
+      finishStep('view')
       return id
     },
-    [],
+    [finishStep],
   )
   const renameView = useCallback((id: string, name: string) => {
     setRawViews(prev =>
@@ -180,6 +220,15 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   }, [])
   const deleteView = useCallback((id: string) => {
     setRawViews(prev => prev.filter(v => v.id !== id))
+  }, [])
+  const reorderViews = useCallback((ids: string[]) => {
+    setRawViews(prev => {
+      const byId = new Map(prev.map(v => [v.id, v]))
+      const moved = ids.flatMap(id => byId.get(id) ?? [])
+      const moving = new Set(moved.map(v => v.id))
+      let next = 0
+      return prev.map(v => (moving.has(v.id) ? moved[next++] : v))
+    })
   }, [])
   const togglePin = useCallback((viewId: string) => {
     // Discriminated-union ergonomics: spread (`{...v, pinned: !pinned}`)
@@ -237,14 +286,20 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   )
 
   const value: DemoContextValue = {
-    dialogContainer,
-    setDialogContainer,
     pageOpen,
     currentProjectId,
     goToPage,
+    panel,
+    openPanel: setPanel,
+    closePanel,
+    homeTab,
+    setHomeTab,
+    doneSteps,
+    finishStep,
+    keyNumbers,
+    toggleKeyNumber,
     globalDate,
-    setGlobalDateMode,
-    setGlobalDateRange,
+    setGlobalPeriod,
     shiftGlobalPeriod,
     projects,
     folders,
@@ -261,6 +316,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     createView,
     renameView,
     deleteView,
+    reorderViews,
     togglePin,
     createConnection,
     deleteConnection,

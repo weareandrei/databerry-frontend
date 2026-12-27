@@ -1,8 +1,11 @@
 /** Builds the demo's `OverviewChartResponse` and PostHog event catalogue from the CSV time series. */
 import { SOURCE_STYLE } from '@/constants/trafficSources'
-import type { OverviewChartResponse, PosthogEventDefinition } from '@/lib/api'
+import type { OverviewChartResponse, OverviewSource, PosthogEventDefinition } from '@/lib/api'
 import type { OverviewPrimaryMetric, OverviewSecondaryMetric } from '@/types/widget'
+import type { BucketSize } from '@/types/dates'
+import { bucketsIn } from '@/utils/buckets'
 import { groupRowsByGranularity, rowsInRange, type DemoTimeSeriesRow } from './demoTimeSeries'
+import { TODAY_ISO } from './demoDate'
 import type { DemoGlobalDate } from './demoContextTypes'
 
 // Per-source colours — pulled from `trafficSources.ts`'s `SOURCE_STYLE`
@@ -18,8 +21,8 @@ const SOURCE_COLOR = (key: string): string => SOURCE_STYLE[key]?.color ?? ''
 /**
  * Build an `OverviewChartResponse` for a project from the CSV rows
  * inside the selected range. Granularity is auto-picked by
- * `groupRowsByGranularity` so a 30-day range collapses to ~5 weekly
- * buckets instead of 30 cramped daily ones — readable at any range
+ * `groupRowsByGranularity` so a five-week range collapses to 5 weekly
+ * buckets instead of 35 cramped daily ones — readable at any range
  * size without the user having to tweak a "bucket size" knob.
  *
  * Within each bucket, source breakdowns sum across the bucket's
@@ -72,6 +75,12 @@ function visitorsForDay(r: DemoTimeSeriesRow, projectId: string): DaySources {
   }
 }
 
+// Side has no sign-up or payment columns: both follow its visitors.
+const sideSignupRate = (r: DemoTimeSeriesRow) => 3.2 + (r.side_visitors_organic % 9) / 10
+const sideSignups = (r: DemoTimeSeriesRow) =>
+  Math.round((visitorsForDay(r, 'proj-side').total * sideSignupRate(r)) / 100)
+const sidePayments = (r: DemoTimeSeriesRow) => Math.round(sideSignups(r) * 0.36)
+
 /**
  * Per-day primary metric value. The CSV only carries per-source data
  * for `visitors`; the other three primaries (pageviews / conversions /
@@ -103,13 +112,10 @@ function primaryTotalForDay(
       if (!isAcme) return r.side_pageviews
       return Math.round(visitorsForDay(r, projectId).total * 1.7)
     case 'conversions':
-      // Acme has `payment_completed` events; Side reuses dashboard
-      // events as a proxy (the demo's Side project has no real
-      // conversion column — the picker's "Conversions" choice still
-      // needs to land on *something*).
-      return isAcme ? r.acme_payments : r.side_dashboard_events
+      return isAcme ? r.acme_payments : sidePayments(r)
     case 'revenue':
-      return isAcme ? r.acme_gross_cents : r.side_gross_cents
+      // CSV stores cents; the real chart API returns dollars.
+      return (isAcme ? r.acme_gross_cents : r.side_gross_cents) / 100
   }
 }
 
@@ -127,25 +133,18 @@ function secondaryValueForDay(
   const isAcme = projectId === 'proj-acme'
   switch (metric) {
     case 'conversion_rate':
-      // Acme has it directly; Side gets a synthetic value derived
-      // from events ÷ visitors so the line tracks something
-      // plausible (and doesn't sit at a flat 0).
+      // Acme has it directly; Side's is made up (no column for it).
       if (isAcme) return r.acme_conversion_pct
-      {
-        const visitors = visitorsForDay(r, projectId).total
-        if (visitors === 0) return 0
-        const rate = (r.side_dashboard_events / visitors) * 100
-        return Math.round(rate * 10) / 10
-      }
+      return sideSignupRate(r)
     case 'bounce_rate':
-      // Synthetic — bounce roughly anti-correlates with conversion,
+      // A fraction, like Google's. Synthetic — bounce roughly anti-correlates with conversion,
       // so we use `60 - conversion*4` clamped to a 25-55% band. Side
       // gets a flatter synthetic line.
       if (isAcme) {
         const v = 60 - r.acme_conversion_pct * 4
-        return Math.max(25, Math.min(55, Math.round(v * 10) / 10))
+        return Math.max(25, Math.min(55, Math.round(v * 10) / 10)) / 100
       }
-      return 48 + Math.round(((r.side_visitors_reddit % 7) - 3) * 10) / 10
+      return (48 + (r.side_visitors_reddit % 7) - 3) / 100
     case 'avg_session_sec':
       // Synthetic — visitors lighten the per-session time when
       // traffic spikes (more new visitors = lower dwell). Range
@@ -156,7 +155,8 @@ function secondaryValueForDay(
       }
       return Math.max(60, Math.min(180, 120 + (r.side_visitors_organic % 60) - 30))
     case 'revenue':
-      return isAcme ? r.acme_gross_cents : r.side_gross_cents
+      // CSV stores cents; the real chart API returns dollars.
+      return (isAcme ? r.acme_gross_cents : r.side_gross_cents) / 100
   }
 }
 
@@ -191,21 +191,71 @@ export const DEMO_POSTHOG_EVENTS: PosthogEventDefinition[] = DEMO_EVENT_RATES.ma
   // Rough 30-day volume = rate × ~1,450 avg daily visitors × 30 days.
   volume_30_day: Math.round(e.rate * 1450 * 30),
   computed_volume: Math.round(e.rate * 1450 * 30),
-  last_seen_at: '2026-04-08T11:30:00Z',
+  last_seen_at: '2026-04-26T11:30:00Z',
   last_url: null,
 }))
 
 /** Synthetic per-day count for one PostHog event — `rate × visitors`,
  *  so it tracks traffic and stays date-aware. Unknown events fall back
  *  to a modest 5% rate so a stray ref never zeroes the chart. */
-function eventCountForDay(r: DemoTimeSeriesRow, projectId: string, eventName: string): number {
+export function eventCountForDay(r: DemoTimeSeriesRow, projectId: string, eventName: string): number {
   const rate = DEMO_EVENT_RATE.get(eventName) ?? 0.05
   return Math.round(visitorsForDay(r, projectId).total * rate)
 }
 
+
+/** The demo's "now" on its fixed today: later hours haven't happened. */
+const DEMO_NOW_HOUR = 14
+
+/** How a day's traffic spreads over its hours (sums to 1): quiet nights, busy afternoons. */
+const HOUR_SHARE = (() => {
+  const raw = Array.from({ length: 24 }, (_, h) => 0.25 + Math.exp(-((h - 14.5) ** 2) / 18) + 0.4 * Math.exp(-((h - 10) ** 2) / 6))
+  const sum = raw.reduce((a, b) => a + b, 0)
+  return raw.map(v => v / sum)
+})()
+
+const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'}`
+
+interface DemoColumn {
+  label: string
+  start?: string
+  rows: DemoTimeSeriesRow[]
+  /** Share of each row's day that falls in this column (an hour); 1 for whole days. */
+  weight: number
+  partial: boolean
+  future: boolean
+}
+
+/** The columns of the selected period: hours of a day, days of a week or month, months of a year. */
+function demoColumns(
+  rows: DemoTimeSeriesRow[],
+  range: { from: string; to: string; periodEnd: string; bucketSize: BucketSize },
+): DemoColumn[] {
+  const { from, to, periodEnd, bucketSize } = range
+  if (bucketSize === 'hour') {
+    const day = rowsInRange(rows, from, from)
+    const nowHour = from === TODAY_ISO ? DEMO_NOW_HOUR : from > TODAY_ISO ? -1 : 24
+    return HOUR_SHARE.map((weight, h) => ({
+      label: hourLabel(h),
+      rows: h < nowHour ? day : [],
+      weight,
+      partial: h === nowHour,
+      future: h > nowHour,
+    }))
+  }
+  return bucketsIn(bucketSize, { from, to: periodEnd }).map(b => ({
+    label: b.label,
+    start: b.from,
+    rows: b.from > to ? [] : rowsInRange(rows, b.from, b.to < to ? b.to : to),
+    weight: 1,
+    partial: b.from <= to && to < b.to && to === TODAY_ISO,
+    future: b.from > to,
+  }))
+}
+
 export function buildOverviewChart(
   projectId: string,
-  range: DemoGlobalDate,
+  range: { from: string; to: string; periodEnd?: string; bucketSize?: BucketSize },
   rows: DemoTimeSeriesRow[],
   primary: OverviewPrimaryMetric,
   secondary: OverviewSecondaryMetric,
@@ -219,8 +269,12 @@ export function buildOverviewChart(
   if (projectId !== 'proj-acme' && projectId !== 'proj-side') return null
 
   const { from, to } = range
-  const { groups } = groupRowsByGranularity(rows, from, to)
-  if (groups.length === 0) return null
+  // The selected period, whole: from the bottom bar. Without one, columns follow the range's length.
+  const groups: DemoColumn[] =
+    range.periodEnd && range.bucketSize
+      ? demoColumns(rows, { from, to, periodEnd: range.periodEnd, bucketSize: range.bucketSize })
+      : groupRowsByGranularity(rows, from, to).groups.map(g => ({ ...g, weight: 1, future: false }))
+  if (groups.length === 0 || groups.every(g => g.rows.length === 0)) return null
 
   // Per-day primary / secondary value providers. When an event name is
   // set for an axis, that axis plots the PostHog event's count; otherwise
@@ -243,7 +297,18 @@ export function buildOverviewChart(
     // We then SCALE the per-source split to the primary total so
     // `bySource` always sums exactly to `total` regardless of which
     // primary metric the user picked.
-    const primaryTotal = g.rows.reduce((s, r) => s + primaryOfDay(r), 0)
+    if (g.rows.length === 0) {
+      return {
+        label: g.label,
+        start: g.start,
+        partial: g.partial,
+        ...(g.future ? { future: true } : {}),
+        total: 0,
+        bySource: [],
+        secondary: null,
+      }
+    }
+    const primaryTotal = Math.round(g.rows.reduce((s, r) => s + primaryOfDay(r), 0) * g.weight * 100) / 100
     const visitorSplit = g.rows.reduce<Record<string, { label: string; value: number }>>(
       (acc, r) => {
         const day = visitorsForDay(r, projectId)
@@ -281,15 +346,18 @@ export function buildOverviewChart(
     let secondaryBucket: number | null = null
     if (secondaryValues.length > 0) {
       if (secondaryIsSum) {
-        secondaryBucket = secondaryValues.reduce((s, v) => s + v, 0)
+        secondaryBucket = Math.round(secondaryValues.reduce((s, v) => s + v, 0) * g.weight * 100) / 100
       } else {
         secondaryBucket = secondaryValues.reduce((s, v) => s + v, 0) / secondaryValues.length
-        secondaryBucket = Math.round(secondaryBucket * 10) / 10
+        secondaryBucket = Math.round(secondaryBucket * 1000) / 1000
       }
     }
 
     return {
       label: g.label,
+      start: g.start,
+      partial: g.partial,
+      ...(g.future ? { future: true } : {}),
       total: primaryTotal,
       bySource,
       secondary: secondaryBucket,
@@ -306,7 +374,7 @@ export function buildOverviewChart(
     if (all.length > 0) {
       totalSecondary = secondaryIsSum
         ? all.reduce((s, v) => s + v, 0)
-        : Math.round((all.reduce((s, v) => s + v, 0) / all.length) * 10) / 10
+        : Math.round((all.reduce((s, v) => s + v, 0) / all.length) * 1000) / 1000
     }
   }
 
@@ -316,4 +384,137 @@ export function buildOverviewChart(
     totalSecondary,
     trafficProvider: 'posthog',
   }
+}
+
+/** One metric's total over a range; `null` when the data doesn't cover all of it. */
+export function demoTotal(
+  projectId: string,
+  range: { from: string; to: string },
+  rows: DemoTimeSeriesRow[],
+  metric: OverviewPrimaryMetric,
+): number | null {
+  return coveredRows(range, rows)?.reduce(
+    (sum, r) => sum + primaryTotalForDay(r, projectId, metric),
+    0,
+  ) ?? null
+}
+
+/** One rate's daily average over a range; `null` when the data doesn't cover all of it. */
+export function demoAverage(
+  projectId: string,
+  range: { from: string; to: string },
+  rows: DemoTimeSeriesRow[],
+  metric: 'conversion_rate' | 'bounce_rate' | 'avg_session_sec',
+): number | null {
+  const covered = coveredRows(range, rows)
+  if (!covered) return null
+  return covered.reduce((n, r) => n + (secondaryValueForDay(r, projectId, metric) ?? 0), 0) / covered.length
+}
+
+/** People on the site at the demo's "now". */
+export function demoOnlineNow(projectId: string, rows: DemoTimeSeriesRow[]): number | null {
+  const latest = rows.at(-1)
+  if (!latest) return null
+  return projectId === 'proj-acme' ? latest.acme_ga_active_now : Math.round(latest.side_ga_users / 24)
+}
+
+/** Visitors, then who signed up, then who paid; `null` until the data is in. */
+export function demoJourney(
+  projectId: string,
+  range: { from: string; to: string },
+  rows: DemoTimeSeriesRow[],
+): { visitors: number; signups: number; customers: number } | null {
+  const inRange = rowsInRange(rows, range.from, range.to)
+  if (inRange.length === 0) return null
+  const sum = (pick: (r: DemoTimeSeriesRow) => number) => inRange.reduce((n, r) => n + pick(r), 0)
+  return {
+    visitors: sum(r => visitorsForDay(r, projectId).total),
+    signups: sum(r => (projectId === 'proj-acme' ? r.acme_signups : sideSignups(r))),
+    customers: sum(r => primaryTotalForDay(r, projectId, 'conversions')),
+  }
+}
+
+/** Monthly recurring revenue in dollars on the last day of a range. */
+export function demoMrr(
+  projectId: string,
+  range: { from: string; to: string },
+  rows: DemoTimeSeriesRow[],
+): number | null {
+  const last = coveredRows(range, rows)?.at(-1)
+  if (!last) return null
+  if (projectId === 'proj-acme') return last.acme_mrr_cents / 100
+  // Side has no MRR column: a month of its payments around that day.
+  const month = rows.filter(r => r.date <= last.date).slice(-30)
+  return (month.reduce((n, r) => n + r.side_gross_cents, 0) / month.length / 100) * 30
+}
+
+/** Made-up plan price and cancellations per project. */
+const SUBSCRIPTION_SAMPLE: Record<string, { perSubscriber: number; churn: number }> = {
+  'proj-acme': { perSubscriber: 49, churn: 2.1 },
+  'proj-side': { perSubscriber: 19, churn: 3.4 },
+}
+
+/** What comes in every month (dollars), how many pay it, and the percent who cancel. */
+export function demoSubscriptions(
+  projectId: string,
+  range: { from: string; to: string },
+  rows: DemoTimeSeriesRow[],
+): { mrr: number; subscribers: number; churn: number; cancelled: number; currency: string } | null {
+  const mrr = demoMrr(projectId, range, rows)
+  if (mrr === null) return null
+  const { perSubscriber, churn } =
+    SUBSCRIPTION_SAMPLE[projectId] ?? SUBSCRIPTION_SAMPLE['proj-acme']!
+  const subscribers = Math.round(mrr / perSubscriber)
+  return {
+    mrr,
+    subscribers,
+    churn,
+    cancelled: Math.round((subscribers * churn) / 100),
+    currency: 'usd',
+  }
+}
+
+export function coveredRows(
+  range: { from: string; to: string },
+  rows: DemoTimeSeriesRow[],
+): DemoTimeSeriesRow[] | null {
+  const inRange = rowsInRange(rows, range.from, range.to)
+  const days = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000) + 1
+  return inRange.length < days ? null : inRange
+}
+
+/** Splits a range's real visitor total the way the sample breakdown does. */
+export function scaleToVisitors<T extends { visitors: number }>(
+  sample: readonly T[],
+  visitors: number | null,
+): T[] {
+  const sum = sample.reduce((n, r) => n + r.visitors, 0)
+  if (visitors === null || sum === 0) return [...sample]
+  return sample.map(r => ({ ...r, visitors: Math.round((r.visitors / sum) * visitors) }))
+}
+
+/** Visitors per source over a range, most first; `null` until the data is in. */
+export function demoSources(
+  projectId: string,
+  range: { from: string; to: string },
+  rows: DemoTimeSeriesRow[],
+): OverviewSource[] | null {
+  const inRange = rowsInRange(rows, range.from, range.to)
+  if (inRange.length === 0) return null
+  const totals = new Map<string, { label: string; visitors: number }>()
+  for (const r of inRange) {
+    for (const s of visitorsForDay(r, projectId).sources) {
+      const visitors = (totals.get(s.key)?.visitors ?? 0) + s.value
+      totals.set(s.key, { label: s.label, visitors })
+    }
+  }
+  const all = [...totals.values()].reduce((n, t) => n + t.visitors, 0)
+  return [...totals]
+    .map(([source, t]) => ({
+      source,
+      ...t,
+      color: SOURCE_COLOR(source),
+      share: all > 0 ? t.visitors / all : 0,
+    }))
+    .sort((a, b) => b.visitors - a.visitors)
 }

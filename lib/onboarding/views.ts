@@ -20,27 +20,28 @@ export type ViewCreateBody = Omit<Widget, 'id' | 'userId' | 'createdAt' | 'isPin
  */
 export const SIMPLE_VIEW_DEFS: Record<
   string,
-  { source: 'posthog' | 'stripe' | 'google_analytics' | 'sentry'; name: string; config: Record<string, unknown> }
+  { source: 'posthog' | 'stripe' | 'google_analytics' | 'sentry' | 'calendly'; name: string; config: Record<string, unknown> }
 > = {
   // `$pageview` is PostHog's auto-captured event — present on
   // virtually every install, so the tile shows data immediately and
   // the user can repoint it at any event later.
   daily_counter: {
     source: 'posthog',
-    name: 'Pageviews',
+    name: 'Page views',
     config: { eventName: '$pageview', displayMode: 'chart' },
   },
   posthog_users: { source: 'posthog', name: 'Recent users', config: {} },
   stripe_gross: { source: 'stripe', name: 'Gross Volume', config: { displayMode: 'chart' } },
   stripe_mrr: { source: 'stripe', name: 'MRR', config: { displayMode: 'value' } },
   ga_users_today: { source: 'google_analytics', name: 'Users', config: { displayMode: 'chart' } },
-  ga_pageviews_today: { source: 'google_analytics', name: 'Pageviews', config: { displayMode: 'value' } },
+  ga_pageviews_today: { source: 'google_analytics', name: 'Page views', config: { displayMode: 'value' } },
   sentry_issues_list: { source: 'sentry', name: 'Errors', config: { displayMode: 'list' } },
+  calendly_meetings_list: { source: 'calendly', name: 'Meetings list', config: { displayMode: 'list' } },
 }
 
 /**
  * Map the user's view selections to concrete `POST /views` payloads.
- * Mirrors the dashboard's `CreateViewModal` payload shapes exactly
+ * Mirrors the dashboard's `AddViewSteps` payload shapes exactly
  * (same types, names, configs) so onboarding-created tiles are
  * indistinguishable from dashboard-created ones.
  *
@@ -58,7 +59,7 @@ export function buildViewPayloads(args: {
   selected: Set<string>
   projectId: string
   /** Latest connection per source type; absent key = not connected. */
-  connBySource: Partial<Record<'posthog' | 'stripe' | 'google_analytics' | 'sentry', Connection>>
+  connBySource: Partial<Record<'posthog' | 'stripe' | 'google_analytics' | 'sentry' | 'calendly', Connection>>
   /** Event picked in the Track-event dialog; falls back to
    *  `$pageview` only if somehow absent (e.g. stale persisted
    *  selection from before the picker existed). */

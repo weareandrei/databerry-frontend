@@ -8,10 +8,13 @@ interface ViewWrapperProps {
   id?: string
 }
 
-/** Grey tray around each page-level view block (folders, overview, widgets grid, etc.). */
+/**
+ * Page-level block. Deliberately no background or padding: cards sit
+ * straight on the page, never inside a tray.
+ */
 export function ViewWrapper({ children, className, id }: ViewWrapperProps) {
   return (
-    <div id={id} className={cn('rounded-xl bg-surface p-3 md:p-4', className)}>
+    <div id={id} className={cn(className)}>
       {children}
     </div>
   )

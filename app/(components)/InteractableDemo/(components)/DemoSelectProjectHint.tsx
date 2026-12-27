@@ -20,6 +20,8 @@ const ARROW_DISPLAY_W = 300
 const ARROW_DISPLAY_H = Math.round((ARROW_DISPLAY_W * ARROW_NATURAL_H) / ARROW_NATURAL_W)
 /** Tip sits this far above the Select project control. */
 const TIP_GAP_PX = 10
+/** Keeps the text off the window's left edge. */
+const EDGE_GAP_PX = 16
 const FADE_MS = 500
 
 const ANCHOR_SELECTOR = '[data-demo-select-project]'
@@ -82,7 +84,11 @@ export function DemoSelectProjectHint({ hasInteracted }: DemoSelectProjectHintPr
         return
       }
       // Tip ≈ bottom-right of the PNG, aimed near the select's leading icon.
-      const tipX = rect.left + Math.min(28, rect.width * 0.25)
+      // Slides right along the select when there's no room for the text.
+      const tipX = Math.min(
+        rect.right - 12,
+        Math.max(rect.left + Math.min(28, rect.width * 0.25), ARROW_DISPLAY_W + EDGE_GAP_PX),
+      )
       const tipY = rect.top - TIP_GAP_PX
       const nextLeft = tipX - ARROW_DISPLAY_W
       const nextTop = tipY - ARROW_DISPLAY_H
@@ -131,12 +137,14 @@ export function DemoSelectProjectHint({ hasInteracted }: DemoSelectProjectHintPr
         transition: `opacity ${FADE_MS}ms ease`,
       }}
     >
+      {/* The bar floats over the page, so the cue needs its own light behind it. */}
+      <div className="absolute -inset-x-4 -inset-y-3 rounded-full bg-white/90 blur-lg" />
       <Image
         src={ARROW_SRC}
         alt=""
         width={ARROW_NATURAL_W}
         height={ARROW_NATURAL_H}
-        className="h-full w-full object-contain"
+        className="relative h-full w-full object-contain"
         priority
       />
     </div>,

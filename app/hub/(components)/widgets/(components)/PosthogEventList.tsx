@@ -1,19 +1,8 @@
 'use client'
 
 /**
- * Shared PostHog event-definition list. Renders the grid of event
- * cards (name + 30d volume + last seen + last URL) used by both:
- *
- *   1. The CreateViewModal "Track an event" sub-page — multi-select,
- *      each picked event spawns its own daily_counter view tile
- *   2. The cascade dropdown's PostHog event picker — single-select,
- *      the picked event becomes the eventName in a
- *      ConnectionMetricRef plotted as a chart overlay
- *
- * Pure presentational. Owns no fetch / no selection state. Caller
- * passes events, the current `selectedSet`, and the `onToggle`
- * handler. Lets the two surfaces have their own semantics (single
- * vs multi) without forking the visual.
+ * PostHog events as cards (name, 30-day volume, last seen, last URL) to pick
+ * from. Draws only: the caller passes the events, what's picked and `onToggle`.
  */
 
 import { cn } from '@/lib/utils'

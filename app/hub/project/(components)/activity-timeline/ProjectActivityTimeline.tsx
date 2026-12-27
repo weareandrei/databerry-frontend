@@ -11,27 +11,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { CalendarBlank, Warning } from '@phosphor-icons/react'
-import type { PersonRow } from '@/lib/api'
+import { useHubPanel } from '@/hooks/useHubPanel'
 import { useActivityTimeline, useSyncPeople } from '@/lib/queries/people'
 import type { RootState } from '@/store'
-import { cn } from '@/lib/utils'
 import {
   AnalyticsNotice,
   useHasPeopleSource,
   usePeopleEmptyNotice,
 } from '@/app/hub/(components)/widgets/overview/AnalyticsNotice'
-import { PersonEventsSheet } from '../PersonEventsSheet'
 import { ActivityGrid } from './ActivityGrid'
-import {
-  buildDayMarks,
-  countByCategory,
-  daysInRange,
-  rangeInstants,
-  type DayMarks,
-} from './activityLayout'
-import { CATEGORY_STYLE, DRAWN_CATEGORIES, type DrawnCategory } from './activityStyle'
+import { daysInRange, rangeInstants } from './activityLayout'
+import { ActivityFilters, useActivityFilter } from './ActivityFilters'
 
 export function ProjectActivityTimeline({ projectId }: { projectId: string }) {
+  const panel = useHubPanel()
   const dateFrom = useSelector((s: RootState) => s.ui.globalDateFrom)
   const dateTo = useSelector((s: RootState) => s.ui.globalDateTo)
   const { from, to } = useMemo(() => rangeInstants(dateFrom, dateTo), [dateFrom, dateTo])
@@ -46,39 +39,18 @@ export function ProjectActivityTimeline({ projectId }: { projectId: string }) {
     syncPeople.isPending,
   )
 
-  const [hidden, setHidden] = useState<Set<DrawnCategory>>(new Set())
-  const [selected, setSelected] = useState<PersonRow | null>(null)
   // Client-only (the server can't know), so read after mount.
   const [modKey, setModKey] = useState('Ctrl')
   useEffect(() => {
     if (/Mac|iPhone|iPad/.test(navigator.platform)) setModKey('⌘')
   }, [])
 
-  const counts = useMemo(() => countByCategory(data?.events ?? []), [data])
+  const events = useMemo(() => data?.events ?? [], [data])
+  const { counts, hidden, toggle, marksByDay } = useActivityFilter(events)
   const peopleById = useMemo(
     () => new Map((data?.people ?? []).map(p => [p.id, p] as const)),
     [data],
   )
-  const marksByDay = useMemo(() => {
-    const all = buildDayMarks(data?.events ?? [])
-    if (hidden.size === 0) return all
-    const filtered = new Map<string, DayMarks>()
-    for (const [key, marks] of all) {
-      filtered.set(key, {
-        visits: hidden.has('visit') ? [] : marks.visits,
-        points: marks.points.filter(p => !hidden.has(p.event.category as DrawnCategory)),
-      })
-    }
-    return filtered
-  }, [data, hidden])
-
-  const toggle = (category: DrawnCategory) =>
-    setHidden(prev => {
-      const next = new Set(prev)
-      if (next.has(category)) next.delete(category)
-      else next.add(category)
-      return next
-    })
 
   if (isPending) return <TimelineSkeleton rows={Math.min(days.length, 10)} />
 
@@ -124,37 +96,7 @@ export function ProjectActivityTimeline({ projectId }: { projectId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {DRAWN_CATEGORIES.filter(c => (counts.get(c) ?? 0) > 0).map(category => {
-            const off = hidden.has(category)
-            return (
-              <button
-                key={category}
-                type="button"
-                aria-pressed={!off}
-                onClick={() => toggle(category)}
-                className={cn(
-                  'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-[background-color,color,border-color,scale] duration-150 ease-out active:scale-[0.97]',
-                  off
-                    ? 'border-dashed border-stroke bg-white text-subtle'
-                    : 'border-stroke bg-white text-foreground hover:bg-surface',
-                )}
-              >
-                <span
-                  className={cn(
-                    'size-2 rounded-full transition-opacity',
-                    CATEGORY_STYLE[category].dot,
-                    off && 'opacity-30',
-                  )}
-                />
-                {CATEGORY_STYLE[category].label}
-                <span className="tabular-nums text-subtle">
-                  {(counts.get(category) ?? 0).toLocaleString()}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <ActivityFilters counts={counts} hidden={hidden} onToggle={toggle} />
         <p className="ml-auto text-[11px] text-subtle">
           {modKey} + scroll to zoom · times in your timezone
         </p>
@@ -171,10 +113,8 @@ export function ProjectActivityTimeline({ projectId }: { projectId: string }) {
         days={days}
         marksByDay={marksByDay}
         peopleById={peopleById}
-        onOpenPerson={setSelected}
+        onOpenPerson={person => panel.open({ kind: 'person', person })}
       />
-
-      <PersonEventsSheet person={selected} onClose={() => setSelected(null)} />
     </div>
   )
 }

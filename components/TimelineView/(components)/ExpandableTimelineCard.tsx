@@ -2,6 +2,7 @@
 
 import { type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { Pressable, pressable } from '@/components/ui/Pressable'
 
 export interface ExpandableTimelineCardProps {
   /** Left accent bar color. */
@@ -59,11 +60,11 @@ export function ExpandableTimelineCard({
 
   return (
     <div className="relative h-full w-full" style={maxWidth != null ? { maxWidth } : undefined}>
-      <button
-        type="button"
+      <Pressable
+        press="subtle"
         onClick={stopBubble(onToggle)}
         className={cn(
-          'flex w-full overflow-hidden rounded-lg border bg-white text-left transition-shadow cursor-pointer',
+          'flex w-full overflow-hidden rounded-lg border bg-white text-left',
           collapsedHeight != null ? 'h-auto' : 'h-full',
           expanded
             ? 'invisible border-transparent shadow-none'
@@ -77,7 +78,7 @@ export function ExpandableTimelineCard({
           style={{ backgroundColor: color }}
         />
         {body}
-      </button>
+      </Pressable>
 
       {expanded && (
         <div
@@ -85,7 +86,11 @@ export function ExpandableTimelineCard({
           tabIndex={0}
           onClick={stopBubble(onToggle)}
           onKeyDown={e => onExpandedKeyDown(e, onToggle)}
-          className="absolute top-0 left-0 z-20 flex w-full cursor-pointer overflow-hidden rounded-lg border border-foreground/20 bg-white text-left shadow-card"
+          // Not a Pressable: the expanded body can hold its own links and buttons.
+          className={cn(
+            pressable('subtle'),
+            'absolute top-0 left-0 z-20 flex w-full overflow-hidden rounded-lg border border-foreground/20 bg-white text-left shadow-card',
+          )}
           style={{
             maxWidth,
             minHeight: expandedMinHeight,

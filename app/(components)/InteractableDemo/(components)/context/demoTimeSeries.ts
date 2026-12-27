@@ -226,14 +226,11 @@ export function avgColumn(
 
 // ─── Bucketing helpers ────────────────────────────────────────────────
 //
-// The demo's date pill can emit any range from 1 day to ~90 days. Naively
-// rendering one bar per day produces a forest of ~30 bars labelled
-// "Mar Mar Mar Apr Apr…" — recharts' x-axis can't fit them all and the
-// month abbreviations bunch together. Solution: auto-pick the bucket
-// granularity from the range size, so a 7-day range gets daily bars
-// labelled "Mon"/"Tue"/…, a 30-day range gets weekly bars labelled by
-// the Monday of each week ("Mar 2"/"Mar 9"/…), and 3 months gets
-// monthly bars labelled "Jan"/"Feb"/"Mar".
+// The size of a column follows from the length of the range: days for up to
+// two weeks, then weeks, then months. A column always says what it covers
+// ("Thu", "Mar 5–11", "Apr"), and weeks are counted back from the last day, so
+// every one of them is a full 7 days: a half week would look like a crash.
+// Months are calendar months, so the current one is marked as unfinished.
 
 const DOW_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
@@ -249,68 +246,58 @@ function daysBetween(fromIso: string, toIso: string): number {
 
 export type BucketGranularity = 'day' | 'week' | 'month'
 
-/**
- * Pick a bucket size that keeps the chart readable for the given
- * range. Thresholds: ≤14 days → daily (≤14 bars), ≤90 days →
- * weekly (≤13 bars), more than 90 days → monthly. Tuned so a
- * "last 30 days" range never shows more than 5 bars and a
- * "last 7 days" still feels granular.
- */
 export function chooseGranularity(fromIso: string, toIso: string): BucketGranularity {
   const days = daysBetween(fromIso, toIso) + 1
   if (days <= 14) return 'day'
-  if (days <= 90) return 'week'
+  if (days <= 62) return 'week'
   return 'month'
 }
 
-/**
- * Bucket key — a string that's unique per bucket so multiple days
- * inside the same bucket collapse into one. Daily buckets key off
- * the date itself; weekly buckets key off the Monday of the week;
- * monthly buckets key off `YYYY-MM`. Sortable as plain strings.
- */
-function bucketKeyFor(iso: string, granularity: BucketGranularity): string {
-  if (granularity === 'day') return iso
-  if (granularity === 'month') return iso.slice(0, 7) // 'YYYY-MM'
-  // 'week' — Monday of this week (UTC).
+const shortDate = (iso: string) => {
   const d = toUtcDate(iso)
-  const dow = d.getUTCDay() // 0 = Sun
-  // Monday-anchored: 0 if Mon, 6 if Sun.
-  const daysFromMonday = (dow + 6) % 7
-  const monday = new Date(d.getTime() - daysFromMonday * 86400000)
-  return monday.toISOString().slice(0, 10)
+  return `${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`
+}
+
+const addDays = (iso: string, days: number) =>
+  new Date(toUtcDate(iso).getTime() + days * 86400000).toISOString().slice(0, 10)
+
+/** Days of the same column share a key: its first day, or `YYYY-MM`. */
+function bucketKeyFor(iso: string, granularity: BucketGranularity, toIso: string): string {
+  if (granularity === 'day') return iso
+  if (granularity === 'month') return iso.slice(0, 7)
+  const weeksBack = Math.floor(daysBetween(iso, toIso) / 7)
+  return addDays(toIso, -(weeksBack * 7 + 6))
 }
 
 function bucketLabelFor(
   key: string,
   granularity: BucketGranularity,
+  fromIso: string,
   rangeDays: number,
 ): string {
-  if (granularity === 'month') {
-    // key is `YYYY-MM` — extract month index.
-    const monthIndex = parseInt(key.slice(5, 7), 10) - 1
-    return MONTH_SHORT[monthIndex]
-  }
+  if (granularity === 'month') return MONTH_SHORT[Number(key.slice(5, 7)) - 1]!
   if (granularity === 'week') {
-    // key is the Monday's date (`YYYY-MM-DD`); render as "Mar 2".
-    const d = toUtcDate(key)
-    return `${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`
+    const start = key < fromIso ? fromIso : key
+    const end = addDays(key, 6)
+    return start.slice(0, 7) === end.slice(0, 7)
+      ? `${shortDate(start)}–${toUtcDate(end).getUTCDate()}`
+      : `${shortDate(start)}–${shortDate(end)}`
   }
-  // 'day' — for short ranges (≤7 days) the day-of-week label
-  // ("Mon"/"Tue"/…) is most readable. For 8–14 day ranges it
-  // repeats every 7 days, so we switch to a date label there too.
-  const d = toUtcDate(key)
-  if (rangeDays <= 7) return DOW_LABELS[d.getUTCDay()]
-  return `${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`
+  // Weekdays repeat after a week.
+  return rangeDays <= 7 ? DOW_LABELS[toUtcDate(key).getUTCDay()]! : shortDate(key)
 }
 
 export interface BucketGroup {
   /** Stable, sortable bucket id (date or `YYYY-MM`). */
   key: string
+  /** Its first day inside the range. */
+  start: string
   /** Pre-computed display label. */
   label: string
   /** Rows that fall inside this bucket. */
   rows: DemoTimeSeriesRow[]
+  /** A month that isn't over at the end of the range. */
+  partial: boolean
 }
 
 /**
@@ -330,7 +317,7 @@ export function groupRowsByGranularity(
 
   const map = new Map<string, DemoTimeSeriesRow[]>()
   for (const r of inRange) {
-    const key = bucketKeyFor(r.date, granularity)
+    const key = bucketKeyFor(r.date, granularity, toIso)
     if (!map.has(key)) map.set(key, [])
     map.get(key)!.push(r)
   }
@@ -339,8 +326,11 @@ export function groupRowsByGranularity(
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([key, rs]) => ({
       key,
-      label: bucketLabelFor(key, granularity, rangeDays),
+      start: rs.reduce((min, r) => (r.date < min ? r.date : min), rs[0]!.date),
+      label: bucketLabelFor(key, granularity, fromIso, rangeDays),
       rows: rs,
+      partial:
+        granularity === 'month' && key === toIso.slice(0, 7) && addDays(toIso, 1).slice(0, 7) === key,
     }))
 
   return { groups, granularity }
@@ -354,7 +344,7 @@ export function groupRowsByGranularity(
  * `lastColumn` instead, not this helper.
  *
  * Bucket size is auto-picked from the range so 7-day windows render
- * 7 bars and 30-day windows render ~5 weekly bars instead of 30
+ * 7 bars and five-week windows render 5 weekly bars instead of 35
  * crammed daily bars.
  */
 export function chartPoints(

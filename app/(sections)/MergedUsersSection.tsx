@@ -4,11 +4,11 @@
  * "Merged users across all analytics tools" landing section.
  *
  * Sibling of `<AgentModeSection>` — same calm static card (no
- * scroll-scale choreography), same glass wrapper + floating badge —
- * but the body hosts `<PeopleShowcase>`: an auto-playing People table
- * that opens a person's event-timeline bottom sheet, scrolls it, and
- * loops. The story: every tool's events (Stripe, PostHog, Google
- * Analytics) collapsed into ONE profile per person.
+ * scroll-scale choreography), same glass wrapper —
+ * but the body hosts `<PeopleShowcase>`: the hub's Users page with the
+ * demo's people, where someone is picked and their profile opens in the
+ * bottom bar's panel, in a loop. The story: every tool's events (Stripe,
+ * PostHog, Google Analytics) collapsed into ONE profile per person.
  */
 
 import { PeopleShowcase } from '@/app/(components)/PeopleShowcase'
@@ -21,8 +21,7 @@ const MergedUsersSection = () => {
       className="relative px-4 md:px-[10vw] py-32 bg-gradient-to-b from-white via-surface to-white overflow-x-clip"
     >
       {/* Header cluster — H2 + subhead, centred. Mirrors the Agent
-          mode section exactly (no eyebrow; the floating badge on the
-          card signals "feature demo"). */}
+          mode section exactly (no eyebrow). */}
       <div className="flex flex-col items-center text-center max-w-3xl mx-auto">
         <RevealOnScroll delay={0} y={16}>
           <h2
@@ -51,11 +50,7 @@ const MergedUsersSection = () => {
         <div className="mt-14 mx-auto max-w-4xl">
           <div className="border-2 border-white shadow-[0_0_48px_8px_rgba(0,0,0,0.08)] rounded-2xl">
             <div className="bg-white/35 rounded-2xl overflow-hidden">
-              <div className="flex justify-center py-3">
-                <MergedUsersBadge />
-              </div>
-
-              <div className="mx-3 mb-3 rounded-xl overflow-hidden bg-white border border-stroke shadow-card">
+              <div className="m-3 rounded-xl overflow-hidden bg-white border border-stroke shadow-card">
                 <div className="h-[440px] md:h-[480px] xl:h-[520px]">
                   <PeopleShowcase />
                 </div>
@@ -69,16 +64,3 @@ const MergedUsersSection = () => {
 }
 
 export default MergedUsersSection
-
-const MergedUsersBadge = () => {
-  // Same chip chrome as `<AgentModeBadge>` / `<DemoBadge>` so the
-  // showcase cards read as one family.
-  return (
-    <span className="inline-flex items-center rounded-full bg-white/25 shadow-[0_0_12px_4px_rgba(0,0,0,0.08)] p-1">
-      <span className="rounded-full bg-white px-4 py-1 text-xs font-light text-black whitespace-nowrap">
-        /people
-      </span>
-    </span>
-  )
-}
-

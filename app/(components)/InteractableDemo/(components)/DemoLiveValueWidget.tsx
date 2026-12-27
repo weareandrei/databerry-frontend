@@ -72,7 +72,7 @@ interface DemoLiveValueWidgetProps {
    * Optional project-name pill rendered next to the tile title.
    * Pinned-views row uses this to disambiguate which project each
    * tile came from (the row mixes tiles from different projects, so
-   * "Pageviews" alone is ambiguous between Acme and Initech).
+   * "Page views" alone is ambiguous between Acme and Initech).
    * Inside a project page, the project context is already obvious
    * from the surrounding chrome — so the badge is omitted there.
    */

@@ -14,7 +14,9 @@ import { ALGORITHM } from '@/lib/api'
 import { useViewResource, type ViewResourceError } from '@/lib/hooks/useViewResource'
 import type { ChartPoint } from '@/components/charts/types'
 import type { Widget } from '@/types/widget'
-import type { PerViewHookOptions } from './types'
+import type { ChartRangeOptions } from './types'
+import type { BucketSize } from '@/types/dates'
+import { groupDays } from '@/utils/buckets'
 
 export function isPosthogChartView(view: Widget): boolean {
   if (view.connectionType !== 'posthog') return false
@@ -36,11 +38,15 @@ export interface PosthogChartResource {
   refresh: (() => void) | undefined
 }
 
+interface PosthogChartOptions extends ChartRangeOptions {
+  bucketSize: BucketSize
+}
+
 export function usePosthogChart(
   view: Widget,
-  options: PerViewHookOptions = {},
+  options: PosthogChartOptions,
 ): PosthogChartResource {
-  const { dateFrom, dateTo, enabled = true, tz = null } = options
+  const { dateFrom, dateTo, bucketSize, enabled = true, tz = null } = options
   const isApplicable = enabled && isPosthogChartView(view) && !!view.connectionId
 
   const fetcher = isApplicable
@@ -52,7 +58,7 @@ export function usePosthogChart(
           dateTo,
           tz,
         )
-        const points = res.points ?? []
+        const points = groupDays(res.points ?? [], bucketSize, { from: dateFrom, to: dateTo })
         const total = points.length > 0 ? points.reduce((s, p) => s + p.value, 0) : null
         return { points, total }
       }
@@ -70,6 +76,7 @@ export function usePosthogChart(
     view.id,
     dateFrom,
     dateTo,
+    bucketSize,
     tz,
     isApplicable,
   ])

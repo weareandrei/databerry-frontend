@@ -32,11 +32,9 @@
  *     above modals (`z-50`), the feedback widget (`z-40`), the
  *     onboarding gate (`z-[90]`) and the sidebar. The whole
  *     dashboard becomes uninteractive while this is mounted.
- *   - While the subscription picker is open we UNMOUNT the gate
- *     chrome (not just lower its opacity). `TierPickerSheet` uses
- *     `BottomDialog` at `z-50`; leaving the gate up would paint over
- *     the sheet and make "See subscription plans" look dead. Closing
- *     the picker without buying remounts the gate.
+ *   - "See subscription plans" opens the plans in the bottom bar's
+ *     dialog, and the gate steps aside while they're open (it would
+ *     cover them). Closing them without buying brings the gate back.
  *   - Fades in over 1 s from opacity 0 → 100 once it decides to
  *     show. The two-RAF dance below ensures the initial opacity-0
  *     state actually paints to the DOM before we flip the flag, so
@@ -59,11 +57,14 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { useSelector } from 'react-redux'
 import { CanvasBackground } from '@/app/(components)/CanvasBackground'
 import { PhoneBezel } from '@/app/(components)/PhoneBezel'
-import { TierPickerSheet } from '@/app/hub/(components)/navigation/(components)/TierPickerSheet'
+import { CtaButton } from '@/components/ui/CtaButton'
+import { Pressable } from '@/components/ui/Pressable'
 import { useAccount } from '@/hooks/useAccount'
+import { useHubPanel } from '@/hooks/useHubPanel'
+import type { RootState } from '@/store'
 import { useAuth } from '@/contexts/AuthContext'
 import { trackEvent, EVENT } from '@/lib/posthog'
 
@@ -81,8 +82,9 @@ export function SubscriptionGate() {
   // 1 triggers the fade-in animation.
   const [mounted, setMounted] = useState(false)
   const [faded, setFaded] = useState(false)
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const { planId, rawPlanId, trialEndsAt, loading } = useAccount()
+  const pickerOpen = useSelector((s: RootState) => s.ui.panel?.kind === 'plan')
+  const panel = useHubPanel()
+  const { rawPlanId, trialEndsAt, loading } = useAccount()
   const { signOut } = useAuth()
 
   // Re-evaluated every minute (and on every account change) so a
@@ -111,7 +113,6 @@ export function SubscriptionGate() {
         }
         if (!expired && prev) {
           setFaded(false)
-          setPickerOpen(false)
         }
         return expired
       })
@@ -122,85 +123,70 @@ export function SubscriptionGate() {
     return () => clearInterval(timer)
   }, [loading, rawPlanId, trialEndsAt])
 
-  if (!mounted) return null
+  // Steps aside while the plans are open: at `z-[100]` it would cover them.
+  if (!mounted || pickerOpen) return null
 
   return (
-    <>
-      {/* Gate chrome stays down while the plans sheet is open —
-          `BottomDialog` portals at `z-50`, and this overlay is
-          `z-[100]`, so leaving it up would cover the sheet. */}
-      {!pickerOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex flex-col overflow-hidden"
-          style={{
-            opacity: faded ? 1 : 0,
-            transition: `opacity ${FADE_DURATION_MS}ms ease-in-out`,
-          }}
-          aria-modal="true"
-          role="dialog"
-          aria-labelledby="subscription-gate-title"
-        >
-          <CanvasBackground />
-          <PhoneBezel />
+    <div
+      className="fixed inset-0 z-[100] flex flex-col overflow-hidden"
+      style={{
+        opacity: faded ? 1 : 0,
+        transition: `opacity ${FADE_DURATION_MS}ms ease-in-out`,
+      }}
+      aria-modal="true"
+      role="dialog"
+      aria-labelledby="subscription-gate-title"
+    >
+      <CanvasBackground />
+      <PhoneBezel />
 
-          {/* Centred card — same chrome as `/signup` and `/login` so the
-              user reads "this is a billing gate, not an error". */}
-          <div className="relative z-10 flex flex-1 items-center justify-center px-4 md:px-6 min-h-screen">
-            <div className="rounded-2xl border-2 border-white shadow-[0_0_48px_8px_rgba(0,0,0,0.08)] overflow-hidden w-full max-w-md">
-              {/* Outer semi-transparent wrapper (glassmorphism). */}
-              <div className="bg-white/35 backdrop-blur-sm p-3 md:p-4">
-                {/* Inner fully white surface. */}
-                <div className="bg-white rounded-xl px-5 md:px-8 py-7 md:py-10">
-                  <div className="flex flex-col items-center text-center">
-                    {/* Soft brand-orange tile with the hourglass glyph —
-                        mirrors the `📩` envelope tile on the signup
-                        "check your email" success state so the visual
-                        grammar carries across both onboarding moments. */}
-                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-                      <span className="text-2xl">⏳</span>
-                    </div>
-
-                    <p className="text-xs font-medium text-primary uppercase tracking-widest mb-2">
-                      Trial ended
-                    </p>
-                    <h2
-                      id="subscription-gate-title"
-                      className="text-2xl md:text-3xl font-semibold tracking-tight text-foreground leading-[1.1] mb-3"
-                    >
-                      Oups. It seems your free trial has finished.
-                    </h2>
-                    <p className="text-sm text-muted-foreground leading-relaxed mb-6 max-w-xs">
-                      If you&apos;d like to continue using Databerry, please
-                      purchase a subscription.
-                    </p>
-
-                    <Button
-                      onClick={() => setPickerOpen(true)}
-                      className="w-full rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-medium py-5 cursor-pointer shadow-none"
-                    >
-                      See subscription plans
-                    </Button>
-
-                    <button
-                      type="button"
-                      onClick={() => void signOut()}
-                      className="mt-4 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-2 transition-colors cursor-pointer"
-                    >
-                      Sign out
-                    </button>
-                  </div>
+      {/* Centred card — same chrome as `/signup` and `/login` so the
+          user reads "this is a billing gate, not an error". */}
+      <div className="relative z-10 flex flex-1 items-center justify-center px-4 md:px-6 min-h-screen">
+        <div className="rounded-2xl border-2 border-white shadow-[0_0_48px_8px_rgba(0,0,0,0.08)] overflow-hidden w-full max-w-md">
+          {/* Outer semi-transparent wrapper (glassmorphism). */}
+          <div className="bg-white/35 backdrop-blur-sm p-3 md:p-4">
+            {/* Inner fully white surface. */}
+            <div className="bg-white rounded-xl px-5 md:px-8 py-7 md:py-10">
+              <div className="flex flex-col items-center text-center">
+                {/* Soft brand-coloured tile with the hourglass glyph —
+                    mirrors the `📩` envelope tile on the signup
+                    "check your email" success state so the visual
+                    grammar carries across both onboarding moments. */}
+                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                  <span className="text-2xl">⏳</span>
                 </div>
+
+                <p className="text-xs font-medium text-primary uppercase tracking-widest mb-2">
+                  Trial ended
+                </p>
+                <h2
+                  id="subscription-gate-title"
+                  className="text-2xl md:text-3xl font-semibold tracking-tight text-foreground leading-[1.1] mb-3"
+                >
+                  Oups. It seems your free trial has finished.
+                </h2>
+                <p className="text-sm text-muted-foreground leading-relaxed mb-6 max-w-xs">
+                  If you&apos;d like to continue using Databerry, please
+                  purchase a subscription.
+                </p>
+
+                <CtaButton tone="brand" fullWidth onClick={() => panel.open({ kind: 'plan' })}>
+                  See subscription plans
+                </CtaButton>
+
+                <Pressable
+                  press="none"
+                  onClick={() => void signOut()}
+                  className="mt-4 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-2"
+                >
+                  Sign out
+                </Pressable>
               </div>
             </div>
           </div>
         </div>
-      )}
-
-      <TierPickerSheet
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        currentPlanId={planId}
-      />
-    </>
+      </div>
+    </div>
   )
 }

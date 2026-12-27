@@ -35,6 +35,7 @@ import {
   CenterDialogTitle,
 } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/button'
+import { Pressable } from '@/components/ui/Pressable'
 import { useDashboard } from '@/contexts/DashboardContext'
 import { ConnectionIcon } from '@/app/hub/(components)/connections/(components)/ConnectionIcon'
 import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
@@ -153,12 +154,12 @@ function ReassignDialogBody({
           eligible.map(c => {
             const isSelected = selectedId === c.id
             return (
-              <button
+              <Pressable
                 key={c.id}
-                type="button"
+                press="subtle"
                 onClick={() => setSelectedId(c.id)}
                 disabled={saving}
-                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-[13px] font-medium ${
                   isSelected
                     ? 'border-primary bg-primary/5 text-foreground'
                     : 'border-stroke bg-white text-foreground hover:bg-surface'
@@ -176,7 +177,7 @@ function ReassignDialogBody({
                 <span className="w-4 shrink-0 flex justify-end">
                   {isSelected && <Check size={13} weight="bold" className="text-primary" />}
                 </span>
-              </button>
+              </Pressable>
             )
           })
         )}

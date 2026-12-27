@@ -124,13 +124,12 @@ export const posthogApi = {
   getPosthogEventChartData: (
     connectionId: string,
     eventName: string,
-    dateFrom?: string,
-    dateTo?: string,
-    mode?: 'daily' | 'weekly' | 'monthly',
+    dateFrom: string,
+    dateTo: string,
     tz?: string | null,
   ) =>
     apiFetch<{ points: { label: string; value: number }[] }>(
-      `/posthog/views/event-chart-data?connectionId=${connectionId}&eventName=${encodeURIComponent(eventName)}${dateFrom ? `&dateFrom=${dateFrom}&dateTo=${dateTo ?? dateFrom}` : ''}${mode ? `&mode=${mode}` : ''}${tzParam(tz)}`,
+      `/posthog/views/event-chart-data?connectionId=${connectionId}&eventName=${encodeURIComponent(eventName)}&dateFrom=${dateFrom}&dateTo=${dateTo}&mode=weekly${tzParam(tz)}`,
     ),
 
   /** Cumulative-count funnel for a `posthog_funnel` view. */

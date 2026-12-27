@@ -18,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { BaseWidget } from '@/app/hub/(components)/widgets/(components)/BaseWidget'
+import { Pressable } from '@/components/ui/Pressable'
 import { RenameFolderDialog } from './RenameFolderDialog'
 import type { Folder as FolderType } from '@/types/folder'
 
@@ -48,15 +48,15 @@ export function FolderCard({
 
   return (
     <>
-      <BaseWidget radius="lg" compact className="w-fit">
-        <div className="flex items-center justify-between gap-1.5 px-2.5 py-2">
-          <button
+      <div className="flex h-9 w-fit items-center justify-between gap-1.5 rounded-md border border-stroke bg-white pr-1.5 pl-2.5 transition-[border-color] duration-150 ease-out hover:border-foreground/20">
+          <Pressable
+            press="none"
             onClick={() => onClick?.(folder.id)}
-            className="flex items-center gap-1.5 flex-1 min-w-0 text-left cursor-pointer"
+            className="flex items-center gap-1.5 flex-1 min-w-0 rounded-sm text-left"
           >
             <FolderSimple size={14} weight="bold" className="text-foreground shrink-0" />
             <span className="text-sm font-medium text-foreground truncate">{folder.name}</span>
-          </button>
+          </Pressable>
 
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center justify-center w-5 h-5 rounded cursor-pointer text-subtle hover:bg-hover-fill transition-colors shrink-0">
@@ -86,8 +86,7 @@ export function FolderCard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </BaseWidget>
+      </div>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>

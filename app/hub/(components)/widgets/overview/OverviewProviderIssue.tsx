@@ -8,7 +8,7 @@
  *   - `needs_reauth` → "<Provider> needs reconnecting" + Reconnect (in
  *     place, via `reconnectConnectionId`)
  *   - `needs_setup`  → "Pick a Google Analytics property" + a button that
- *     opens the GA property picker for that connection
+ *     asks which property, in the hub panel
  *   - `error`        → "Couldn't load data from <Provider>. Try again
  *     later." + Retry (refetch)
  *
@@ -21,7 +21,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { reconnectConnection } from '@/app/hub/(components)/connections/reconnectConnection'
-import { openGooglePropertyPicker } from '@/app/hub/connections/(components)/GoogleAnalyticsPropertyPicker'
+import { useHubPanel } from '@/hooks/useHubPanel'
 import { isOAuthConnectionType } from '@/lib/connections/connectionFlows'
 import type { OverviewProviderHealth } from '@/lib/api'
 import type { ConnectionStatus } from '@/types/connection'
@@ -62,20 +62,34 @@ export function providerIssueCopy(issue: OverviewProviderIssueInfo): {
   const label = (issue.provider && PROVIDER_LABELS[issue.provider]) || 'Your analytics tool'
   switch (issue.status) {
     case 'needs_reauth':
-      return {
-        title: `${label} needs reconnecting`,
-        description: "Its sign-in expired, so we can't load this project's traffic.",
-      }
-    case 'needs_setup':
-      return issue.provider === 'google_analytics'
+      return issue.provider === 'posthog'
         ? {
-            title: 'Pick a Google Analytics property',
-            description: "Choose which GA4 property this project's traffic comes from.",
+            // An API key, not a sign-in: it was deleted, or can't read what we need.
+            title: 'PostHog rejected the key',
+            description:
+              'It was deleted or is missing a permission. Paste a new personal key (phx_) in Connections.',
           }
         : {
-            title: `Finish setting up ${label}`,
-            description: "It's connected but not configured yet.",
+            title: `${label} needs reconnecting`,
+            description: "Its sign-in expired, so we can't load this project's traffic.",
           }
+    case 'needs_setup':
+      if (issue.provider === 'google_analytics')
+        return {
+          title: 'Pick a Google Analytics property',
+          description:
+            "Choose which GA4 property this project's traffic comes from. The one picked before may be gone.",
+        }
+      if (issue.provider === 'posthog')
+        return {
+          title: "PostHog can't find this project",
+          description:
+            'It was deleted, or the key is for the other region (US or EU). Pick the project again in Connections.',
+        }
+      return {
+        title: `Finish setting up ${label}`,
+        description: "It's connected but not configured yet.",
+      }
     case 'error':
       return {
         title: `Couldn't load data from ${label}`,
@@ -95,6 +109,7 @@ export function useProviderIssueAction(
   onRetry: () => void,
 ): { label: string; icon: 'plug' | 'retry'; busy: boolean; run: () => void } | null {
   const router = useRouter()
+  const panel = useHubPanel()
   const [busy, setBusy] = useState(false)
   if (!issue) return null
 
@@ -126,7 +141,7 @@ export function useProviderIssueAction(
       label: 'Pick property',
       icon: 'plug',
       busy: false,
-      run: () => openGooglePropertyPicker(connectionId),
+      run: () => panel.open({ kind: 'google-property', connectionId }),
     }
   }
   return { label: 'Open connections', icon: 'plug', busy: false, run: openConnections }

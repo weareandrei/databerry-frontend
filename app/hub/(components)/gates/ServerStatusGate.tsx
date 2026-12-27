@@ -25,6 +25,7 @@ import { DATABERRY_LOGO_PATH } from '@/constants/brand'
 import { ArrowsClockwise, Plugs } from '@phosphor-icons/react'
 import { useServerReachable } from '@/lib/serverHealth'
 import { ALGORITHM } from '@/lib/api'
+import { Button } from '@/components/ui/button'
 
 /** Support address shown on the server-down screen. */
 const SUPPORT_EMAIL = 'team@heavenmade.org'
@@ -100,14 +101,10 @@ export const ServerStatusGate = () => {
         </p>
       </div>
 
-      <button
-        type="button"
-        onClick={() => window.location.reload()}
-        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 transition-colors cursor-pointer"
-      >
+      <Button size="xl" pill onClick={() => window.location.reload()} className="font-semibold">
         <ArrowsClockwise size={14} weight="bold" />
         Try again
-      </button>
+      </Button>
     </div>
   )
 }

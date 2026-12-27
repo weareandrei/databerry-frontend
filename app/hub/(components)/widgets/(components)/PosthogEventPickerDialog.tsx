@@ -6,22 +6,9 @@
  * dropdown — gives them a list to pick exactly ONE event from,
  * which then becomes the `eventName` in a `ConnectionMetricRef`.
  *
- * Distinct from the multi-select BottomDialog page in
- * `CreateViewModal`:
- *   - This dialog is single-select (the chart overlays one event
- *     count, not multiple stacked tiles)
- *   - It's center-positioned (per user's explicit ask — chart UI
- *     lives inside the dashboard's main content area, a bottom
- *     sheet would feel disconnected from where the user just
- *     clicked)
- *   - It's sized to ~860 px so it doesn't fill the screen — wider
- *     than a confirmation dialog, narrower than the BottomDialog
- *     page's full-bleed layout
- *
- * The event-card body itself is `<PosthogEventList>`, shared
- * between this dialog and the CreateViewModal sub-page — so the
- * visual stays consistent and any future tweaks (sort order, new
- * fields, etc.) land in both places.
+ * One event only: the chart overlays a single count. Adding events as
+ * views is `EventsForm` in the bottom bar's panel. Centered and about 860 px
+ * wide, because the chart it was opened from is in the middle of the page.
  */
 
 import { useEffect, useState } from 'react'

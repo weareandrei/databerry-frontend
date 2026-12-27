@@ -101,7 +101,7 @@ export const INITIAL_CONNECTIONS: DemoConnection[] = [
   { id: 'conn-posthog-side', name: 'PostHog · Initech', type: 'posthog', projectId: 'proj-side' },
   { id: 'conn-calendly', name: 'Calendly', type: 'calendly', projectId: null },
   { id: 'conn-ga-acme', name: 'Google Analytics · Acme', type: 'google_analytics', projectId: 'proj-acme' },
-  { id: 'conn-ga-side', name: 'Google Analytics · Initech', type: 'google_analytics', projectId: 'proj-side' },
+  // No Google on Initech: its Overview shows how a main block asks to be connected.
   { id: 'conn-sentry-acme', name: 'Sentry · Acme', type: 'sentry', projectId: 'proj-acme' },
   { id: 'conn-sentry-side', name: 'Sentry · Initech', type: 'sentry', projectId: 'proj-side' },
 ]
@@ -118,7 +118,7 @@ export const INITIAL_CONNECTIONS: DemoConnection[] = [
 // Source keys + brand colours:
 //   organic     — generic SEO traffic, amber-500 (warm gold)
 //   direct      — neutral slate, recedes
-//   reddit      — brand orange `#F46719` (= our brand)
+//   reddit      — Reddit's own orange `#FF4500`
 //   x           — X wordmark dark `#1f2937`
 //   producthunt — PH brand red-orange `#DA552F`
 //
@@ -239,17 +239,17 @@ const sideSources: OverviewSource[] = [
 ]
 
 const acmeUsers: OverviewUser[] = [
-  { pseudoId: 'alice@acme.dev',     source: 'organic',     label: 'Organic',     color: DEMO_SOURCE_COLOR.organic,     sessionSec: 412, lastSeen: '2026-04-08T13:14:00Z' },
-  { pseudoId: 'bob@startup.io',     source: 'direct',      label: 'Direct',      color: DEMO_SOURCE_COLOR.direct,      sessionSec: 268, lastSeen: '2026-04-08T12:41:00Z' },
-  { pseudoId: 'carol@studio.com',   source: 'reddit',      label: 'Reddit',      color: DEMO_SOURCE_COLOR.reddit,      sessionSec: 195, lastSeen: '2026-04-08T11:28:00Z' },
-  { pseudoId: 'd9c41a8b-6e7f-…',    source: 'producthunt', label: 'ProductHunt', color: DEMO_SOURCE_COLOR.producthunt, sessionSec:  73, lastSeen: '2026-04-08T10:56:00Z' },
-  { pseudoId: 'evan@example.com',   source: 'x',           label: 'x.com',       color: DEMO_SOURCE_COLOR.x,           sessionSec: 322, lastSeen: '2026-04-08T10:12:00Z' },
+  { pseudoId: 'alice@acme.dev',     source: 'organic',     label: 'Organic',     color: DEMO_SOURCE_COLOR.organic,     sessionSec: 412, lastSeen: '2026-04-26T13:14:00Z' },
+  { pseudoId: 'bob@startup.io',     source: 'direct',      label: 'Direct',      color: DEMO_SOURCE_COLOR.direct,      sessionSec: 268, lastSeen: '2026-04-26T12:41:00Z' },
+  { pseudoId: 'carol@studio.com',   source: 'reddit',      label: 'Reddit',      color: DEMO_SOURCE_COLOR.reddit,      sessionSec: 195, lastSeen: '2026-04-26T11:28:00Z' },
+  { pseudoId: 'd9c41a8b-6e7f-…',    source: 'producthunt', label: 'ProductHunt', color: DEMO_SOURCE_COLOR.producthunt, sessionSec:  73, lastSeen: '2026-04-26T10:56:00Z' },
+  { pseudoId: 'evan@example.com',   source: 'x',           label: 'x.com',       color: DEMO_SOURCE_COLOR.x,           sessionSec: 322, lastSeen: '2026-04-26T10:12:00Z' },
 ]
 
 const sideUsers: OverviewUser[] = [
-  { pseudoId: 'fran@hello.dev', source: 'direct',  label: 'Direct',  color: DEMO_SOURCE_COLOR.direct,  sessionSec: 188, lastSeen: '2026-04-08T13:40:00Z' },
-  { pseudoId: '0f9c-1abe-…',    source: 'organic', label: 'Organic', color: DEMO_SOURCE_COLOR.organic, sessionSec:  51, lastSeen: '2026-04-08T12:09:00Z' },
-  { pseudoId: 'gina@team.app',  source: 'reddit',  label: 'Reddit',  color: DEMO_SOURCE_COLOR.reddit,  sessionSec: 304, lastSeen: '2026-04-08T11:01:00Z' },
+  { pseudoId: 'fran@hello.dev', source: 'direct',  label: 'Direct',  color: DEMO_SOURCE_COLOR.direct,  sessionSec: 188, lastSeen: '2026-04-26T13:40:00Z' },
+  { pseudoId: '0f9c-1abe-…',    source: 'organic', label: 'Organic', color: DEMO_SOURCE_COLOR.organic, sessionSec:  51, lastSeen: '2026-04-26T12:09:00Z' },
+  { pseudoId: 'gina@team.app',  source: 'reddit',  label: 'Reddit',  color: DEMO_SOURCE_COLOR.reddit,  sessionSec: 304, lastSeen: '2026-04-26T11:01:00Z' },
 ]
 
 export const MOCK_OVERVIEW_SOURCES: Record<string, OverviewSource[]> = {
@@ -362,7 +362,7 @@ export const MOCK_STRIPE_TOP_CUSTOMERS: StripeTopCustomer[] = [
 
 // ─── Calendly meetings (Project A pinned) ────────────────────────────────
 
-const TODAY = '2026-04-08'
+const TODAY = '2026-04-26'
 
 export const MOCK_CALENDLY_MEETINGS: CalendlyMeeting[] = [
   {
@@ -426,22 +426,22 @@ export const MOCK_POSTHOG_EVENTS: { name: string; mockValue: string; volume: num
 // of one fatal and a few warnings; designed to read at a glance.
 //
 // `lastSeen` / `firstSeen` are anchored relative to the demo's
-// `TODAY` (`2026-04-08`) so the in-tile "Xm ago" labels render
+// `TODAY` (`2026-04-26`) so the in-tile "Xm ago" labels render
 // sensibly regardless of which demo `period` filter is active.
 // Counts are stringified (matching Sentry's actual wire shape —
 // the `count` field comes back as a string from `/issues/`).
 // `permalink` points to `#` — clicking the row opens a no-op
 // rather than navigating off the landing page.
 
-export const MOCK_SENTRY_ISSUES_ACME: SentryIssue[] = [
+const ACME_ISSUES: SentryIssue[] = [
   {
     id: 'iss-acme-1',
     title: "TypeError: Cannot read properties of undefined (reading 'amount')",
     count: '2841',
     level: 'error',
     status: 'unresolved',
-    firstSeen: '2026-04-01T08:14:00Z',
-    lastSeen:  '2026-04-08T13:42:00Z',
+    firstSeen: '2026-04-19T08:14:00Z',
+    lastSeen:  '2026-04-26T13:42:00Z',
     permalink: '#',
   },
   {
@@ -450,8 +450,8 @@ export const MOCK_SENTRY_ISSUES_ACME: SentryIssue[] = [
     count: '614',
     level: 'error',
     status: 'unresolved',
-    firstSeen: '2026-04-04T10:02:00Z',
-    lastSeen:  '2026-04-08T13:10:00Z',
+    firstSeen: '2026-04-22T10:02:00Z',
+    lastSeen:  '2026-04-26T13:10:00Z',
     permalink: '#',
   },
   {
@@ -460,8 +460,8 @@ export const MOCK_SENTRY_ISSUES_ACME: SentryIssue[] = [
     count: '293',
     level: 'warning',
     status: 'unresolved',
-    firstSeen: '2026-04-06T09:21:00Z',
-    lastSeen:  '2026-04-08T12:58:00Z',
+    firstSeen: '2026-04-24T09:21:00Z',
+    lastSeen:  '2026-04-26T12:58:00Z',
     permalink: '#',
   },
   {
@@ -470,8 +470,8 @@ export const MOCK_SENTRY_ISSUES_ACME: SentryIssue[] = [
     count: '128',
     level: 'warning',
     status: 'unresolved',
-    firstSeen: '2026-03-29T15:40:00Z',
-    lastSeen:  '2026-04-08T11:35:00Z',
+    firstSeen: '2026-04-16T15:40:00Z',
+    lastSeen:  '2026-04-26T11:35:00Z',
     permalink: '#',
   },
   {
@@ -480,8 +480,8 @@ export const MOCK_SENTRY_ISSUES_ACME: SentryIssue[] = [
     count: '74',
     level: 'error',
     status: 'unresolved',
-    firstSeen: '2026-04-02T11:00:00Z',
-    lastSeen:  '2026-04-08T09:14:00Z',
+    firstSeen: '2026-04-20T11:00:00Z',
+    lastSeen:  '2026-04-26T09:14:00Z',
     permalink: '#',
   },
   {
@@ -490,21 +490,21 @@ export const MOCK_SENTRY_ISSUES_ACME: SentryIssue[] = [
     count: '41',
     level: 'info',
     status: 'unresolved',
-    firstSeen: '2026-04-05T07:55:00Z',
-    lastSeen:  '2026-04-07T16:08:00Z',
+    firstSeen: '2026-04-23T07:55:00Z',
+    lastSeen:  '2026-04-25T16:08:00Z',
     permalink: '#',
   },
 ]
 
-export const MOCK_SENTRY_ISSUES_SIDE: SentryIssue[] = [
+const SIDE_ISSUES: SentryIssue[] = [
   {
     id: 'iss-side-1',
     title: "RangeError: Maximum call stack size exceeded in renderDashboard",
     count: '38',
     level: 'fatal',
     status: 'unresolved',
-    firstSeen: '2026-04-08T05:12:00Z',
-    lastSeen:  '2026-04-08T13:21:00Z',
+    firstSeen: '2026-04-26T05:12:00Z',
+    lastSeen:  '2026-04-26T13:21:00Z',
     permalink: '#',
   },
   {
@@ -513,8 +513,8 @@ export const MOCK_SENTRY_ISSUES_SIDE: SentryIssue[] = [
     count: '17',
     level: 'warning',
     status: 'unresolved',
-    firstSeen: '2026-04-07T22:08:00Z',
-    lastSeen:  '2026-04-08T12:44:00Z',
+    firstSeen: '2026-04-25T22:08:00Z',
+    lastSeen:  '2026-04-26T12:44:00Z',
     permalink: '#',
   },
   {
@@ -523,8 +523,23 @@ export const MOCK_SENTRY_ISSUES_SIDE: SentryIssue[] = [
     count: '9',
     level: 'warning',
     status: 'unresolved',
-    firstSeen: '2026-04-06T18:20:00Z',
-    lastSeen:  '2026-04-08T10:02:00Z',
+    firstSeen: '2026-04-24T18:20:00Z',
+    lastSeen:  '2026-04-26T10:02:00Z',
     permalink: '#',
   },
 ]
+
+/**
+ * "Last seen" is shown as time ago from the real now, while the demo lives
+ * on its own fixed day. Keep each error as recent as it was on that day, so
+ * it reads "2h ago" rather than "8mo ago". First seen stays a demo date.
+ */
+const DEMO_DAY_END = Date.parse(`${TODAY}T14:00:00Z`)
+const recentNow = (issues: SentryIssue[]): SentryIssue[] =>
+  issues.map(i => ({
+    ...i,
+    lastSeen: new Date(Date.now() - Math.max(0, DEMO_DAY_END - Date.parse(i.lastSeen))).toISOString(),
+  }))
+
+export const MOCK_SENTRY_ISSUES_ACME = recentNow(ACME_ISSUES)
+export const MOCK_SENTRY_ISSUES_SIDE = recentNow(SIDE_ISSUES)

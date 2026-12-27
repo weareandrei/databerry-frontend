@@ -238,7 +238,7 @@ export function cellSpanClasses(span: CellSpan): string {
 // it. That trade-off is the right one for an explicitly-ordered grid;
 // gaps are easier to explain than "I dropped it here but it moved."
 export const PROJECT_GRID_CONTAINER_CLASS =
-  'grid gap-y-6 gap-x-4 ' +
+  'grid gap-4 ' +
   'grid-cols-1 max-md:!grid-cols-1 ' +
   '@sm:grid-cols-2 @xl:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5 @7xl:grid-cols-6'
 
@@ -248,3 +248,25 @@ export const PROJECT_GRID_CONTAINER_CLASS =
  *  the grid container and `row-span-N` are interpretable as a pair
  *  without spelunking. */
 export const PROJECT_GRID_AUTO_ROW_HEIGHT_PX = 140
+
+
+/**
+ * Where a widget sits on the project board (see `WidgetBoard`):
+ * single numbers are small tiles, tables and funnels take the full
+ * width, everything else is a half-width card.
+ */
+const WIDE_BOARD_TYPES = new Set([
+  'project_overview',
+  'project_campaigns',
+  'project_users',
+  'posthog_funnel',
+  'posthog_retention',
+])
+
+export function boardKind(viewType: string, displayMode?: string): 'stat' | 'half' | 'wide' {
+  if (WIDE_BOARD_TYPES.has(viewType)) return 'wide'
+  const span = getViewSizing(viewType, displayMode)
+  if (span.cols === 1 && span.rows === 1) return 'stat'
+  if (span.cols === 'full' || span.cols >= 4) return 'wide'
+  return 'half'
+}

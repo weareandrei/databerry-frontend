@@ -1,4 +1,5 @@
 /** Google Analytics OAuth, property selection and view data. */
+import type { BucketSize } from '@/types/dates'
 import { apiFetch, tzParam } from './client'
 import { oauthStartQuery, type OAuthStartOptions } from './oauthStart'
 
@@ -37,20 +38,21 @@ export const googleAnalyticsApi = {
     ),
 
   /**
-   * Time-series for `ga_users_today` / `ga_sessions_today` /
-   * `ga_pageviews_today` views in chart mode (`config.displayMode === 'chart'`).
+   * One point per day, week or month for `ga_users_today` / `ga_sessions_today`
+   * / `ga_pageviews_today` views shown as a chart. Users are counted once per
+   * column, so they can't be added up here from days.
    * Wire shape matches `getStripeManualChartData` so `<ChartWidget>`
    * accepts both interchangeably.
    */
   getGoogleAnalyticsChartData: (
     connectionId: string,
     viewType: string,
-    dateFrom?: string,
-    dateTo?: string,
-    mode?: 'daily' | 'weekly' | 'monthly',
+    dateFrom: string,
+    dateTo: string,
+    bucketSize: BucketSize,
     tz?: string | null,
   ) =>
     apiFetch<{ points: { label: string; value: number }[]; unavailable?: boolean }>(
-      `/google-analytics/views/chart-data?connectionId=${connectionId}&viewType=${viewType}${dateFrom ? `&dateFrom=${dateFrom}&dateTo=${dateTo ?? dateFrom}` : ''}${mode ? `&mode=${mode}` : ''}${tzParam(tz)}`,
+      `/google-analytics/views/chart-data?connectionId=${connectionId}&viewType=${viewType}&dateFrom=${dateFrom}&dateTo=${dateTo}&bucketSize=${bucketSize}${tzParam(tz)}`,
     ),
 }

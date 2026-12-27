@@ -7,14 +7,14 @@ export function useDemoChat() {
   const [chat, setChat] = useState<DemoChatMessage[]>([])
 
   // ─── Chat — resolved to a preconfigured Q&A list ──────────────────────
-  const sendChatMessage = useCallback((content: string) => {
+  const sendChatMessage = useCallback((content: string, answer?: string) => {
     const trimmed = content.trim()
     if (!trimmed) return
     const userMsg: DemoChatMessage = { id: uid('msg'), role: 'user', content: trimmed }
     setChat(prev => [...prev, userMsg])
     // Mock latency so the typing indicator gets a moment.
     setTimeout(() => {
-      const reply = answerFor(trimmed)
+      const reply = answer ?? answerFor(trimmed)
       const assistantMsg: DemoChatMessage = { id: uid('msg'), role: 'assistant', content: reply }
       setChat(prev => [...prev, assistantMsg])
     }, 600)
@@ -65,19 +65,24 @@ export const PRECONFIGURED_QA: DemoQA[] = [
  * value prop. Replies are markdown-friendly (the real `ChatMessage`
  * renderer handles bold + bullets).
  */
-export const DEMO_SCRIPT: DemoQA[] = [
+export const DEMO_SCRIPT: (DemoQA & { /** For a button. */ short: string })[] = [
   {
     q: "How's my revenue this week?",
-    a: '**$4,832 this week** (Apr 1 – Apr 7) — up **18%** from last week.\n\nThe biggest day was Wednesday at **$1,240**. Source: Stripe on your main project.',
+    short: "How's my revenue?",
+    a: '**$21,340 this week** (Apr 20 – Apr 26), up **2.2%** from the week before.\n\nThe best day was Friday at **$3,815**. Source: Stripe on acme.app.',
   },
   {
     q: 'And what about traffic — any spike worth knowing about?',
-    a: "**12,847 pageviews** this week (Google Analytics), up **6%** vs. last week.\n\nWednesday's session count spiked too — likely the same audience that drove the revenue bump.",
+    short: 'Any spike in traffic?',
+    a: '**25,602 page views** this week (Google Analytics), up **4.1%** from the week before.\n\nNo single spike: weekdays were steady and the weekend was quiet. Wednesday was the busiest.',
   },
 ]
 
+/** The same questions, for the buttons under an empty chat box. */
+export const DEMO_STARTERS = DEMO_SCRIPT.map(({ q, short }) => ({ question: q, short }))
+
 function answerFor(content: string): string {
-  const match = PRECONFIGURED_QA.find(pair => pair.q.toLowerCase() === content.toLowerCase().trim())
+  const match = [...PRECONFIGURED_QA, ...DEMO_SCRIPT].find(pair => pair.q.toLowerCase() === content.toLowerCase().trim())
   if (match) return match.a
-  return 'Sorry — this is a demo. Try one of the preconfigured questions below.'
+  return `This is a demo, so I only know a few answers. Try “${DEMO_SCRIPT[0]!.q}”`
 }

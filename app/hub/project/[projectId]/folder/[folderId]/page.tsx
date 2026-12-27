@@ -1,45 +1,25 @@
 'use client'
 
-/**
- * `[project]/folder/[folderId]` — folder contents: subfolder grid and
- * view tiles. Same building blocks as the project root; overview +
- * people are omitted at folder depth.
- *
- * Guard: stale / cross-project / deleted folder ids bounce to project root.
- */
+/** A folder that's gone, or belongs to another project, leads back to the project. */
 
 import { useEffect } from 'react'
-import { FolderSimple } from '@phosphor-icons/react'
 import { useParams, useRouter } from 'next/navigation'
-import { ProjectPageBody } from '@/app/hub/project/(components)/ProjectPageBody'
-import { ProjectPageShell } from '@/app/hub/project/(components)/ProjectPageShell'
+import { FolderView } from '@/app/hub/project/(components)/FolderView'
 import { useDashboard } from '@/contexts/DashboardContext'
+import { useProject } from '@/hooks/useProject'
 
 export default function ProjectFolderPage() {
-  const params = useParams()
-  const projectId = params.projectId as string
-  const folderId = params.folderId as string
+  const { projectId, folderId } = useParams<{ projectId: string; folderId: string }>()
   const router = useRouter()
-  const { projects: projectsCtx, folders: foldersCtx } = useDashboard()
+  const { folders: foldersCtx } = useDashboard()
 
-  const project = projectsCtx.projects.find(p => p.id === projectId)
-  const folder = foldersCtx.folders.find(f => f.id === folderId)
-  const invalid = !foldersCtx.loading && (!folder || folder.projectId !== projectId)
+  const project = useProject(projectId)
+  const folder = foldersCtx.folders.find(f => f.id === folderId && f.projectId === projectId)
+  const invalid = !foldersCtx.loading && !folder
 
   useEffect(() => {
     if (invalid) router.replace(`/hub/project/${projectId}`)
   }, [invalid, router, projectId])
 
-  if (!project || invalid || !folder) return null
-
-  return (
-    <ProjectPageShell
-      project={project}
-      pageLabel={folder.name}
-      pageIcon={FolderSimple}
-      folderId={folderId}
-    >
-      <ProjectPageBody project={project} folderId={folderId} />
-    </ProjectPageShell>
-  )
+  return project && folder ? <FolderView key={folder.id} project={project} folder={folder} /> : null
 }

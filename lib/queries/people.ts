@@ -168,3 +168,22 @@ export function useActivityTimeline(projectId: string, from: string, to: string)
     staleTime: 60_000,
   })
 }
+
+/** Most events asked for per source when opening a person. */
+export const PERSON_EVENTS_LIMIT = 200
+
+/**
+ * One person's activity (stored Stripe events + PostHog events read live).
+ * Kept a few minutes, so reopening the same person is instant and doesn't
+ * re-ask PostHog.
+ */
+export function usePersonEvents(personId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: peopleKeys.events(personId ?? '', PERSON_EVENTS_LIMIT),
+    queryFn: ({ signal }) =>
+      withSignal(signal, () => ALGORITHM.getPersonEvents(personId!, { limit: PERSON_EVENTS_LIMIT })),
+    enabled: enabled && !!personId,
+    staleTime: 3 * 60 * 1000,
+    retry: 1,
+  })
+}

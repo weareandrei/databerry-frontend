@@ -184,30 +184,40 @@ export interface VisitSpan {
   to: number
 }
 
-/** Visits whose bars would touch (gap < `gapPx`) merge into one span. */
-export function mergeVisits(
+/**
+ * Visits counted per slice of the day (an hour when zoomed out, finer when
+ * zoomed in), so a row reads as how busy each part of the day was rather
+ * than a scatter of tiny bars. `minPx` keeps a slice wide enough to hover.
+ */
+export function bucketVisits(
   visits: VisitMark[],
   dayStart: number,
   pxPerMs: number,
-  minWidthPx = 4,
-  gapPx = 3,
+  minPx = 12,
 ): VisitSpan[] {
-  const out: VisitSpan[] = []
-  let current: VisitSpan | null = null
+  const steps = [5, 10, 15, 30, 60, 120, 180].map(m => m * 60 * 1000)
+  const size = steps.find(s => s * pxPerMs >= minPx) ?? steps[steps.length - 1]
+  const byBucket = new Map<number, VisitMark[]>()
   for (const v of visits) {
-    const x = (v.start - dayStart) * pxPerMs
-    const end = v.end ?? v.start
-    const right = Math.max(x + minWidthPx, (end - dayStart) * pxPerMs)
-    if (current && x <= current.x + current.w + gapPx) {
-      current.items.push(v)
-      current.w = Math.max(current.w, right - current.x)
-      current.to = Math.max(current.to, end)
-      continue
-    }
-    current = { key: v.id, x, w: right - x, items: [v], from: v.start, to: end }
-    out.push(current)
+    const b = Math.floor((v.start - dayStart) / size)
+    const list = byBucket.get(b)
+    if (list) list.push(v)
+    else byBucket.set(b, [v])
   }
-  return out
+  return [...byBucket.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([b, items]) => {
+      const one = items.length === 1 ? items[0] : null
+      return {
+        key: `${dayStart}-${b}`,
+        x: b * size * pxPerMs,
+        w: size * pxPerMs,
+        items,
+        // One visit keeps its own times; a group shows the slice.
+        from: one ? one.start : dayStart + b * size,
+        to: one ? (one.end ?? one.start) : dayStart + (b + 1) * size,
+      }
+    })
 }
 
 /** Time between labelled ticks: the finest step that keeps labels ≥ `minPx` apart. */

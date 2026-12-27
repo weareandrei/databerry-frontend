@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Warning } from '@phosphor-icons/react'
 import { SkeletonBlock } from '../(components)/WidgetSkeleton'
 import { BaseWidget } from '../(components)/BaseWidget'
 import { WidgetBody } from '../(components)/WidgetBody'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
 import { IntegrationReauthBanner } from '../(components)/IntegrationReauthBanner'
 import { ReassignConnectionDialog } from '../(components)/ReassignConnectionDialog'
+import { ReattachConnectionButton } from '../(components)/ReattachConnectionButton'
+import { FetchErrorBadge } from '../(components)/FetchErrorBadge'
 import type { Widget } from '@/types/widget'
 import { formatViewValue } from '@/utils/formatters'
 import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
@@ -21,15 +22,6 @@ import { ConnectionMissingError, IntegrationReauthError } from '@/lib/api'
 // and in any future unit-test or Storybook surface. The previous version
 // of this file did `useSelector(s => s.ui.globalDateFrom)` for the MRR
 // caption, which crashed every render of the demo cards on `/`.
-
-export function FetchErrorBadge({ message }: { message: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-600 text-xs font-medium">
-      <Warning size={11} weight="bold" />
-      {message}
-    </span>
-  )
-}
 
 interface LiveValueWidgetProps {
   view: Widget
@@ -153,17 +145,7 @@ export function LiveValueWidget({
             {liveLoading ? (
               <SkeletonBlock className="h-7 w-24" />
             ) : needsReattach ? (
-              <button
-                type="button"
-                onClick={e => {
-                  e.stopPropagation()
-                  setReassignOpen(true)
-                }}
-                className="self-start rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                aria-label="Attach a connection to this view"
-              >
-                <FetchErrorBadge message="Connection missing — click to reattach" />
-              </button>
+              <ReattachConnectionButton onClick={() => setReassignOpen(true)} />
             ) : isReauthError ? (
               <IntegrationReauthBanner error={liveError as IntegrationReauthError} />
             ) : liveError ? (
@@ -172,7 +154,7 @@ export function LiveValueWidget({
               <span className="text-2xl font-semibold leading-none text-subtle">Unknown</span>
             ) : (
               <>
-                <span className="text-2xl font-semibold tabular-nums leading-none">
+                <span className="text-2xl font-semibold tabular-nums leading-none @max-[200px]/stat:text-xl @max-[200px]/stat:leading-none">
                   {formatViewValue(displayValue, view.type)}
                 </span>
                 {dateRangeCaption && (

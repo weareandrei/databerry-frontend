@@ -1,12 +1,7 @@
 /**
- * Barrel for the Dialog folder.
- *
- * Two flavours live here:
- *  - `CenterDialog` (and its parts) — the original centered popup, used for
- *    confirmations and small forms.
- *  - `BottomDialog` — the bottom-sheet curtain with internal page navigation,
- *    used for the multi-step flagship modals (create connection, create
- *    view, connection detail).
+ * Barrel for the Dialog folder: `CenterDialog` (and its parts), the centered
+ * popup for confirmations and small forms. Multi-step flows open in the hub
+ * panel (`useHubPanel`), not a dialog.
  *
  * The pre-existing `Dialog`/`DialogContent`/etc. names continue to work as
  * legacy aliases — exported below — so older callers only need to bump the
@@ -29,13 +24,6 @@ export {
   CenterDialogTitle,
   CenterDialogTrigger,
 } from './CenterDialog'
-
-export { BottomDialog } from './BottomDialog'
-export type {
-  BottomDialogProps,
-  BottomDialogPageProps,
-  BottomDialogPageSlotContext,
-} from './BottomDialog'
 
 // Legacy name aliases — kept so existing callers don't need a sweeping
 // rename in the same diff that introduced the folder split. Migrate these

@@ -55,6 +55,8 @@ export function useOnboardingFlow() {
     setProjectWebsiteUrl,
     pickedEventName,
     setPickedEventName,
+    propertyConnectionId,
+    setPropertyConnectionId,
   } = useOnboardingProgress()
 
   // ── "Track event" picker state (views step) ────────────────────
@@ -98,14 +100,20 @@ export function useOnboardingFlow() {
     const name = projectName.trim() || 'New Project'
     const trimmedUrl = projectWebsiteUrl.trim()
     const websiteUrl = trimmedUrl ? trimmedUrl : null
+    // An empty draft means it wasn't restored (older saved progress), not
+    // that the user cleared it: then an existing project keeps its name
+    // and website.
+    const draft = projectName.trim() ? { name, websiteUrl } : null
 
     if (onbProjectId) {
       // Resume path: project already exists — sync name/website in
       // case the user edited the draft before Continuing again.
-      try {
-        await ALGORITHM.updateProject(onbProjectId, { name, websiteUrl })
-      } catch {
-        // Non-fatal — connections/views can still use the existing id.
+      if (draft) {
+        try {
+          await ALGORITHM.updateProject(onbProjectId, draft)
+        } catch {
+          // Non-fatal — connections/views can still use the existing id.
+        }
       }
       return onbProjectId
     }
@@ -113,10 +121,12 @@ export function useOnboardingFlow() {
     const projects = await ALGORITHM.getProjects()
     if (projects[0]) {
       setOnbProjectId(projects[0].id)
-      try {
-        await ALGORITHM.updateProject(projects[0].id, { name, websiteUrl })
-      } catch {
-        /* non-fatal */
+      if (draft) {
+        try {
+          await ALGORITHM.updateProject(projects[0].id, draft)
+        } catch {
+          /* non-fatal */
+        }
       }
       return projects[0].id
     }
@@ -139,6 +149,8 @@ export function useOnboardingFlow() {
   const markCompleteAndExit = async (
     event: typeof EVENT.ONBOARDING_SKIPPED | typeof EVENT.ONBOARDING_FINISHED,
     props: Record<string, unknown>,
+    /** Stripe connected: its history is still importing in the background. */
+    stripeImporting = false,
   ) => {
     try {
       const account = await ALGORITHM.completeOnboarding()
@@ -148,10 +160,13 @@ export function useOnboardingFlow() {
       setAccountData(account)
       trackEvent(event, props)
       clearProgress()
-      toast.info(
-        'Your account is still setting up — this usually takes a few minutes. Feel free to look around while we finish.',
-        { duration: 10_000 },
-      )
+      // The one thing that really takes a while: Stripe's past payments.
+      // Everything else (Google, PostHog…) is read live.
+      if (stripeImporting) {
+        toast.info('Your Stripe history is still coming in. Revenue fills in over the next few minutes.', {
+          duration: 10_000,
+        })
+      }
       router.replace('/hub/home')
       return true
     } catch (err) {
@@ -195,6 +210,7 @@ export function useOnboardingFlow() {
 
     let viewsCreated = 0
     let skippedSources: string[] = []
+    let stripeImporting = false
 
     try {
       // EVERY onboarded user gets the project — even with zero views
@@ -218,7 +234,9 @@ export function useOnboardingFlow() {
         stripe: latest(['stripe', 'stripe_manual']),
         google_analytics: latest(['google_analytics']),
         sentry: latest(['sentry']),
+        calendly: latest(['calendly']),
       }
+      stripeImporting = connBySource.stripe != null
 
       // Assign OAuth-created connections to the project. The manual
       // flows (PostHog, Stripe) were created project-scoped already,
@@ -305,7 +323,7 @@ export function useOnboardingFlow() {
       tools: Array.from(selectedTools),
       views: Array.from(selectedViews),
       viewsCreated,
-    })
+    }, stripeImporting)
     if (!ok) setSubmitting(false)
   }
 
@@ -351,7 +369,10 @@ export function useOnboardingFlow() {
    *  progress that skipped the project step. */
   const handleToolsContinue = async () => {
     if (busy) return
-    const q = TOOLS.filter(t => selectedTools.has(t.type)).map(t => t.type)
+    // Forms first, then the tools that leave for their own sign-in.
+    const q = TOOLS.filter(t => selectedTools.has(t.type))
+      .sort((a, b) => Number(a.oauth) - Number(b.oauth))
+      .map(t => t.type)
     if (q.length === 0) {
       setStep('views')
       return
@@ -489,12 +510,17 @@ export function useOnboardingFlow() {
         queue,
         queueIndex,
         oauthPending: type,
+        oauthStartedAt: Date.now(),
         projectId: onbProjectId,
+        // Kept too: without them, Finish would rename the project to
+        // "New Project" and clear its website after the sign-in round-trip.
+        projectName,
+        projectWebsiteUrl,
         posthogEventName: pickedEventName,
       })
       // Scoped to the onboarding project straight away, and back to
       // /onboarding (not the hub's default /hub/connections) so the
-      // GA property picker and toasts show up here.
+      // Google property question and toasts show up here.
       const { url } = await getOAuthUrlFor(type, {
         projectId: onbProjectId,
         returnTo: '/onboarding',
@@ -511,6 +537,10 @@ export function useOnboardingFlow() {
         queueIndex,
         oauthPending: null,
         projectId: onbProjectId,
+        // Kept too: without them, Finish would rename the project to
+        // "New Project" and clear its website after the sign-in round-trip.
+        projectName,
+        projectWebsiteUrl,
         posthogEventName: pickedEventName,
       })
       toast.error(`Failed to start ${TOOL_LABELS[type] ?? type} authorization`)
@@ -592,6 +622,21 @@ export function useOnboardingFlow() {
     setSelectedViews(prev => toggle(prev, optId))
   }
 
+  // Tools picked on the tools step that didn't connect (skipped, or the
+  // sign-in failed): the views step offers to connect them.
+  const missingTools =
+    connectedTypes === null
+      ? []
+      : TOOLS.filter(t => selectedTools.has(t.type) && !connectedTypes.has(t.type)).map(t => t.type)
+
+  /** Views step → connect one tool that's missing, then come back. */
+  const connectTool = (type: string) => {
+    resetToolForms()
+    setQueue([type])
+    setQueueIndex(0)
+    setStep('connecting')
+  }
+
   const visibleSections = VIEW_SECTIONS.filter(
     s => s.requiresTool === null || (connectedTypes?.has(s.requiresTool) ?? false),
   )
@@ -638,6 +683,8 @@ export function useOnboardingFlow() {
     handleOAuthConnect,
     connectedTypes,
     visibleSections,
+    missingTools,
+    connectTool,
     selectedViews,
     setSelectedViews,
     pickedEventName,
@@ -647,5 +694,7 @@ export function useOnboardingFlow() {
     eventPickerOpen,
     setEventPickerOpen,
     posthogConnId,
+    propertyConnectionId,
+    setPropertyConnectionId,
   }
 }

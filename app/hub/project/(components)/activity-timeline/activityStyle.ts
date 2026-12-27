@@ -18,7 +18,8 @@ export const CATEGORY_STYLE: Record<
 > = {
   visit: { label: 'Visits', dot: 'bg-sky-500', text: 'text-sky-700' },
   signup: { label: 'Sign-ups', dot: 'bg-violet-500', text: 'text-violet-700' },
-  customer: { label: 'New customers', dot: 'bg-primary', text: 'text-primary' },
+  // Not the brand colour: it sits too close to the red of a failed payment.
+  customer: { label: 'New customers', dot: 'bg-amber-500', text: 'text-amber-700' },
   payment: { label: 'Payments', dot: 'bg-emerald-500', text: 'text-emerald-700' },
   payment_failed: { label: 'Failed payments', dot: 'bg-red-500', text: 'text-red-700' },
   event: { label: 'Other events', dot: 'bg-zinc-400', text: 'text-zinc-600' },

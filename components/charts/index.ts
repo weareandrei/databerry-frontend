@@ -3,10 +3,9 @@ export type { ECharts, EChartsOption } from './BaseChart'
 
 export { SimpleChart } from './SimpleChart'
 export { MixedChart } from './MixedChart'
-export { MiniMixedChart } from './MiniMixedChart'
 
 export {
-  CHART_COLORS,
+  rankColor,
   CHART_THEME,
   brandBarGradient,
 } from './chartTheme'
@@ -24,4 +23,3 @@ export type {
   MixedChartProps,
   SimpleChartProps,
 } from './types'
-export type { MiniMixedChartProps } from './MiniMixedChart'

@@ -4,7 +4,7 @@
  * Shared chrome only — the navbar from the marketing site (so the user
  * still has a clear path back to home) and a slim footer that works on
  * a plain white background. Critically, NO `CanvasBackground` here:
- * the orange shader gradient is great for the hero but visually noisy
+ * the brand-coloured shader gradient is great for the hero but visually noisy
  * behind a wall of policy text. Plain white + dark prose is what
  * legal pages on Stripe / Linear / Vercel look like, and it's what
  * Google's API verification reviewers expect.

@@ -25,11 +25,11 @@
  * project chart, a pinned copy and the home mini card for the same
  * project + range + metrics share one request.
  */
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PROJECT_OVERVIEW, withSignal, type OverviewChartResponse } from '@/lib/api'
 import { viewDataKeys } from '@/lib/queries/viewData'
-import { padChartToPeriod } from './padChartToPeriod'
+import type { BucketSize } from '@/types/dates'
 import type {
   OverviewPrimaryMetric,
   OverviewSecondaryMetric,
@@ -47,7 +47,7 @@ export interface OverviewChartDataResource {
 interface UseOverviewChartDataOpts {
   dateFrom: string
   dateTo: string
-  mode: 'daily' | 'weekly' | 'monthly'
+  bucketSize: BucketSize
   /** `null` = explicitly-empty primary (chart created with no traffic
    *  tool connected) — the hook skips fetching entirely. */
   primaryMetric: OverviewPrimaryMetric | null
@@ -73,14 +73,14 @@ export function useOverviewChartData(
   projectId: string,
   opts: UseOverviewChartDataOpts,
 ): OverviewChartDataResource {
-  const { dateFrom, dateTo, mode, primaryMetric, secondaryMetric } = opts
+  const { dateFrom, dateTo, bucketSize, primaryMetric, secondaryMetric } = opts
 
   const query = useQuery({
     queryKey: viewDataKeys.overviewChart({
       projectId,
       dateFrom,
       dateTo,
-      mode,
+      bucketSize,
       primaryMetric: primaryMetric ?? 'none',
       secondaryMetric,
     }),
@@ -90,19 +90,13 @@ export function useOverviewChartData(
           projectId,
           dateFrom,
           dateTo,
-          mode,
+          bucketSize,
           primaryMetric!,
           secondaryMetric,
         ),
       ),
     enabled: primaryMetric !== null,
   })
-
-  // Shown over the whole week/month, even while it's still in progress.
-  const chart = useMemo(
-    () => (query.data ? padChartToPeriod(query.data, mode, dateFrom) : null),
-    [query.data, mode, dateFrom],
-  )
 
   const { refetch } = query
   const refresh = useCallback(() => {
@@ -114,7 +108,7 @@ export function useOverviewChartData(
   }
 
   return {
-    chart,
+    chart: query.data ?? null,
     loading: query.isFetching,
     error:
       query.error && !query.isFetching

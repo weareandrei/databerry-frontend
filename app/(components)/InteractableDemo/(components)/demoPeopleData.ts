@@ -27,7 +27,7 @@ export interface DemoPerson {
  * timeline can tell a conversion story (Alice), a bounce (Bob), a
  * docs reader (Carol), a Product Hunt visit (Dev), and a returning
  * buyer (Evan) apart at a glance. Dates sit inside the demo's
- * default range (2026-04-02 → 2026-04-08).
+ * default range (2026-04-20 → 2026-04-26).
  */
 export const DEMO_PEOPLE: DemoPerson[] = [
   {
@@ -36,7 +36,7 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     email: 'alice@acme.dev',
     source: 'google.com',
     country: 'US',
-    lastSeen: '2026-04-08T14:12:00Z',
+    lastSeen: '2026-04-26T14:12:00Z',
   },
   {
     id: 'p-2',
@@ -44,7 +44,7 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     email: 'bob@startup.io',
     source: 'direct',
     country: 'GB',
-    lastSeen: '2026-04-07T18:40:00Z',
+    lastSeen: '2026-04-25T18:40:00Z',
   },
   {
     id: 'p-3',
@@ -52,7 +52,7 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     email: 'carol@studio.com',
     source: 'reddit.com',
     country: 'DE',
-    lastSeen: '2026-04-06T09:30:00Z',
+    lastSeen: '2026-04-24T09:30:00Z',
   },
   {
     id: 'p-4',
@@ -60,7 +60,7 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     email: 'dev@tinylaunch.com',
     source: 'producthunt.com',
     country: 'CA',
-    lastSeen: '2026-04-05T16:05:00Z',
+    lastSeen: '2026-04-23T16:05:00Z',
   },
   {
     id: 'p-5',
@@ -68,9 +68,17 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     email: 'evan@example.com',
     source: 't.co',
     country: 'AU',
-    lastSeen: '2026-04-04T11:48:00Z',
+    lastSeen: '2026-04-22T11:48:00Z',
   },
 ]
+
+export const DEMO_COUNTRY_NAMES: Record<string, string> = {
+  US: 'United States',
+  GB: 'United Kingdom',
+  DE: 'Germany',
+  CA: 'Canada',
+  AU: 'Australia',
+}
 
 export function toDemoPersonRow(person: DemoPerson, projectId: string): PersonRow {
   return {
@@ -182,119 +190,119 @@ export function buildDemoSessionNodes(
   const MIN = 60_000
 
   return [
-    // ── Apr 8 (demo "today") — Alice converts, Bob bounces ──────────
+    // ── Apr 26 (demo "today") — Alice converts, Bob bounces ──────────
     makeSessionNode(alice, {
       id: `${projectId}-alice-checkout`,
       path: '/checkout',
-      startedAt: '2026-04-08T14:08:00Z',
+      startedAt: '2026-04-26T14:08:00Z',
       durationMs: 4 * MIN + 12_000,
     }),
     makeSessionNode(alice, {
       id: `${projectId}-alice-pricing`,
       path: '/pricing',
-      startedAt: '2026-04-08T13:52:00Z',
+      startedAt: '2026-04-26T13:52:00Z',
       durationMs: 6 * MIN + 40_000,
     }),
     makeSessionNode(bob, {
       id: `${projectId}-bob-bounce`,
       path: '/',
-      startedAt: '2026-04-08T14:10:00Z',
+      startedAt: '2026-04-26T14:10:00Z',
       durationMs: 42_000,
     }),
 
-    // ── Apr 7 — Carol in docs, Alice earlier visit ──────────────────
+    // ── Apr 25 — Carol in docs, Alice earlier visit ──────────────────
     makeSessionNode(carol, {
       id: `${projectId}-carol-docs`,
       path: '/docs',
-      startedAt: '2026-04-07T09:22:00Z',
+      startedAt: '2026-04-25T09:22:00Z',
       durationMs: 11 * MIN + 20_000,
     }),
     makeSessionNode(alice, {
       id: `${projectId}-alice-home`,
       path: '/',
-      startedAt: '2026-04-07T16:05:00Z',
+      startedAt: '2026-04-25T16:05:00Z',
       durationMs: 2 * MIN + 15_000,
     }),
     makeSessionNode(evan, {
       id: `${projectId}-evan-features`,
       path: '/features',
-      startedAt: '2026-04-07T18:40:00Z',
+      startedAt: '2026-04-25T18:40:00Z',
       durationMs: 3 * MIN + 50_000,
     }),
 
-    // ── Apr 6 — Product Hunt traffic + Carol return ─────────────────
+    // ── Apr 24 — Product Hunt traffic + Carol return ─────────────────
     makeSessionNode(tinylaunch, {
       id: `${projectId}-dev-home`,
       path: '/',
-      startedAt: '2026-04-06T15:48:00Z',
+      startedAt: '2026-04-24T15:48:00Z',
       durationMs: 1 * MIN + 35_000,
     }),
     makeSessionNode(tinylaunch, {
       id: `${projectId}-dev-pricing`,
       path: '/pricing',
-      startedAt: '2026-04-06T15:50:00Z',
+      startedAt: '2026-04-24T15:50:00Z',
       durationMs: 2 * MIN + 8_000,
     }),
     makeSessionNode(carol, {
       id: `${projectId}-carol-blog`,
       path: '/blog/launch',
-      startedAt: '2026-04-06T11:10:00Z',
+      startedAt: '2026-04-24T11:10:00Z',
       durationMs: 5 * MIN + 5_000,
     }),
 
-    // ── Apr 5 — Evan shopping around ────────────────────────────────
+    // ── Apr 23 — Evan shopping around ────────────────────────────────
     makeSessionNode(evan, {
       id: `${projectId}-evan-pricing`,
       path: '/pricing',
-      startedAt: '2026-04-05T11:30:00Z',
+      startedAt: '2026-04-23T11:30:00Z',
       durationMs: 4 * MIN + 22_000,
     }),
     makeSessionNode(bob, {
       id: `${projectId}-bob-features`,
       path: '/features',
-      startedAt: '2026-04-05T19:02:00Z',
+      startedAt: '2026-04-23T19:02:00Z',
       durationMs: 1 * MIN + 10_000,
     }),
 
-    // ── Apr 4 — quieter day, one returning visitor ──────────────────
+    // ── Apr 22 — quieter day, one returning visitor ──────────────────
     makeSessionNode(evan, {
       id: `${projectId}-evan-home`,
       path: '/',
-      startedAt: '2026-04-04T08:15:00Z',
+      startedAt: '2026-04-22T08:15:00Z',
       durationMs: 55_000,
     }),
     makeSessionNode(alice, {
       id: `${projectId}-alice-docs`,
       path: '/docs/getting-started',
-      startedAt: '2026-04-04T20:40:00Z',
+      startedAt: '2026-04-22T20:40:00Z',
       durationMs: 8 * MIN + 30_000,
     }),
 
-    // ── Apr 3 — early week traffic ──────────────────────────────────
+    // ── Apr 21 — early week traffic ──────────────────────────────────
     makeSessionNode(carol, {
       id: `${projectId}-carol-home`,
       path: '/',
-      startedAt: '2026-04-03T13:05:00Z',
+      startedAt: '2026-04-21T13:05:00Z',
       durationMs: 2 * MIN + 45_000,
     }),
     makeSessionNode(tinylaunch, {
       id: `${projectId}-dev-blog`,
       path: '/blog/launch',
-      startedAt: '2026-04-03T17:22:00Z',
+      startedAt: '2026-04-21T17:22:00Z',
       durationMs: 3 * MIN + 18_000,
     }),
 
-    // ── Apr 2 — range start ─────────────────────────────────────────
+    // ── Apr 20 — range start ─────────────────────────────────────────
     makeSessionNode(bob, {
       id: `${projectId}-bob-home-early`,
       path: '/',
-      startedAt: '2026-04-02T10:12:00Z',
+      startedAt: '2026-04-20T10:12:00Z',
       durationMs: 1 * MIN + 5_000,
     }),
     makeSessionNode(alice, {
       id: `${projectId}-alice-signup-path`,
       path: '/signup',
-      startedAt: '2026-04-02T14:55:00Z',
+      startedAt: '2026-04-20T14:55:00Z',
       durationMs: 3 * MIN + 40_000,
     }),
 
@@ -304,7 +312,7 @@ export function buildDemoSessionNodes(
       source: 'posthog',
       eventKey: 'logged_in',
       eventLabel: 'Logged in',
-      occurredAt: '2026-04-08T14:02:00Z',
+      occurredAt: '2026-04-26T14:02:00Z',
       properties: { method: 'google' },
     }),
     makeEventNode(alice, {
@@ -312,7 +320,7 @@ export function buildDemoSessionNodes(
       source: 'stripe',
       eventKey: 'charge_succeeded',
       eventLabel: 'Payment',
-      occurredAt: '2026-04-08T14:12:30Z',
+      occurredAt: '2026-04-26T14:12:30Z',
       properties: { amount: 4900, currency: 'usd', status: 'succeeded' },
     }),
     makeEventNode(carol, {
@@ -320,7 +328,7 @@ export function buildDemoSessionNodes(
       source: 'posthog',
       eventKey: 'signed_up',
       eventLabel: 'Signed up',
-      occurredAt: '2026-04-07T09:35:00Z',
+      occurredAt: '2026-04-25T09:35:00Z',
       properties: { method: 'GitHub' },
     }),
     makeEventNode(evan, {
@@ -328,14 +336,14 @@ export function buildDemoSessionNodes(
       source: 'posthog',
       eventKey: 'checkout_started',
       eventLabel: 'Checkout started',
-      occurredAt: '2026-04-07T18:45:00Z',
+      occurredAt: '2026-04-25T18:45:00Z',
     }),
     makeEventNode(tinylaunch, {
       id: `${projectId}-dev-signup`,
       source: 'posthog',
       eventKey: 'signed_up',
       eventLabel: 'Signed up',
-      occurredAt: '2026-04-06T15:53:00Z',
+      occurredAt: '2026-04-24T15:53:00Z',
       properties: { method: 'email' },
     }),
     makeEventNode(evan, {
@@ -343,7 +351,7 @@ export function buildDemoSessionNodes(
       source: 'stripe',
       eventKey: 'charge_succeeded',
       eventLabel: 'Payment',
-      occurredAt: '2026-04-05T11:36:00Z',
+      occurredAt: '2026-04-23T11:36:00Z',
       properties: { amount: 2900, currency: 'usd', status: 'succeeded' },
     }),
     makeEventNode(bob, {
@@ -351,7 +359,7 @@ export function buildDemoSessionNodes(
       source: 'posthog',
       eventKey: 'signed_up',
       eventLabel: 'Signed up',
-      occurredAt: '2026-04-05T19:04:00Z',
+      occurredAt: '2026-04-23T19:04:00Z',
       properties: { method: 'email' },
     }),
     makeEventNode(alice, {
@@ -359,7 +367,7 @@ export function buildDemoSessionNodes(
       source: 'posthog',
       eventKey: 'signed_up',
       eventLabel: 'Signed up',
-      occurredAt: '2026-04-02T14:59:00Z',
+      occurredAt: '2026-04-20T14:59:00Z',
       properties: { method: 'google' },
     }),
   ].sort((a, b) => +new Date(a.at) - +new Date(b.at))

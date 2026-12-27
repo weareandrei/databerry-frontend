@@ -33,6 +33,7 @@ import Navbar from '@/app/(components)/navbar'
 import { CanvasBackground } from '@/app/(components)/CanvasBackground'
 import { PhoneBezel } from '@/app/(components)/PhoneBezel'
 import { GoogleButton } from '@/app/(auth)/(components)/GoogleButton'
+import { AuthSubmitButton } from '@/app/(auth)/(components)/AuthSubmitButton'
 // `signed_up` is now fired centrally from `AuthContext` so it covers
 // the OAuth callback path too; no PostHog imports needed here.
 
@@ -149,13 +150,9 @@ export default function SignupPage() {
                       autoComplete="new-password"
                       className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/10 transition-all placeholder:text-subtle"
                     />
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full rounded-lg bg-foreground px-6 py-3 text-sm font-medium text-white hover:bg-black transition-colors disabled:opacity-60"
-                    >
+                    <AuthSubmitButton disabled={loading}>
                       {loading ? 'Creating account…' : 'Create account'}
-                    </button>
+                    </AuthSubmitButton>
                   </form>
 
                   <div className="my-5 flex items-center gap-3">
@@ -289,13 +286,9 @@ export default function WishlistPage() {
                       required
                       className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/10 transition-all placeholder:text-subtle"
                     />
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full rounded-lg bg-foreground px-6 py-3 text-sm font-medium text-white hover:bg-black transition-colors disabled:opacity-60"
-                    >
+                    <AuthSubmitButton disabled={loading}>
                       {loading ? 'Adding you…' : 'Add me to the wishlist'}
-                    </button>
+                    </AuthSubmitButton>
                   </form>
                 </>
               )}

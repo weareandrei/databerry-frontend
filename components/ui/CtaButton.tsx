@@ -1,6 +1,6 @@
-import Link from 'next/link'
 import { ArrowRight } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
+import { Pressable, PressableLink } from './Pressable'
 
 /**
  * The landing page's call-to-action button — the hero's "Get started",
@@ -14,11 +14,11 @@ import { cn } from '@/lib/utils'
  */
 
 const TONES = {
-  /** Black — the hero's own colours. For the orange canvas and white bars. */
+  /** Black — the hero's own colours. For the brand-coloured canvas and white bars. */
   black: { ring: 'bg-black/25', pill: 'bg-black text-white' },
-  /** Brand orange, for white surfaces. */
+  /** Brand colour, for white surfaces. */
   brand: { ring: 'bg-secondary/25', pill: 'bg-secondary text-white' },
-  /** White, for the orange footer. */
+  /** White, for the brand-coloured footer. */
   white: { ring: 'bg-white/25', pill: 'bg-white text-black' },
 } as const
 
@@ -82,7 +82,7 @@ export const CtaButton = (props: CtaButtonProps) => {
       <Inner
         {...props}
         className={cn(
-          'group inline-flex items-center justify-center rounded-2xl font-medium shadow-[0_10px_30px_-8px_rgba(0,0,0,0.45)] transition-[opacity,scale] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60',
+          'group inline-flex items-center justify-center rounded-2xl font-medium shadow-[0_10px_30px_-8px_rgba(0,0,0,0.45)] hover:opacity-90 disabled:opacity-60',
           SIZES[size],
           colours.pill,
           fullWidth && 'w-full',
@@ -107,30 +107,20 @@ const Inner = (props: CtaButtonProps & { className: string }) => {
 
   if (props.href === undefined) {
     return (
-      <button
+      <Pressable
         type={props.type ?? 'button'}
         disabled={props.disabled}
         onClick={props.onClick}
         className={className}
       >
         {children}
-      </button>
-    )
-  }
-
-  // A link to a spot on the same page stays a plain anchor, so the browser
-  // does the scrolling itself.
-  if (props.href.startsWith('#')) {
-    return (
-      <a href={props.href} onClick={props.onClick} className={className}>
-        {children}
-      </a>
+      </Pressable>
     )
   }
 
   return (
-    <Link href={props.href} onClick={props.onClick} className={className}>
+    <PressableLink href={props.href} onClick={props.onClick} className={className}>
       {children}
-    </Link>
+    </PressableLink>
   )
 }

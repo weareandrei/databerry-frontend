@@ -6,25 +6,24 @@ import { Clock } from '@phosphor-icons/react'
 import { useReducedMotion } from 'framer-motion'
 import { RevealOnScroll } from '@/app/(components)/RevealOnScroll'
 import { CtaButton } from '@/components/ui/CtaButton'
-import { ChartWidget } from '@/app/hub/(components)/widgets/chart/ChartWidget'
+import { Pressable } from '@/components/ui/Pressable'
 import { ListWidget } from '@/app/hub/(components)/widgets/list/ListWidget'
-import { FunnelWidget } from '@/app/hub/(components)/widgets/funnel/FunnelWidget'
 import { SentryIssuesWidget } from '@/app/hub/(components)/widgets/sentry/SentryIssuesWidget'
+import { SourceIcon } from '@/app/hub/(components)/widgets/(components)/SourceIcon'
+import { KeyTile, type KeyTileData } from '@/app/hub/(components)/widgets/overview/KeyTile'
+import { OverviewChartWidget } from '@/app/hub/(components)/widgets/overview/OverviewChartWidget'
 import {
-  MOCK_POSTHOG_FUNNEL,
-  MOCK_SENTRY_ISSUES_ACME,
-} from '@/app/(components)/InteractableDemo/(components)/demoMocks'
+  CustomerJourney,
+  type Journey,
+} from '@/app/hub/(components)/widgets/overview/CustomerJourney'
 import {
-  DemoTile,
-  demoWidget,
-  GA_WEEK,
-  GA_WEEK_TOTAL,
-  SHOWCASE_WIDGETS,
-  STRIPE_WEEK,
-  STRIPE_WEEK_TOTAL,
-  useNearViewport,
-} from '@/app/(components)/landingWidgets'
-import type { CalendlyMeeting } from '@/lib/api'
+  SubscriptionsSummary,
+  type Subscriptions,
+} from '@/app/hub/(components)/widgets/overview/SubscriptionsSummary'
+import { MOCK_SENTRY_ISSUES_ACME } from '@/app/(components)/InteractableDemo/(components)/demoMocks'
+import { SOURCE_STYLE } from '@/constants/trafficSources'
+import type { CalendlyMeeting, OverviewChartResponse, SentryIssue } from '@/lib/api'
+import type { OverviewChartMetrics, Widget } from '@/types/widget'
 
 /** How long each integration stays on stage before the next one takes over. */
 const ADVANCE_MS = 4500
@@ -97,15 +96,15 @@ const IntegrationPicker = ({ activeIndex, onSelect }: IntegrationPickerProps) =>
         const planned = integration.planned != null
 
         return (
-          <button
+          <Pressable
             key={integration.name}
-            type="button"
+            press="none"
             onClick={() => onSelect(index)}
             aria-pressed={active}
             aria-label={planned ? `${integration.name} (coming soon)` : integration.name}
             // The selected logo is simply bigger and at full strength; the
             // rest sit back at 70% until hovered.
-            className={`relative rounded-[18px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.15)] outline-offset-[3px] transition-all duration-200 focus-visible:outline-2 focus-visible:outline-white ${
+            className={`relative rounded-[18px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.15)] transition-all duration-200 ${
               active ? 'scale-110' : 'opacity-70 hover:scale-105 hover:opacity-100'
             }`}
           >
@@ -121,7 +120,7 @@ const IntegrationPicker = ({ activeIndex, onSelect }: IntegrationPickerProps) =>
                 <Clock size={12} weight="bold" aria-hidden />
               </span>
             )}
-          </button>
+          </Pressable>
         )
       })}
     </div>
@@ -145,7 +144,7 @@ interface IntegrationStageProps {
 const IntegrationStage = ({ activeIndex, onHoverChange, ready }: IntegrationStageProps) => {
   return (
     <div
-      className={`${SHOWCASE_WIDGETS} relative mx-auto h-[392px] w-full max-w-[600px] lg:h-[496px] xl:h-[452px]`}
+      className="relative mx-auto h-[448px] w-full max-w-[600px] lg:h-[500px]"
       onPointerEnter={e => {
         // Touch has no "leave", so only a mouse can hold the rotation.
         if (e.pointerType === 'mouse') onHoverChange(true)
@@ -186,55 +185,69 @@ const PIECE =
   'group-data-[active=true]/slide:opacity-100 group-data-[active=true]/slide:translate-y-0 group-data-[active=true]/slide:scale-100 group-data-[active=true]/slide:duration-500 ' +
   'motion-reduce:translate-y-0 motion-reduce:scale-100'
 
+/** How a card floats on the coloured page: a neutral shadow, never a coloured glow. */
+const FLOAT = 'shadow-[0_2px_6px_rgba(27,27,27,0.06),0_24px_48px_-16px_rgba(27,27,27,0.32)]'
+
+/**
+ * The white sheet a hub block sits on, as in the dashboard (`PageSheet`):
+ * the block itself never touches the coloured page.
+ */
+const Sheet = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => {
+  return (
+    <div className={`h-full overflow-hidden rounded-[20px] bg-white ${FLOAT} ${className}`}>
+      {children}
+    </div>
+  )
+}
+
+/** One of the small tiles from the top row of a project's Overview. */
+const Corner = ({ tile }: { tile: KeyTileData }) => {
+  return (
+    <div className={`w-max rounded-2xl ${FLOAT}`}>
+      <KeyTile tile={tile} />
+    </div>
+  )
+}
+
 interface WidgetClusterProps {
   main: React.ReactNode
-  /** Small tiles that overlap the main card's corners. Omit for a card that
-   *  stands alone. */
-  corners?: [React.ReactNode, React.ReactNode]
+  /** Key tiles that overlap the main card's corners: top right, then
+   *  bottom left. One is fine when the tool only has one. */
+  corners: [KeyTileData] | [KeyTileData, KeyTileData]
 }
 
 /**
- * One main widget with two tilted tiles hanging off opposite corners — the
- * same loose stack of cards the product video opens on. On narrow screens the
- * tiles sit side by side along the bottom edge instead.
+ * One hub block on a white sheet with key tiles hanging off opposite
+ * corners — the same loose stack of cards the product video opens on. On
+ * narrow screens the tiles sit side by side along the bottom edge instead.
  *
- * How far the top tile bites into the main card depends on the room: on a
- * small laptop (`lg`) the stage is narrow enough that a deep overlap would
- * cover the card's title, so the tile only clips its top edge; from `xl` it
- * sits well into the corner.
+ * The tiles only bite into the sheet's padding (about 20px of each), so
+ * they never cover the block's title, its buttons or its last line.
  */
 const WidgetCluster = ({ main, corners }: WidgetClusterProps) => {
-  if (!corners) {
-    return (
-      <div
-        className={`${PIECE} h-[368px] group-data-[active=true]/slide:delay-[40ms] lg:absolute lg:inset-x-[3%] lg:inset-y-0 lg:my-auto lg:h-[380px]`}
-      >
-        {main}
-      </div>
-    )
-  }
-
   const [topRight, bottomLeft] = corners
 
   return (
     <>
       <div
-        className={`${PIECE} h-[284px] group-data-[active=true]/slide:delay-[40ms] lg:absolute lg:inset-x-[7%] lg:top-[96px] lg:h-[312px] xl:top-[52px]`}
+        className={`${PIECE} h-[348px] group-data-[active=true]/slide:delay-[40ms] lg:absolute lg:inset-x-0 lg:top-[76px] lg:h-[344px] xl:inset-x-[6%]`}
       >
         {main}
       </div>
 
-      <div className="relative z-10 -mt-3 grid grid-cols-2 gap-3 px-2 lg:contents">
+      <div className="relative z-10 -mt-4 flex items-start justify-center gap-3 lg:contents">
         <div
-          className={`${PIECE} z-10 h-[104px] rotate-[-2deg] group-data-[active=true]/slide:delay-[110ms] lg:absolute lg:right-0 lg:top-0 lg:w-[38%] lg:min-w-[184px] lg:rotate-[3deg]`}
+          className={`${PIECE} z-10 rotate-[-2deg] group-data-[active=true]/slide:delay-[110ms] lg:absolute lg:right-0 lg:top-0 lg:rotate-[3deg]`}
         >
-          {topRight}
+          <Corner tile={topRight} />
         </div>
-        <div
-          className={`${PIECE} z-10 h-[104px] rotate-[2deg] group-data-[active=true]/slide:delay-[170ms] lg:absolute lg:bottom-0 lg:left-0 lg:w-[38%] lg:min-w-[184px] lg:rotate-[-2.5deg]`}
-        >
-          {bottomLeft}
-        </div>
+        {bottomLeft && (
+          <div
+            className={`${PIECE} z-10 rotate-[2deg] group-data-[active=true]/slide:delay-[170ms] lg:absolute lg:bottom-0 lg:left-0 lg:rotate-[-2.5deg]`}
+          >
+            <Corner tile={bottomLeft} />
+          </div>
+        )}
       </div>
     </>
   )
@@ -335,36 +348,191 @@ const useShowcaseRotation = (sectionRef: React.RefObject<HTMLElement | null>) =>
   return { activeIndex, select: setActiveIndex, setHovering }
 }
 
-// ─── demo data ────────────────────────────────────────────────────────────────
+/**
+ * Mounts the widgets only once the section is about to come on screen, so the
+ * page above doesn't pay for them on first load.
+ */
+const useNearViewport = (ref: React.RefObject<Element | null>) => {
+  const [near, setNear] = useState(false)
 
-const TODAY = '2026-04-08'
+  useEffect(() => {
+    const element = ref.current
+    if (!element || near) return
 
-const CALENDLY_MEETINGS: CalendlyMeeting[] = [
-  {
-    startTime: `${TODAY}T09:00:00Z`,
-    endTime: `${TODAY}T09:30:00Z`,
-    name: 'Onboarding Call',
-    bookingUri: '#',
-    description: null,
-    invitees: [{ name: 'Alice Johnson', email: 'alice@example.com' }],
-  },
-  {
-    startTime: `${TODAY}T11:00:00Z`,
-    endTime: `${TODAY}T11:45:00Z`,
-    name: 'Product Demo',
-    bookingUri: '#',
-    description: null,
-    invitees: [{ name: 'Bob Smith', email: 'bob@example.com' }],
-  },
-  {
-    startTime: `${TODAY}T14:30:00Z`,
-    endTime: `${TODAY}T15:00:00Z`,
-    name: 'Strategy Review',
-    bookingUri: '#',
-    description: null,
-    invitees: [{ name: 'Carol White', email: 'carol@example.com' }],
-  },
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setNear(true)
+      },
+      { rootMargin: '100% 0px' },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref, near])
+
+  return near
+}
+
+// ─── sample data ──────────────────────────────────────────────────────────────
+//
+// Every card below is a piece of a project's Overview in the hub, filled with
+// sample numbers: the top row's key tiles (`useKeyTiles`), the graph, the
+// ready-made blocks, and the widgets people add for Calendly and Sentry.
+
+/**
+ * Hides each widget's ⋮ menu (a 24px square trigger): nothing in it can work
+ * on a marketing page. Other dropdowns, like the graph's metric buttons and
+ * Sentry's filters, stay.
+ */
+const NO_TILE_MENUS = '[&_div:has(>.w-6[data-slot=dropdown-menu-trigger])]:hidden'
+
+const STRIPE = { type: 'stripe_manual', name: 'Stripe' }
+const POSTHOG = { type: 'posthog', name: 'PostHog' }
+
+/** The saved view a hub widget is drawn from; only its name and tool show. */
+const sampleView = (name: string, connectionType: string, type: string): Widget => ({
+  id: `landing-${type}`,
+  name,
+  projectId: 'landing',
+  folderId: '',
+  connectionId: 'landing',
+  connectionType,
+  type,
+  config: {},
+  value: null,
+  isPinned: false,
+  userId: 'landing',
+  createdAt: '',
+})
+
+const ignore = () => {}
+
+const SUBSCRIPTIONS: Subscriptions = {
+  // Six characters at most: on a small laptop the three numbers share 340px.
+  mrr: 8240,
+  previousMrr: 7480,
+  subscribers: 214,
+  cancelled: 5,
+  currency: 'usd',
+  topCustomers: [
+    { id: 'alpha', name: 'Alpha Co', paid: 2480 },
+    { id: 'beta', name: 'Beta Inc', paid: 1920 },
+    { id: 'gamma', name: 'Gamma Studio', paid: 1380 },
+  ],
+}
+
+/** "Mon, Dec 21": a recent day, written the way the hub's tiles write it. */
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 86_400_000).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })
+
+const JOURNEY: Journey = { visitors: 10750, signups: 1505, customers: 376 }
+
+const initial = (name: string) => (
+  <span
+    aria-hidden
+    className="flex size-5 shrink-0 items-center justify-center rounded-full bg-hover-fill text-[10px] font-semibold text-foreground"
+  >
+    {name.charAt(0)}
+  </span>
+)
+
+const source = (key: string, label: string) => (
+  <SourceIcon sourceKey={key} label={label} logo={SOURCE_STYLE[key]?.logo} size={18} />
+)
+
+/** A week of visitors (bars) and average session time (line), from Google Analytics. */
+const VISITS: [string, string, number, number][] = [
+  ['Mon', '2026-03-30', 1240, 168],
+  ['Tue', '2026-03-31', 1480, 182],
+  ['Wed', '2026-04-01', 1610, 176],
+  ['Thu', '2026-04-02', 1720, 194],
+  ['Fri', '2026-04-03', 1980, 205],
+  ['Sat', '2026-04-04', 1390, 158],
+  ['Sun', '2026-04-05', 1330, 151],
 ]
+
+const GA_CHART: OverviewChartResponse = {
+  buckets: VISITS.map(([label, start, visitors, session]) => ({
+    label,
+    start,
+    total: visitors,
+    bySource: [
+      { source: 'google', label: 'Google', color: '#F59E0B', value: Math.round(visitors * 0.46) },
+      { source: 'direct', label: 'Direct', color: '#94a3b8', value: Math.round(visitors * 0.3) },
+      { source: 'reddit', label: 'Reddit', color: '#FF4500', value: Math.round(visitors * 0.24) },
+    ],
+    secondary: session,
+  })),
+  totalPrimary: VISITS.reduce((n, [, , visitors]) => n + visitors, 0),
+  totalSecondary: 179,
+  trafficProvider: 'google_analytics',
+}
+
+const GA_METRICS: OverviewChartMetrics = {
+  primaryMetric: 'visitors',
+  secondaryMetric: 'avg_session_sec',
+}
+
+/** The graph from the top of Overview. Its metric buttons work, with nothing saved. */
+const VisitorsGraph = () => {
+  const [metrics, setMetrics] = useState(GA_METRICS)
+
+  return (
+    <OverviewChartWidget
+      view={sampleView('Overview', 'google_analytics', 'project_overview')}
+      // A finished week, so Google's "still processing" note stays away.
+      dateFrom={VISITS[0][1]}
+      dateTo={VISITS[VISITS.length - 1][1]}
+      metrics={metrics}
+      // Only the two metrics drawn here have numbers; anything else keeps them.
+      onMetricsChange={next =>
+        setMetrics(
+          next.primaryMetric === 'visitors' && next.secondaryMetric === 'avg_session_sec'
+            ? next
+            : GA_METRICS,
+        )
+      }
+      chart={GA_CHART}
+      loading={false}
+      error={null}
+      onRefresh={ignore}
+      connectionsOverride={[]}
+      posthogEventsOverride={[]}
+      fillHeight
+    />
+  )
+}
+
+/** Calendly's calls run on the visitor's clock: always today. */
+const todayAt = (hour: number, minute = 0) => {
+  const at = new Date()
+  at.setHours(hour, minute, 0, 0)
+  return at.toISOString()
+}
+
+const CALLS: CalendlyMeeting[] = [
+  ['Onboarding call', 'Alice Kim', 9, 0, 30],
+  ['Product demo', 'Bob Smith', 11, 0, 45],
+  ['Strategy review', 'Carol Wu', 14, 30, 30],
+  ['Quarterly check-in', 'Dan Lee', 16, 0, 30],
+  ['Renewal call', 'Eve Park', 17, 15, 30],
+].map(([name, invitee, hour, minute, length]) => ({
+  name: name as string,
+  startTime: todayAt(hour as number, minute as number),
+  endTime: todayAt(hour as number, (minute as number) + (length as number)),
+  bookingUri: '#',
+  description: null,
+  invitees: [{ name: invitee as string, email: '' }],
+}))
+
+/** The sample errors; their "last seen" is already kept recent. */
+const ISSUES: SentryIssue[] = MOCK_SENTRY_ISSUES_ACME
+
+const callTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
 interface Integration {
   name: string
@@ -375,9 +543,8 @@ interface Integration {
   planned?: string[]
 }
 
-// Every widget below is a view type the product really offers for that
-// integration (see `constants/viewOptions.ts`). Sentry has one — the issues
-// list — so it takes the stage alone.
+// Each integration shows what the hub gives it today: its ready-made block or
+// widget on Overview, and its tiles from the top row.
 const INTEGRATIONS: Integration[] = [
   {
     name: 'Stripe',
@@ -385,23 +552,29 @@ const INTEGRATIONS: Integration[] = [
     widgets: (
       <WidgetCluster
         main={
-          <ChartWidget
-            view={demoWidget('This Week Gross Volume', 'stripe_manual', 'stripe_gross_week')}
-            points={STRIPE_WEEK}
-            total={STRIPE_WEEK_TOTAL}
-            loading={false}
-            error={null}
-          />
+          <Sheet className="p-5 lg:p-6">
+            <SubscriptionsSummary data={SUBSCRIPTIONS} sources={[STRIPE]} />
+          </Sheet>
         }
         corners={[
-          <DemoTile
-            key="subs"
-            view={demoWidget('Active subs', 'stripe_manual', 'stripe_active_subs', '214')}
-          />,
-          <DemoTile
-            key="churn"
-            view={demoWidget('Churn Rate', 'stripe_manual', 'stripe_churn_rate', '2.4')}
-          />,
+          {
+            id: 'best-day',
+            label: 'Best day',
+            look: 'card',
+            dark: true,
+            items: [
+              { value: '$2,940', name: daysAgo(2) },
+              { value: '$2,610', name: daysAgo(5) },
+              { value: '$2,180', name: daysAgo(9) },
+            ],
+          },
+          {
+            id: 'conversion',
+            label: 'Conversion',
+            look: 'stat',
+            value: '3.5%',
+            change: { percent: 9.4, good: true },
+          },
         ]}
       />
     ),
@@ -412,23 +585,25 @@ const INTEGRATIONS: Integration[] = [
     widgets: (
       <WidgetCluster
         main={
-          <FunnelWidget
-            view={demoWidget('Sign-up funnel', 'posthog', 'posthog_funnel')}
-            onUntrack={() => {}}
-            onPin={() => {}}
-            isPinned={false}
-            steps={MOCK_POSTHOG_FUNNEL}
-            loading={false}
-            error={null}
-            dense
-          />
+          <Sheet className="p-5 lg:p-6">
+            <CustomerJourney journey={JOURNEY} sources={[POSTHOG, STRIPE]} />
+          </Sheet>
         }
         corners={[
-          <DemoTile
-            key="signed-up"
-            view={demoWidget('Signed up', 'posthog', 'daily_counter', '128')}
-          />,
-          <DemoTile key="trials" view={demoWidget('Trials', 'posthog', 'daily_counter', '31')} />,
+          {
+            id: 'event:signed_up',
+            label: 'Signed up',
+            look: 'stat',
+            value: '1,505',
+            change: { percent: 8.2, good: true },
+          },
+          {
+            id: 'event:trial_started',
+            label: 'Trial started',
+            look: 'stat',
+            value: '516',
+            change: { percent: 12.6, good: true },
+          },
         ]}
       />
     ),
@@ -439,22 +614,26 @@ const INTEGRATIONS: Integration[] = [
     widgets: (
       <WidgetCluster
         main={
-          <ListWidget
-            view={demoWidget("Today's Calls", 'calendly', 'calendly_meetings_list')}
-            meetings={CALENDLY_MEETINGS}
-            loading={false}
-            error={null}
-          />
+          <Sheet className={`p-2 ${NO_TILE_MENUS}`}>
+            <ListWidget
+              chromeless
+              view={sampleView("Today's calls", 'calendly', 'calendly_meetings_list')}
+              meetings={CALLS}
+              loading={false}
+              error={null}
+            />
+          </Sheet>
         }
         corners={[
-          <DemoTile
-            key="today"
-            view={demoWidget('Meetings', 'calendly', 'calendly_meetings_today', '3')}
-          />,
-          <DemoTile
-            key="week"
-            view={demoWidget('This week', 'calendly', 'calendly_meetings_today', '14')}
-          />,
+          {
+            id: 'next-call',
+            label: 'Next call',
+            look: 'card',
+            items: CALLS.map(call => {
+              const name = call.invitees[0]!.name
+              return { value: callTime(call.startTime), name, icon: initial(name) }
+            }),
+          },
         ]}
       />
     ),
@@ -465,23 +644,29 @@ const INTEGRATIONS: Integration[] = [
     widgets: (
       <WidgetCluster
         main={
-          <ChartWidget
-            view={demoWidget('Sessions this week', 'google_analytics', 'ga_sessions_week')}
-            points={GA_WEEK}
-            total={GA_WEEK_TOTAL}
-            loading={false}
-            error={null}
-          />
+          <Sheet className={`flex flex-col p-4 lg:p-5 ${NO_TILE_MENUS}`}>
+            <VisitorsGraph />
+          </Sheet>
         }
         corners={[
-          <DemoTile
-            key="active"
-            view={demoWidget('Active now', 'google_analytics', 'ga_active_users', '42')}
-          />,
-          <DemoTile
-            key="pageviews"
-            view={demoWidget('Pageviews', 'google_analytics', 'ga_pageviews_today', '18430')}
-          />,
+          {
+            id: 'top-source',
+            label: 'Top source',
+            look: 'card',
+            items: [
+              { value: '4,670', name: 'Google', icon: source('google', 'Google') },
+              { value: '3,120', name: 'Direct', icon: source('direct', 'Direct') },
+              { value: '2,350', name: 'Reddit', icon: source('reddit', 'Reddit') },
+            ],
+          },
+          {
+            id: 'online',
+            label: 'Online',
+            look: 'stat',
+            value: '42',
+            change: null,
+            live: true,
+          },
         ]}
       />
     ),
@@ -497,18 +682,30 @@ const INTEGRATIONS: Integration[] = [
     widgets: (
       <WidgetCluster
         main={
-          <SentryIssuesWidget
-            view={demoWidget('Errors', 'sentry', 'sentry_issues_list')}
-            onUntrack={() => {}}
-            onPin={() => {}}
-            isPinned={false}
-            issues={MOCK_SENTRY_ISSUES_ACME}
-            loading={false}
-            error={null}
-            period="7d"
-            sort="frequent"
-          />
+          <Sheet className={`p-2 ${NO_TILE_MENUS}`}>
+            <SentryIssuesWidget
+              chromeless
+              view={sampleView('Errors', 'sentry', 'sentry_issues_list')}
+              onUntrack={ignore}
+              onPin={ignore}
+              isPinned={false}
+              issues={ISSUES}
+              loading={false}
+              error={null}
+              period="7d"
+              sort="frequent"
+            />
+          </Sheet>
         }
+        corners={[
+          {
+            id: 'errors',
+            label: 'Errors',
+            look: 'stat',
+            value: String(ISSUES.length),
+            change: null,
+          },
+        ]}
       />
     ),
   },

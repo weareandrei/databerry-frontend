@@ -292,7 +292,7 @@ export const INITIAL_VIEWS: DemoView[] = [
   {
     id: 'view-side-pageviews',
     kind: 'value',
-    name: 'Pageviews',
+    name: 'Page views',
     projectId: 'proj-side',
     folderId: 'fld-side-root',
     connectionId: 'conn-posthog-side',
@@ -339,23 +339,6 @@ export const INITIAL_VIEWS: DemoView[] = [
     connectionType: 'posthog',
     pinned: false,
     mockValue: '4708',
-  },
-  // Side has GA too, but only one tile — keeps Side's "leaner
-  // showcase" feel while still demonstrating that GA is an option
-  // for any project. `ga_users_today` reads as a top-of-funnel
-  // metric that complements the existing PostHog `dashboard_viewed`
-  // event below it.
-  {
-    id: 'view-side-ga-users',
-    kind: 'value',
-    name: 'Users this week',
-    projectId: 'proj-side',
-    folderId: 'fld-side-root',
-    connectionId: 'conn-ga-side',
-    connectionType: 'google_analytics',
-    pinned: true,
-    mockValue: '2104',
-    viewType: 'ga_users_today',
   },
   {
     // Sentry on Side — leaner project, so the seed picks "Last 24

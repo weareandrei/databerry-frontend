@@ -1,4 +1,5 @@
 'use client'
+import { BRAND_RGB } from '@/constants/brand'
 import { useEffect, useId, useRef, useState } from 'react'
 import Image from 'next/image'
 import Xarrow from 'react-xarrows'
@@ -58,9 +59,6 @@ function DataSourceSlider() {
     </span>
   )
 }
-
-/** Brand primary (#FF5D78) as RGB — used for the border worm glow. */
-const FOUNDERS_WORM_RGB = '255, 93, 120'
 
 /** Worm segments: longest/dimmest first → shortest/brightest last.
  *  Comet ~60% of the rim. Bright head at the dash start;
@@ -174,7 +172,7 @@ function FoundersJoinedBadge() {
               rx={rx}
               ry={rx}
               fill="none"
-              stroke={`rgba(${FOUNDERS_WORM_RGB}, ${opacity})`}
+              stroke={`rgba(${BRAND_RGB}, ${opacity})`}
               strokeWidth={2}
               strokeLinecap="round"
               pathLength={100}
@@ -203,7 +201,7 @@ function FoundersJoinedBadge() {
             />
           </span>
           {count == null ? (
-            // Loading bar — the dashboard's, in white for the orange hero.
+            // Loading bar — the dashboard's, in white for the brand-coloured hero.
             <span aria-hidden className="h-[1em] w-7 animate-pulse rounded bg-white/60 blur-[1.5px]" />
           ) : (
             <span className="tabular-nums transition-[opacity,filter] duration-300 ease-out starting:opacity-0 starting:blur-[4px]">
@@ -257,14 +255,16 @@ export const Hero = () => {
 
         <FoundersJoinedBadge />
 
-        {/* H1 — second-line closer in white for contrast on the orange hero. */}
+        {/* H1 — second-line closer in white for contrast on the brand-coloured hero. */}
         <motion.h1
           {...heroFade(1.05)}
-          className="max-w-4xl text-4xl md:text-6xl font-semibold leading-[1.15] md:leading-[1.05] tracking-[-0.06em] text-black"
+          // One sentence that wraps on its own; on phones the size follows the
+          // screen's width, so it looks the same on every phone.
+          className="max-w-4xl text-[length:min(10vw,3.75rem)] md:text-6xl font-semibold leading-[1.1] md:leading-[1.05] tracking-[-0.06em] text-black"
           style={{ fontFamily: 'var(--font-bricolage)' }}
         >
-          Your data is {' '}hidden in <DataSourceSlider/> <br/>
-          <span className="text-white"> Databerry unlocks it.</span>
+          Your data is <span className="whitespace-nowrap">hidden in <DataSourceSlider/></span>{' '}
+          <span className="text-white">Databerry unlocks it.</span>
 
         </motion.h1>
 
@@ -380,19 +380,19 @@ const DesktopLogos = () => {
 const MobileLogos = () => {
   return (
     <div className="md:hidden block mt-12 w-full max-w-3xl">
-      <div className="flex items-center justify-center gap-12">
+      <div className="flex items-center justify-center gap-[7vw]">
         {LOGOS.slice(0, 3).map((logo, i) => (
           <div
             key={logo.alt}
             id={`m-logo-top-${i}`}
-            className="rounded-[18px] bg-white shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
+            className="size-[min(15vw,60px)] shrink-0 overflow-hidden rounded-[18px] bg-white shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
           >
             <Image
               src={logo.src}
               alt={logo.alt}
               width={60}
               height={60}
-              className="rounded-[10px]"
+              className="size-full"
             />
           </div>
         ))}
@@ -405,19 +405,19 @@ const MobileLogos = () => {
         />
       </div>
 
-      <div className="flex items-center justify-center gap-12">
+      <div className="flex items-center justify-center gap-[7vw]">
         {LOGOS.slice(3, 7).map((logo, i) => (
           <div
             key={logo.alt}
             id={`m-logo-bot-${i}`}
-            className="rounded-[18px] bg-white shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
+            className="size-[min(15vw,60px)] shrink-0 overflow-hidden rounded-[18px] bg-white shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
           >
             <Image
               src={logo.src}
               alt={logo.alt}
               width={60}
               height={60}
-              className="rounded-[10px]"
+              className="size-full"
             />
           </div>
         ))}

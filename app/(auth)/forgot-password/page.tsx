@@ -17,6 +17,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Warning } from '@phosphor-icons/react'
+import { AuthSubmitButton } from '@/app/(auth)/(components)/AuthSubmitButton'
 import { createClient } from '@/lib/supabase/client'
 import Navbar from '@/app/(components)/navbar'
 import { CanvasBackground } from '@/app/(components)/CanvasBackground'
@@ -117,13 +118,9 @@ export default function ForgotPasswordPage() {
                       autoFocus
                       className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/10 transition-all placeholder:text-subtle"
                     />
-                    <button
-                      type="submit"
-                      disabled={loading || !email.trim()}
-                      className="w-full rounded-lg bg-foreground px-6 py-3 text-sm font-medium text-white hover:bg-black transition-colors disabled:opacity-60"
-                    >
+                    <AuthSubmitButton disabled={loading || !email.trim()}>
                       {loading ? 'Sending…' : 'Send reset link'}
-                    </button>
+                    </AuthSubmitButton>
                   </form>
 
                   {error && (

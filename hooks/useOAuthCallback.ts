@@ -2,7 +2,7 @@
 
 /**
  * OAuth callback handler — runs wherever the user lands back from
- * Stripe / Calendly / Google / Sentry's consent screen. The start call
+ * Calendly / Google / Sentry's consent screen. The start call
  * carries a `returnTo` (the page the flow began on), so that can be any
  * /hub page or /onboarding; `<OAuthReturnHandler>` mounts this for every
  * provider in the hub layout and on the onboarding page.
@@ -13,12 +13,12 @@
  *   ?<provider>=connected&connectionId=…&reconnected=1     → repaired in place
  *   ?<provider>=error&reason=<code>                        → failure (new)
  *   ?<provider>=error                                      → failure (legacy, unknown reason)
- *   ?<provider>=select-property|no-properties|select-products&connectionId=…
- *       → handed to the GA property / Stripe product pickers, which own
- *         the URL cleanup for those (only the reconnect toast fires here).
+ *   ?<provider>=select-property|no-properties&connectionId=…
+ *       → handed to `<OAuthReturnHandler>`'s follow-ups (the hub panel, or
+ *         onboarding's own screen), which own the URL cleanup for those
+ *         (only the reconnect toast fires here).
  *
- * Reason codes are uniform across providers (see
- * `backend/src/stripe/connection/oauth.ts#OAuthFailureReason`); the
+ * Reason codes are uniform across providers; the
  * per-provider `REASONS` map below translates each code into a
  * user-friendly toast tailored to that provider's terminology.
  *
@@ -37,32 +37,11 @@ import { connectionKeys } from '@/lib/queries/connections'
 import { getQueryClient } from '@/lib/queries/queryClient'
 import { invalidateAllViewData } from '@/lib/queries/viewData'
 
-type Provider = 'stripe' | 'calendly' | 'google_analytics' | 'sentry'
+type Provider = 'calendly' | 'google_analytics' | 'sentry'
 
 // Per-provider message map. Missing keys fall back to `unknown` for
 // the same provider — never a generic "something went wrong".
 const REASONS: Record<Provider, Record<string, string>> = {
-  stripe: {
-    cancelled:
-      'You declined to authorize Stripe. No connection was made — try again whenever you\'re ready.',
-    state_invalid:
-      'Your Stripe connection link expired. Start the connection again from the Connections page.',
-    token_exchange:
-      'Stripe rejected the connection. Try again — if it keeps failing, your Stripe account may have Connect restrictions enabled.',
-    // Backend detects Stripe's "Authorization code provided does not
-    // belong to you" — the canonical signature for STRIPE_CLIENT_ID and
-    // STRIPE_SECRET_KEY pointing at different modes (test vs live).
-    // Stripe Connect surfaces two client_ids per app in its dashboard
-    // and it's easy to grab the wrong one.
-    client_mode_mismatch:
-      'Stripe rejected the code: your STRIPE_CLIENT_ID and STRIPE_SECRET_KEY are in different modes (test vs live). Check the Connect settings in Stripe — pick the client_id that matches the mode of your secret key.',
-    account_resolve:
-      "We connected to Stripe but couldn't read your account info. Try once more in a moment.",
-    credentials_save:
-      "Stripe authorized fine, but we couldn't save the connection on our end. Try again.",
-    unknown:
-      'Something went wrong connecting Stripe. Try again, or use the manual API-key option as a fallback.',
-  },
   calendly: {
     cancelled:
       'You declined to share your Calendly account. No connection was made.',
@@ -86,6 +65,8 @@ const REASONS: Record<Provider, Record<string, string>> = {
       'Google rejected the connection. This usually means your Google account doesn\'t have access to a GA4 property — confirm in analytics.google.com first.',
     account_resolve:
       "We connected to Google but couldn't list your GA4 properties. Try once more in a moment.",
+    missing_scope:
+      "You didn't allow access to Google Analytics. Connect again and keep the Analytics box ticked.",
     credentials_save:
       "Google authorized fine, but we couldn't save the connection on our end. Try again.",
     unknown:
@@ -108,7 +89,6 @@ const REASONS: Record<Provider, Record<string, string>> = {
 }
 
 const PROVIDER_LABELS: Record<Provider, string> = {
-  stripe: 'Stripe',
   calendly: 'Calendly',
   google_analytics: 'Google Analytics',
   sentry: 'Sentry',
@@ -116,7 +96,6 @@ const PROVIDER_LABELS: Record<Provider, string> = {
 
 function isProvider(p: string): p is Provider {
   return (
-    p === 'stripe' ||
     p === 'calendly' ||
     p === 'google_analytics' ||
     p === 'sentry'
@@ -174,9 +153,9 @@ export function useOAuthCallback(
 
     if (searchParams.get('reconnected') === '1') {
       // Repaired in place — same connection id, nothing new created, so
-      // no `connection_created`. The picker statuses (GA reconnect that
-      // needs a property re-picked, Stripe products) still open their
-      // pickers, which clean the URL themselves.
+      // no `connection_created`. The follow-up statuses (GA reconnect that
+      // needs a property re-picked) still ask their question, which
+      // cleans the URL itself.
       trackEvent(EVENT.CONNECTION_RECONNECTED, { connectionType: provider, connectionId })
       if (!quietSuccess) toast.success(`Reconnected ${label}`)
       refreshAfterConnect(loadConnections)

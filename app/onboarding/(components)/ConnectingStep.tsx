@@ -2,7 +2,6 @@
 
 // ── "Connecting <tool>" step ────────────────────────────────────────────────
 
-import { ArrowLeft } from '@phosphor-icons/react'
 import { ConnectionIcon } from '@/app/hub/(components)/connections/(components)/ConnectionIcon'
 import {
   PostHogForm,
@@ -13,11 +12,14 @@ import type {
   OAuthConnectionType,
   PosthogProjectOption,
 } from '@/lib/connections/connectionFlows'
-import { TOOL_LABELS } from '../constants'
-import { PrimaryCta, SkipLink } from './OnboardingControls'
+import { TOOLS, TOOL_LABELS } from '../constants'
+import { BackButton, PrimaryCta, SkipLink, StepHeading, ToolParts } from './OnboardingControls'
+
+/** Tools that open their own sign-in rather than a form. */
+const OAUTH_TOOLS: readonly string[] = ['google_analytics', 'calendly', 'sentry']
 
 /**
- * One tool in the connect sequence: "Go back" link, brand icon +
+ * One tool in the connect sequence: "Back", brand icon +
  * "Connecting <Tool>" heading, position counter, the per-tool form
  * (PostHog key → project picker, Stripe key, or an OAuth hand-off),
  * and a per-tool skip escape hatch (a stuck user — key they can't
@@ -64,28 +66,19 @@ export function ConnectingStep({
   }
   onOAuthConnect: (type: OAuthConnectionType) => void
 }) {
+  const parts = TOOLS.find(t => t.type === tool)?.parts
   return (
     <div className="flex flex-col items-center text-center w-full">
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={busy}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-subtle hover:text-foreground transition-colors cursor-pointer disabled:opacity-50 mb-3"
-      >
-        <ArrowLeft size={12} weight="bold" />
-        Go back
-      </button>
+      <BackButton onClick={onBack} disabled={busy} />
 
-      <h1
-        className="flex items-center gap-3 text-3xl md:text-4xl font-semibold tracking-tight text-foreground"
-        style={{ fontFamily: 'var(--font-bricolage)' }}
-      >
-        <ConnectionIcon type={tool} size={32} />
-        Connecting {TOOL_LABELS[tool] ?? tool}
-      </h1>
+      <StepHeading
+        icon={<ConnectionIcon type={tool} size={32} />}
+        title={`Connect ${TOOL_LABELS[tool] ?? tool}`}
+      />
+      {parts && <ToolParts parts={parts} className="mt-6 justify-center" />}
       {total > 1 && (
-        <p className="mt-2 text-xs text-subtle">
-          Tool {position} of {total}
+        <p className="mt-3 text-xs text-muted-foreground">
+          {position} of {total}
         </p>
       )}
 
@@ -93,12 +86,12 @@ export function ConnectingStep({
           content — per the design, ONLY the heading + bottom CTA are
           centered; the prerequisites card, steps and inputs read as a
           left-aligned column (centered as a block via items-center). */}
-      <div className="mt-8 w-full flex flex-col items-center text-left">
+      <div className="mt-5 w-full flex flex-col items-center text-left">
         {tool === 'posthog' &&
           (posthog.projects ? (
             <div className="w-full max-w-md text-left">
               <p className="mb-2 text-sm font-semibold text-foreground">
-                Pick the PostHog project to track
+                Which PostHog project is this?
               </p>
               <PostHogProjectSelectForm
                 projects={posthog.projects}
@@ -127,14 +120,11 @@ export function ConnectingStep({
           />
         )}
 
-        {(tool === 'sentry' || tool === 'google_analytics') && (
-          <p className="max-w-sm text-sm text-muted-foreground leading-relaxed">
-            We&apos;ll send you to{' '}
-            <span className="font-semibold text-foreground">
-              {TOOL_LABELS[tool]}
-            </span>{' '}
-            to authorize read-only access, then bring you right
-            back here.
+        {OAUTH_TOOLS.includes(tool) && (
+          <p className="max-w-sm text-center text-sm leading-relaxed text-balance text-muted-foreground">
+            You&apos;ll sign in to {tool === 'google_analytics' ? 'Google' : TOOL_LABELS[tool]} to let
+            Databerry read your numbers, then come right back here. It can only read, never change
+            anything.
           </p>
         )}
 
@@ -153,7 +143,7 @@ export function ConnectingStep({
               busy ||
               (posthog.projects ? !posthog.selectedId : !posthog.apiKey.trim())
             }
-            className="mt-8"
+            className="mt-4"
           />
         )}
         {tool === 'stripe' && (
@@ -161,15 +151,15 @@ export function ConnectingStep({
             label={busy ? 'Working…' : 'Done'}
             onClick={stripe.onDone}
             disabled={busy || !stripe.apiKey.trim()}
-            className="mt-8"
+            className="mt-4"
           />
         )}
-        {(tool === 'sentry' || tool === 'google_analytics') && (
+        {OAUTH_TOOLS.includes(tool) && (
           <PrimaryCta
-            label={busy ? 'Opening…' : `Connect ${TOOL_LABELS[tool]}`}
+            label={busy ? 'Opening…' : `Continue to ${TOOL_LABELS[tool]}`}
             onClick={() => onOAuthConnect(tool as OAuthConnectionType)}
             disabled={busy}
-            className="mt-8"
+            className="mt-4"
           />
         )}
       </div>

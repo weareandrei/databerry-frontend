@@ -1,9 +1,7 @@
 /**
  * Connection-creation flows — framework-free, callable from ANY
- * surface (the dashboard's CreateConnectionModal, the /onboarding
- * sequence, future CLIs/settings pages). Extracted from
- * CreateConnectionModal so connection logic is no longer welded to
- * one dialog's state machine.
+ * surface (the dashboard's connections panel, the /onboarding
+ * sequence, future CLIs/settings pages).
  *
  * Design rules:
  *   - No Redux, no DashboardContext, no toasts. Pure async calls
@@ -141,9 +139,7 @@ export function connectWebhook(args: {
 }
 
 /** Validate a Vercel personal token by listing its projects. */
-export function fetchVercelProjects(
-  token: string,
-): Promise<{ projects: VercelProjectOption[] }> {
+export function fetchVercelProjects(token: string): Promise<{ projects: VercelProjectOption[] }> {
   return ALGORITHM.getVercelProjects(token.trim())
 }
 
@@ -170,21 +166,15 @@ export function connectVercel(args: {
 }
 
 /** Connection types whose creation happens via an OAuth redirect. */
-export type OAuthConnectionType =
-  | 'google_analytics'
-  | 'calendly'
-  | 'sentry'
-  | 'stripe'
+export type OAuthConnectionType = 'google_analytics' | 'calendly' | 'sentry'
 
 /**
  * True for connections that can be (re)connected through an OAuth
- * redirect. `stripe_manual` (restricted API key) is deliberately NOT one —
- * its key is fixed by deleting and re-adding the connection.
+ * redirect. Stripe is NOT one: `stripe_manual` uses a pasted key, and the old
+ * one-click `stripe` flow is archived (git tag `archive/stripe-connect`).
  */
 export function isOAuthConnectionType(type: string): type is OAuthConnectionType {
-  return (
-    type === 'google_analytics' || type === 'calendly' || type === 'sentry' || type === 'stripe'
-  )
+  return type === 'google_analytics' || type === 'calendly' || type === 'sentry'
 }
 
 /**
@@ -263,8 +253,6 @@ export function getOAuthUrlFor(
       return ALGORITHM.getCalendlyOAuthUrl(opts)
     case 'sentry':
       return ALGORITHM.getSentryOAuthUrl(opts)
-    case 'stripe':
-      return ALGORITHM.getStripeOAuthUrl(opts)
   }
 }
 

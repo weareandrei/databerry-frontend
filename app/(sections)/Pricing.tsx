@@ -7,12 +7,10 @@
  * to try?") still earns its keep as the AI/SEO-friendly Q&A
  * surface, but the section above gives the visual answer.
  *
- * Renders the shared `<PricingTable>` in `signup` mode so the
- * CTAs link to /signup. The same component is reused in the
- * dashboard inside `<TierPickerSheet>` (in `upgrade` mode) — one
- * comparison table, two contexts.
+ * Renders `<PricingTable>`, whose CTAs link to /signup. In the hub,
+ * plans are picked in the bottom bar's dialog instead.
  *
- * Chrome — `px-[10vw] py-24 bg-white` section frame, brand-orange
+ * Chrome — `px-[10vw] py-24 bg-white` section frame, brand-coloured
  * uppercase eyebrow, Bricolage heading — matches the rest of the
  * landing page so this section reads as part of the same flow.
  */
@@ -58,7 +56,7 @@ export default function Pricing() {
           responsive swap (stacked cards on phones, grid on `md+`). */}
       <RevealOnScroll delay={0.15} y={20}>
         <div className="mx-auto max-w-7xl">
-          <PricingTable variant="signup" />
+          <PricingTable />
         </div>
       </RevealOnScroll>
     </section>

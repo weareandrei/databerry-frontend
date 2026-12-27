@@ -9,6 +9,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { MagnifyingGlass, X } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
+import { Pressable } from '@/components/ui/Pressable'
 
 /** Default max width of the header search bar — scales up with viewport. */
 export const SEARCH_BAR_MAX_WIDTH_CLASS =
@@ -139,18 +140,17 @@ export function SearchBar({
         className="flex-1 min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-subtle disabled:cursor-not-allowed lg:text-sm"
       />
       {interactive && value.length > 0 ? (
-        <button
-          type="button"
+        <Pressable
           onClick={e => {
             e.stopPropagation()
             onChange!('')
             inputRef.current?.focus()
           }}
           aria-label="Clear search"
-          className="shrink-0 text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+          className="shrink-0 text-muted-foreground hover:text-foreground"
         >
           <X weight="bold" className="size-3 lg:size-[13px]" />
-        </button>
+        </Pressable>
       ) : (
         rightSlot
       )}

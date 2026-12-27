@@ -11,8 +11,9 @@ import { SkeletonBlock } from '../(components)/WidgetSkeleton'
 import { BaseWidget } from '../(components)/BaseWidget'
 import { WidgetBody } from '../(components)/WidgetBody'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
-import { FetchErrorBadge } from '../live-value/LiveValueWidget'
+import { FetchErrorBadge } from '../(components)/FetchErrorBadge'
 import { ReassignConnectionDialog } from '../(components)/ReassignConnectionDialog'
+import { ReattachConnectionButton } from '../(components)/ReattachConnectionButton'
 import type { Widget } from '@/types/widget'
 import { formatChartValue, formatChartAxisTick, isMoneyViewType } from '@/utils/formatters'
 import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
@@ -103,17 +104,7 @@ export function ChartWidget({
               {loading ? (
                 <SkeletonBlock className="h-7 w-24" />
               ) : needsReattach ? (
-                <button
-                  type="button"
-                  onClick={e => {
-                    e.stopPropagation()
-                    setReassignOpen(true)
-                  }}
-                  className="self-start rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                  aria-label="Attach a connection to this view"
-                >
-                  <FetchErrorBadge message="Connection missing — click to reattach" />
-                </button>
+                <ReattachConnectionButton onClick={() => setReassignOpen(true)} />
               ) : error ? (
                 <FetchErrorBadge message="Couldn't load value" />
               ) : (

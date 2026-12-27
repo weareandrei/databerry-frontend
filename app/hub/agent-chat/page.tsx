@@ -1,34 +1,16 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-/**
- * Standalone Agent route. Thin wrapper around `<AgentChatBody>`
- * with `showChrome` enabled so the mobile top-bar + desktop
- * DashboardHeader (breadcrumbs + New chat) render. All chat state
- * + send logic lives in `AgentChatBody`.
- *
- * `useSearchParams` requires a Suspense boundary in the App
- * Router — only this route reads `?q=`, so the Suspense wrapper
- * stays here rather than inside `AgentChatBody`.
- */
-
-import { Suspense } from 'react'
-import { useSearchParams } from 'next/navigation'
-import { AgentChatBody } from './AgentChatBody'
-
-function AgentChatRoute() {
-  const searchParams = useSearchParams()
-  const initialQuery = searchParams.get('q') ?? undefined
-  return (
-    <div className="flex flex-col h-[calc(100dvh-60px)] bg-white md:h-screen">
-      <AgentChatBody initialQuery={initialQuery} showChrome />
-    </div>
-  )
-}
-
-export default function AgentChatPage() {
-  return (
-    <Suspense>
-      <AgentChatRoute />
-    </Suspense>
-  )
+/** The chat about all projects lives on Home now; old links open it there. */
+export default async function AgentChatPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const given = await searchParams
+  const next = new URLSearchParams({ ask: '1' })
+  for (const key of ['q', 'new', 'chat']) {
+    const value = given[key]
+    if (typeof value === 'string') next.set(key, value)
+  }
+  redirect(`/hub/home?${next}`)
 }

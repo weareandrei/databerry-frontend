@@ -18,7 +18,7 @@
  *   - Length validation on both client + server; client provides
  *     fast feedback, server is the source of truth.
  *
- * Sits on the orange canvas, so it uses the hero's colours: white
+ * Sits on the brand-coloured canvas, so it uses the hero's colours: white
  * heading, black text, black button, white fields.
  */
 
@@ -254,7 +254,7 @@ export function Contact() {
   )
 }
 
-/** Result of a submit. On white, because red or green text can't be read on orange. */
+/** Result of a submit. On white, because red or green text can't be read on the brand colour. */
 function FormNotice({ tone, children }: { tone: 'error' | 'success'; children: React.ReactNode }) {
   const Icon = tone === 'error' ? WarningCircle : CheckCircle
   return (

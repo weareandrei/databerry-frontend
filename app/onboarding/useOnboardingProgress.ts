@@ -30,6 +30,9 @@ export interface SavedProgress {
   queue: string[]
   queueIndex: number
   oauthPending: string | null
+  /** When we left for `oauthPending`'s sign-in (ms). Only a connection
+   *  made after it counts as that sign-in's result. */
+  oauthStartedAt?: number
   /** The project created on the "Your project" step — persisted so
    *  the OAuth round-trip doesn't lose it and connections/views keep
    *  landing in the SAME project. */
@@ -78,6 +81,17 @@ export function useOnboardingProgress() {
   // step UI so the user never sees — or interacts with — the
   // Welcome step when they're actually mid-flow.
   const [restoring, setRestoring] = useState(true)
+  // The OAuth callback's result (`?google_analytics=error&reason=…`), read
+  // on the first render: the return handler strips it from the URL before
+  // the restore below runs.
+  const [returnParams] = useState(() =>
+    typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search),
+  )
+  // Google came back asking which property: the page asks that first, then
+  // the flow carries on from wherever the restore put it.
+  const [propertyConnectionId, setPropertyConnectionId] = useState(() =>
+    returnParams.get('google_analytics') === 'select-property' ? returnParams.get('connectionId') : null,
+  )
   const [selectedTools, setSelectedTools] = useState<Set<string>>(new Set())
   const [selectedViews, setSelectedViews] = useState<Set<string>>(new Set())
 
@@ -138,12 +152,26 @@ export function useOnboardingProgress() {
         // signal. If the check itself fails, resume AT the tool —
         // re-showing a connect screen is recoverable; skipping a
         // tool that never connected is not.
-        let connected = false
-        try {
-          const conns = await ALGORITHM.getConnections()
-          connected = conns.some(c => c.type === saved.oauthPending)
-        } catch {
-          connected = false
+        // The callback's own answer wins: `=error` means it didn't
+        // connect, whatever else exists. Otherwise look for a connection
+        // of that type made since we left (an older one is not this
+        // sign-in's result; a minute of slack for clock skew).
+        const result = returnParams.get(saved.oauthPending)
+        // A connection id with any other answer means it connected (a
+        // reconnect keeps its old one, so its date says nothing).
+        let connected = result != null && result !== 'error' && returnParams.has('connectionId')
+        if (!connected && result !== 'error') {
+          const since = saved.oauthStartedAt != null ? saved.oauthStartedAt - 60_000 : null
+          try {
+            const conns = await ALGORITHM.getConnections()
+            connected = conns.some(
+              c =>
+                c.type === saved.oauthPending &&
+                (since == null || Date.parse(c.createdAt) >= since),
+            )
+          } catch {
+            connected = false
+          }
         }
         if (cancelled) return
 
@@ -158,9 +186,10 @@ export function useOnboardingProgress() {
             setStep('views')
           }
         } else {
-          toast.error(
-            `${label} wasn't connected — you can retry now or skip it.`,
-          )
+          // A callback error already has its own toast, with the reason.
+          if (result !== 'error') {
+            toast.error(`${label} wasn't connected. Try again, or skip it for now.`)
+          }
           setQueueIndex(saved.queueIndex)
           setStep('connecting')
         }
@@ -225,5 +254,7 @@ export function useOnboardingProgress() {
     setProjectWebsiteUrl,
     pickedEventName,
     setPickedEventName,
+    propertyConnectionId,
+    setPropertyConnectionId,
   }
 }

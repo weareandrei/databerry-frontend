@@ -1,24 +1,48 @@
 'use client'
 
-import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ArrowRight, Check } from '@phosphor-icons/react'
 import { RevealOnScroll } from '@/app/(components)/RevealOnScroll'
-import { ChartWidget } from '@/app/hub/(components)/widgets/chart/ChartWidget'
-import { SentryIssuesWidget } from '@/app/hub/(components)/widgets/sentry/SentryIssuesWidget'
-import { MOCK_SENTRY_ISSUES_ACME } from '@/app/(components)/InteractableDemo/(components)/demoMocks'
+import { Pressable } from '@/components/ui/Pressable'
+import { SHOWCASE_WIDGETS, useNearViewport } from '@/app/(components)/landingWidgets'
+import { BottomBar } from '@/app/hub/(components)/navigation/islands/BottomBar'
+import { ISLAND_SURFACE } from '@/app/hub/(components)/navigation/islands/Island'
+import { OverviewChartWidget } from '@/app/hub/(components)/widgets/overview/OverviewChartWidget'
 import {
-  DemoTile,
-  demoWidget,
-  GA_WEEK,
-  GA_WEEK_TOTAL,
-  SHOWCASE_WIDGETS,
-  STRIPE_DAY,
-  STRIPE_DAY_TOTAL,
-  STRIPE_WEEK,
-  STRIPE_WEEK_TOTAL,
-  useNearViewport,
-} from '@/app/(components)/landingWidgets'
+  HeadlineNumbers,
+  type HeadlineNumber,
+} from '@/app/hub/(components)/widgets/overview/HeadlineNumbers'
+import { KeyTile } from '@/app/hub/(components)/widgets/overview/KeyTile'
+import { HEADLINE_HINTS } from '@/app/hub/(components)/widgets/overview/metricHints'
+import { SubscriptionsSummary } from '@/app/hub/(components)/widgets/overview/SubscriptionsSummary'
+import {
+  buildOverviewChart,
+  DEMO_POSTHOG_EVENTS,
+  DemoProvider,
+  useDemoContext,
+} from '@/app/(components)/InteractableDemo/(components)/context/DemoContext'
+import {
+  demoMrr,
+  demoSubscriptions,
+  demoTotal,
+} from '@/app/(components)/InteractableDemo/(components)/context/demoOverviewChart'
+import { TODAY_ISO } from '@/app/(components)/InteractableDemo/(components)/context/demoDate'
+import {
+  MOCK_OVERVIEW_CHARTS,
+  MOCK_STRIPE_TOP_CUSTOMERS,
+} from '@/app/(components)/InteractableDemo/(components)/demoMocks'
+import { demoProjectLabel } from '@/app/(components)/InteractableDemo/(components)/demoProjectUtils'
+import { DemoLiveValueWidget } from '@/app/(components)/InteractableDemo/(components)/DemoLiveValueWidget'
+import {
+  DemoSearchesComparison,
+  DemoTrafficComparison,
+} from '@/app/(components)/InteractableDemo/(components)/projects/DemoComparisons'
+import { useDemoKeyTiles } from '@/app/(components)/InteractableDemo/(components)/projects/useDemoKeyTiles'
+import type { OverviewChartMetrics, OverviewPrimaryMetric, Widget } from '@/types/widget'
+import { cn } from '@/lib/utils'
+import { comparisonRange, formatIsoDateRange } from '@/utils/dateHelpers'
 
 /**
  * "All in one platform" — four things the dashboard does, one per row.
@@ -78,28 +102,26 @@ const FeaturesSection = () => {
         </div>
 
         {isDesktop !== false && (
-          <div className="sticky top-[max(6rem,calc(50vh-15rem))] hidden min-w-0 flex-1 lg:block">
+          <div className="sticky top-[max(6rem,calc(50vh-16rem))] hidden min-w-0 flex-1 lg:block">
             <RevealOnScroll delay={0.1} y={20}>
-              <ShowcaseFrame>
-                <div className="relative h-[420px]">
-                  {FEATURES.map((feature, index) => {
-                    const active = index === activeIndex
+              <ShowcaseFrame className="relative h-[512px]">
+                {FEATURES.map((feature, index) => {
+                  const active = index === activeIndex
 
-                    return (
-                      <div
-                        key={feature.title}
-                        data-active={active}
-                        inert={!active}
-                        // All four previews stay mounted, stacked in one
-                        // fixed box; a swap is a cross-fade. Out is quick
-                        // (150ms), in takes a beat longer (300ms).
-                        className="invisible absolute inset-0 translate-y-2 p-4 opacity-0 transition-[opacity,translate,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-[active=true]:visible data-[active=true]:translate-y-0 data-[active=true]:opacity-100 data-[active=true]:duration-300 motion-reduce:translate-y-0"
-                      >
-                        {widgetsReady && <feature.Preview />}
-                      </div>
-                    )
-                  })}
-                </div>
+                  return (
+                    <div
+                      key={feature.title}
+                      data-active={active}
+                      inert={!active}
+                      // All four previews stay mounted, stacked in one
+                      // fixed box; a swap is a cross-fade. Out is quick
+                      // (150ms), in takes a beat longer (300ms).
+                      className="invisible absolute inset-0 translate-y-2 p-5 opacity-0 transition-[opacity,translate,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-[active=true]:visible data-[active=true]:translate-y-0 data-[active=true]:opacity-100 data-[active=true]:duration-300 motion-reduce:translate-y-0"
+                    >
+                      {widgetsReady && <feature.Preview active={active} />}
+                    </div>
+                  )
+                })}
               </ShowcaseFrame>
             </RevealOnScroll>
           </div>
@@ -144,13 +166,9 @@ const FeatureRow = ({
         className="text-3xl font-semibold tracking-tight text-foreground transition-colors duration-300 lg:group-data-[active=false]/row:text-foreground/50"
         style={{ fontFamily: 'var(--font-bricolage)' }}
       >
-        <button
-          type="button"
-          onClick={onSelect}
-          className="rounded-sm text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-        >
+        <Pressable press="none" onClick={onSelect} className="rounded-sm text-left">
           {feature.title}
-        </button>
+        </Pressable>
       </h3>
 
       <p className="mt-3 max-w-[36ch] text-pretty text-lg leading-snug text-foreground/80 transition-colors duration-300 lg:group-data-[active=false]/row:text-muted-foreground">
@@ -176,8 +194,8 @@ const FeatureRow = ({
 
       {showPreview && (
         <div className="mt-8 lg:hidden">
-          <ShowcaseFrame>
-            <div className="h-[420px] p-3">{widgetsReady && <feature.Preview />}</div>
+          <ShowcaseFrame className="h-[500px] p-4">
+            {widgetsReady && <feature.Preview active />}
           </ShowcaseFrame>
         </div>
       )}
@@ -199,28 +217,26 @@ const FeatureRow = ({
 }
 
 /**
- * The white-rimmed frame with a route chip that every showcase on the page
- * sits in (Merged users, Timeline, Agent mode). The screen inside uses the
- * dashboard's own grey surface, so the widgets read as cards on it.
+ * One of the dashboard's white sheets, lifted off the page. The previews
+ * inside are the hub's own blocks, laid on it the way the project page
+ * lays them; any grey panel they bring sits inside this sheet.
  */
-const ShowcaseFrame = ({ children }: { children: React.ReactNode }) => {
+const ShowcaseFrame = ({
+  children,
+  className,
+}: {
+  children: React.ReactNode
+  className?: string
+}) => {
   return (
-    <div className="rounded-2xl border-2 border-white shadow-[0_0_48px_8px_rgba(0,0,0,0.08)]">
-      <div className="overflow-hidden rounded-2xl bg-white/35">
-        <div className="flex justify-center py-3">
-          <span className="inline-flex items-center rounded-full bg-white/25 p-1 shadow-[0_0_12px_4px_rgba(0,0,0,0.08)]">
-            <span className="whitespace-nowrap rounded-full bg-white px-4 py-1 text-xs font-light text-black">
-              /dashboard
-            </span>
-          </span>
-        </div>
-
-        <div
-          className={`${SHOWCASE_WIDGETS} mx-3 mb-3 overflow-hidden rounded-xl border border-stroke bg-surface text-left shadow-card`}
-        >
-          {children}
-        </div>
-      </div>
+    <div
+      className={cn(
+        SHOWCASE_WIDGETS,
+        '@container overflow-hidden rounded-[28px] border border-stroke bg-white text-left shadow-[0_0_48px_8px_rgba(0,0,0,0.06)]',
+        className,
+      )}
+    >
+      {children}
     </div>
   )
 }
@@ -274,146 +290,362 @@ const useIsDesktop = () => {
 
 // ─── previews ─────────────────────────────────────────────────────────────────
 //
-// Each one fills the same fixed screen: something tall on top, a 104px row
-// underneath. Memoised — they take no props, so switching the active row
-// never re-renders a chart.
+// Each one is a slice of today's project page (`/hub/project/…`): the hub's
+// own components, fed by the interactive demo's sample data. Every preview
+// has its own `DemoProvider`, so changing the dates in one leaves the others
+// alone. Memoised — switching the active row only re-renders the two
+// previews whose `active` changed.
 
-const TILE_ROW = 'grid h-[104px] shrink-0 grid-cols-2 gap-3'
+const PROJECT_ID = 'proj-acme'
 
-const MarketingPreview = memo(function MarketingPreview() {
+interface PreviewProps {
+  /** On screen right now (desktop shows one of four at a time). */
+  active: boolean
+}
+
+/** The shell `OverviewChartWidget` reads its id and project from. */
+const OVERVIEW_VIEW = (projectId: string): Widget => ({
+  id: `features-overview-${projectId}`,
+  name: 'Overview',
+  projectId,
+  folderId: '',
+  connectionId: null,
+  connectionType: 'project_overview',
+  type: 'project_overview',
+  config: {},
+  value: null,
+  isPinned: false,
+  userId: 'demo',
+  createdAt: '',
+})
+
+/** The project page's graph, for the demo's dates. Its metric buttons work. */
+const OverviewGraph = ({
+  projectId = PROJECT_ID,
+  initial,
+}: {
+  projectId?: string
+  initial: OverviewChartMetrics
+}) => {
+  const { globalDate, timeSeries, connections } = useDemoContext()
+  const [metrics, setMetrics] = useState(initial)
+  const posthog = useMemo(() => connections.filter(c => c.type === 'posthog'), [connections])
+
+  const chart = useMemo(() => {
+    if (timeSeries.length === 0) return MOCK_OVERVIEW_CHARTS[projectId] ?? null
+    return buildOverviewChart(
+      projectId,
+      globalDate,
+      timeSeries,
+      metrics.primaryMetric ?? 'visitors',
+      metrics.secondaryMetric,
+      metrics.primaryConnectionMetric?.eventName,
+      metrics.secondaryConnectionMetric?.eventName,
+    )
+  }, [projectId, globalDate, timeSeries, metrics])
+
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="min-h-0 flex-1">
-        <ChartWidget
-          view={demoWidget('Sessions this week', 'google_analytics', 'ga_sessions_week')}
-          points={GA_WEEK}
-          total={GA_WEEK_TOTAL}
-          loading={false}
-          error={null}
-          dense
-        />
+    <OverviewChartWidget
+      view={OVERVIEW_VIEW(projectId)}
+      dateFrom={globalDate.from}
+      dateTo={globalDate.to}
+      metrics={metrics}
+      onMetricsChange={setMetrics}
+      chart={chart}
+      loading={false}
+      error={null}
+      onRefresh={() => {}}
+      fillHeight
+      connectionsOverride={posthog}
+      posthogEventsOverride={DEMO_POSTHOG_EVENTS}
+    />
+  )
+}
+
+/** The always-there numbers at the start of the page's top row. */
+const Headlines = ({
+  projectId = PROJECT_ID,
+  show,
+}: {
+  projectId?: string
+  show: readonly ('revenue' | 'visitors')[]
+}) => {
+  const { globalDate, timeSeries } = useDemoContext()
+  const before = comparisonRange(globalDate, globalDate.period)
+  const total = (metric: OverviewPrimaryMetric) => ({
+    loading: timeSeries.length === 0,
+    value: demoTotal(projectId, globalDate, timeSeries, metric),
+    previous: demoTotal(projectId, before, timeSeries, metric),
+  })
+  const all: Record<'revenue' | 'visitors', HeadlineNumber> = {
+    revenue: {
+      id: 'revenue',
+      label: 'Revenue',
+      hint: HEADLINE_HINTS.revenue,
+      format: 'money',
+      ...total('revenue'),
+    },
+    visitors: {
+      id: 'visitors',
+      label: 'Visitors',
+      hint: HEADLINE_HINTS.visitors,
+      format: 'count',
+      ...total('visitors'),
+    },
+  }
+
+  return (
+    <HeadlineNumbers
+      numbers={show.map(id => all[id])}
+      previousLabel={formatIsoDateRange(before.from, before.to)}
+    />
+  )
+}
+
+/** Some of the tiles people pick for the top row, by id, in this order. */
+const KeyTiles = ({ ids }: { ids: readonly string[] }) => {
+  const groups = useDemoKeyTiles(PROJECT_ID)
+  const tiles = useMemo(() => {
+    const byId = new Map(groups.flatMap(g => g.tiles.map(t => [t.id, t] as const)))
+    return ids.flatMap(id => byId.get(id) ?? [])
+  }, [groups, ids])
+
+  return (
+    <ul aria-label="Key numbers" className="flex shrink-0 gap-3">
+      {tiles.map(t => (
+        <li key={t.id} className="shrink-0">
+          <KeyTile tile={t} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The page's top row: one line that scrolls sideways when it doesn't fit. */
+const TopRow = ({ children }: { children: React.ReactNode }) => (
+  <div className="-my-2 flex shrink-0 items-center gap-6 overflow-x-auto py-2 [scrollbar-width:none]">
+    {children}
+  </div>
+)
+
+const MARKETING_TILES = ['pageviews', 'online'] as const
+
+const MarketingPreview = memo(function MarketingPreview(_: PreviewProps) {
+  return (
+    <DemoProvider>
+      <div className="flex h-full flex-col gap-4">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <OverviewGraph initial={{ primaryMetric: 'visitors', secondaryMetric: 'conversion_rate' }} />
+        </div>
+        {/* Where visitors come from and what they searched: side by side
+            when there's room, sources alone when there isn't. */}
+        <div className="grid h-[218px] shrink-0 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-3 @xl:grid-cols-2">
+          <div className="min-w-0">
+            <DemoTrafficComparison projectId={PROJECT_ID} />
+          </div>
+          <div className="hidden min-w-0 @xl:block">
+            <DemoSearchesComparison />
+          </div>
+        </div>
       </div>
-      <div className={TILE_ROW}>
-        <DemoTile view={demoWidget('Signed up', 'posthog', 'daily_counter', '2841')} />
-        <DemoTile view={demoWidget('Trials', 'posthog', 'daily_counter', '619')} />
-      </div>
-    </div>
+    </DemoProvider>
   )
 })
 
-const SalesPreview = memo(function SalesPreview() {
+// The subscriptions block below already has MRR and subscribers.
+const SALES_TILES = ['best-day', 'conversion'] as const
+const STRIPE = { type: 'stripe_manual', name: 'Stripe' }
+
+const SalesPreview = memo(function SalesPreview(_: PreviewProps) {
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="min-h-0 flex-1">
-        <ChartWidget
-          view={demoWidget('This Week Gross Volume', 'stripe_manual', 'stripe_gross_week')}
-          points={STRIPE_WEEK}
-          total={STRIPE_WEEK_TOTAL}
-          loading={false}
-          error={null}
-          dense
-        />
+    <DemoProvider>
+      <div className="flex h-full flex-col gap-6">
+        <TopRow>
+          <Headlines show={['revenue']} />
+          <KeyTiles ids={SALES_TILES} />
+        </TopRow>
+        <div className="min-h-0 flex-1 border-t border-stroke pt-6">
+          <Subscriptions />
+        </div>
       </div>
-      <div className={TILE_ROW}>
-        <DemoTile view={demoWidget('Active subs', 'stripe_manual', 'stripe_active_subs', '214')} />
-        <DemoTile view={demoWidget('Churn Rate', 'stripe_manual', 'stripe_churn_rate', '2.4')} />
-      </div>
-    </div>
+    </DemoProvider>
   )
 })
 
-const SERVICES = [
-  { name: 'Main App', uptime: '99.98%', degraded: false },
-  { name: 'API Gateway', uptime: '99.95%', degraded: false },
-  { name: 'Auth Service', uptime: '98.21%', degraded: true },
-  { name: 'Billing', uptime: '100%', degraded: false },
-]
+/** "Is the money steady?" — the project page's subscriptions block. */
+const Subscriptions = () => {
+  const { globalDate, timeSeries } = useDemoContext()
+  const subscriptions = demoSubscriptions(PROJECT_ID, globalDate, timeSeries)
+  if (!subscriptions) return null
 
-const ProductPreview = memo(function ProductPreview() {
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="min-h-0 flex-1">
-        <SentryIssuesWidget
-          view={demoWidget('Errors', 'sentry', 'sentry_issues_list')}
-          onUntrack={() => {}}
-          onPin={() => {}}
-          isPinned={false}
-          issues={MOCK_SENTRY_ISSUES_ACME.slice(0, 3)}
-          loading={false}
-          error={null}
-          period="7d"
-          sort="frequent"
-        />
-      </div>
+    <SubscriptionsSummary
+      sources={[STRIPE]}
+      data={{
+        ...subscriptions,
+        previousMrr: demoMrr(
+          PROJECT_ID,
+          comparisonRange(globalDate, globalDate.period),
+          timeSeries,
+        ),
+        topCustomers: MOCK_STRIPE_TOP_CUSTOMERS.slice(0, 3).map(c => ({
+          id: c.customerId,
+          name: c.name ?? c.email ?? 'Unknown',
+          paid: c.amountCents / 100,
+        })),
+      }}
+    />
+  )
+}
 
-      <ul className="grid h-[104px] shrink-0 grid-cols-1 content-center gap-x-6 gap-y-1 rounded-xl border border-stroke bg-white px-4 shadow-card sm:grid-cols-2 sm:gap-y-3">
-        {SERVICES.map(service => (
-          <li key={service.name} className="flex min-w-0 items-center gap-2 text-sm">
-            <span
-              className={`size-2 shrink-0 rounded-full ${service.degraded ? 'bg-amber-500' : 'bg-emerald-500'}`}
-            />
-            <span className="min-w-0 truncate font-medium text-foreground">{service.name}</span>
-            <span className="sr-only">{service.degraded ? 'degraded' : 'operational'}</span>
-            <span
-              className={`ml-auto shrink-0 text-xs tabular-nums ${service.degraded ? 'font-medium text-amber-600' : 'text-muted-foreground'}`}
-            >
-              {service.uptime}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+const PRODUCT_TILES = ['errors', 'event:signed_up', 'event:trial_started', 'event:feature_activated'] as const
+
+const ProductPreview = memo(function ProductPreview(_: PreviewProps) {
+  return (
+    <DemoProvider>
+      <div className="flex h-full flex-col gap-4">
+        <TopRow>
+          <KeyTiles ids={PRODUCT_TILES} />
+        </TopRow>
+        <div className="flex min-h-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-1">
+          <SentryErrors />
+        </div>
+      </div>
+    </DemoProvider>
   )
 })
 
-const SNAPSHOT_DAYS = ['Apr 3', 'Apr 4', 'Apr 5', 'Apr 6', 'Apr 7', 'Apr 8', 'Apr 9']
-const SNAPSHOT_DAY = 'Apr 8'
+/** The Sentry widget people add under the main blocks, with the demo's issues. */
+const SentryErrors = () => {
+  const { views } = useDemoContext()
+  const sentry = views.find(v => v.id === 'view-acme-sentry')
+  return sentry ? <DemoLiveValueWidget view={sentry} onPin={() => {}} /> : null
+}
 
-const TimeTravelPreview = memo(function TimeTravelPreview() {
+const TimeTravelPreview = memo(function TimeTravelPreview({ active }: PreviewProps) {
   return (
-    <div className="flex h-full flex-col gap-3">
-      {/* A picture of the date control, not a control: nothing here is
-          clickable, so nothing is a button. */}
-      <ol aria-label={`Viewing the ${SNAPSHOT_DAY} snapshot`} className="flex shrink-0 gap-1.5">
-        {SNAPSHOT_DAYS.map((day, index) => {
-          const selected = day === SNAPSHOT_DAY
-          const upcoming = index > SNAPSHOT_DAYS.indexOf(SNAPSHOT_DAY)
+    <DemoProvider>
+      <TimeTravel active={active} />
+    </DemoProvider>
+  )
+})
 
-          return (
-            <li
-              key={day}
-              aria-current={selected ? 'date' : undefined}
-              className={`flex-1 rounded-lg border py-2 text-center text-[11px] font-medium leading-none ${
-                selected
-                  ? 'border-foreground bg-foreground text-background'
-                  : upcoming
-                    ? 'border-stroke bg-white text-subtle'
-                    : 'border-stroke bg-white text-foreground/70'
-              }`}
-            >
-              {day}
-            </li>
-          )
-        })}
-      </ol>
+/** How long each step back in time stays on screen while nobody touches it. */
+const STEP_MS = 2600
+/** Steps back before it returns to today and starts over. */
+const STEPS_BACK = 3
 
-      <div className="min-h-0 flex-1">
-        <ChartWidget
-          view={demoWidget('Gross Volume', 'stripe_manual', 'stripe_gross')}
-          points={STRIPE_DAY}
-          total={STRIPE_DAY_TOTAL}
-          loading={false}
-          error={null}
-          dense
+/**
+ * The bottom bar's dates over the top of the overview. Until someone takes
+ * the dates themselves, it steps back a period at a time on its own, so the
+ * numbers and the graph can be seen moving.
+ */
+const TimeTravel = ({ active }: { active: boolean }) => {
+  const router = useRouter()
+  const { projects, globalDate, shiftGlobalPeriod, setGlobalPeriod } = useDemoContext()
+  const [projectId, setProjectId] = useState(PROJECT_ID)
+  const [touched, setTouched] = useState(false)
+
+  const steps = useRef(0)
+  useEffect(() => {
+    if (!active || touched) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => {
+      if (steps.current < STEPS_BACK) {
+        steps.current += 1
+        shiftGlobalPeriod(-1)
+      } else {
+        steps.current = 0
+        setGlobalPeriod(globalDate.period)
+      }
+    }, STEP_MS)
+    return () => window.clearInterval(timer)
+  }, [active, touched, shiftGlobalPeriod, setGlobalPeriod, globalDate.period])
+
+  return (
+    <div
+      className="relative flex h-full flex-col gap-5"
+      onPointerDownCapture={() => setTouched(true)}
+      onKeyDownCapture={() => setTouched(true)}
+    >
+      <Headlines projectId={projectId} show={['revenue', 'visitors']} />
+      {/* The bar floats over the bottom of the page, as in the hub. */}
+      <div className="flex min-h-0 flex-1 flex-col pb-16">
+        <OverviewGraph
+          key={projectId}
+          projectId={projectId}
+          initial={{ primaryMetric: 'visitors', secondaryMetric: 'revenue' }}
         />
       </div>
-      <div className={TILE_ROW}>
-        <DemoTile view={demoWidget('Active subs', 'stripe_manual', 'stripe_active_subs', '208')} />
-        <DemoTile view={demoWidget('Signed up', 'posthog', 'daily_counter', '194')} />
+
+      <FitWidth className="absolute inset-x-0 bottom-0 flex justify-center">
+        {/* `MorphIsland` draws the bar's pill in the hub; the ⋮ menu is
+            account settings, which mean nothing here. */}
+        <div className={cn(ISLAND_SURFACE, 'rounded-full [&_[aria-label=More]]:hidden')}>
+          <BottomBar
+            projects={{
+              projects: projects.map(p => ({
+                id: p.id,
+                label: demoProjectLabel(p),
+                websiteUrl: p.websiteUrl ?? null,
+                logoSrc: p.logoSrc ?? undefined,
+              })),
+              activeId: projectId,
+              onSelect: setProjectId,
+              onAll: () => {},
+              onNew: () => router.push('/signup'),
+            }}
+            dates={{
+              period: globalDate.period,
+              from: globalDate.from,
+              periodEnd: globalDate.periodEnd,
+              atEnd: globalDate.periodEnd >= TODAY_ISO,
+              onShift: shiftGlobalPeriod,
+              onPeriod: setGlobalPeriod,
+            }}
+            showDates
+            actions={[]}
+            activeActionId={null}
+            menu={[]}
+          />
+        </div>
+      </FitWidth>
+    </div>
+  )
+}
+
+/**
+ * Shrinks its one child to its own width when the child is wider — the
+ * bottom bar is laid out for a laptop screen, and a phone gets a smaller
+ * copy of the same bar rather than a different one.
+ */
+const FitWidth = ({ children, className }: { children: React.ReactNode; className?: string }) => {
+  const outer = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (!outer.current || !inner.current) return
+      const room = outer.current.clientWidth
+      const needs = inner.current.offsetWidth
+      setScale(needs > room ? room / needs : 1)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    if (outer.current) observer.observe(outer.current)
+    if (inner.current) observer.observe(inner.current)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div ref={outer} className={className}>
+      <div ref={inner} className="w-max origin-bottom" style={{ zoom: scale }}>
+        {children}
       </div>
     </div>
   )
-})
+}
 
 // ─── content ──────────────────────────────────────────────────────────────────
 
@@ -424,7 +656,7 @@ interface Feature {
   pitch: string
   facts: string[]
   cta: string
-  Preview: React.FC
+  Preview: React.FC<PreviewProps>
 }
 
 const FEATURES: Feature[] = [
@@ -433,7 +665,7 @@ const FEATURES: Feature[] = [
     pitch: 'Transform raw analytics data into decisions that move the needle.',
     facts: [
       'Track only the metrics you care about — no dashboard bloat',
-      'See live event counts update as users interact with your product',
+      'See where visitors come from and what they searched to find you',
       'Spot drop-offs and conversion trends without writing a single query',
     ],
     cta: 'Start organising your data',
@@ -443,9 +675,9 @@ const FEATURES: Feature[] = [
     title: 'Sales',
     pitch: 'Import your financial data to track revenue in real time.',
     facts: [
-      'Weekly and daily revenue charts, updated automatically',
-      "New customer counts so you know exactly how fast you're growing",
-      'MRR, balance, and gross volume — all in one view',
+      'Revenue by day, week, month or year, updated automatically',
+      "Subscriber counts so you know exactly how fast you're growing",
+      'Monthly subscriptions, cancellations and top customers — all in one view',
     ],
     cta: 'Be aware of your finance',
     Preview: SalesPreview,
@@ -454,9 +686,9 @@ const FEATURES: Feature[] = [
     title: 'Product',
     pitch: 'Monitor all your products and services from one screen.',
     facts: [
-      "All products' uptime and health status in a single view",
-      'Connect Sentry and GitHub to surface errors and open issues instantly',
-      'Get notified before your users do when something goes wrong',
+      'Sign-ups, trials and every event you track in PostHog',
+      'Connect Sentry to see your app’s errors next to the numbers they affect',
+      'Notice a spike in errors the day it starts',
     ],
     cta: 'See everything in real time',
     Preview: ProductPreview,
@@ -465,8 +697,8 @@ const FEATURES: Feature[] = [
     title: 'Time travel',
     pitch: 'Go back in time to any day since you started using Databerry.',
     facts: [
-      'Daily snapshots stored automatically for every view you create',
-      'Navigate to any historical date with a single click',
+      'Step back a day, week, month or year with a single click',
+      'Every number shows how it moved against the period before',
       'Compare periods and catch trends you would have otherwise missed',
     ],
     cta: 'Become a time traveller',

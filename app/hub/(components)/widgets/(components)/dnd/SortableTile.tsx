@@ -25,10 +25,11 @@
  * — it's the immovable anchor by construction.
  */
 
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useCallback, useContext, useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { cn } from '@/lib/utils'
 
 // ── Context shape ─────────────────────────────────────────────────────────
 //
@@ -41,6 +42,8 @@ type Listeners = SortableReturn['listeners']
 type Attributes = SortableReturn['attributes']
 
 interface DragHandleContextValue {
+  /** Inside a `<SortableTile>`, so the header should act as the handle. */
+  sortable: boolean
   /** When undefined, the tile isn't inside a sortable context — header
    *  renders normally (no grip, no grab cursor). When defined, spread
    *  onto the handle element along with `attributes`. */
@@ -50,6 +53,7 @@ interface DragHandleContextValue {
 }
 
 const DragHandleContext = createContext<DragHandleContextValue>({
+  sortable: false,
   listeners: undefined,
   attributes: undefined,
   isDragging: false,
@@ -62,6 +66,24 @@ const DragHandleContext = createContext<DragHandleContextValue>({
  */
 export function useDragHandle(): DragHandleContextValue {
   return useContext(DragHandleContext)
+}
+
+/**
+ * Spread onto a widget's header to make it the part you drag by: the hand
+ * cursor, plus the marker `FilteredPointerSensor` looks for. Empty when the
+ * widget can't be moved (home).
+ */
+export function useDragHandleProps(): { className?: string; 'data-drag-handle'?: 'true' } {
+  const { sortable, isDragging } = useDragHandle()
+  if (!sortable) return {}
+  return {
+    'data-drag-handle': 'true',
+    // No text selection or iOS callout while a finger holds the header.
+    className: cn(
+      'select-none [-webkit-touch-callout:none]',
+      isDragging ? 'cursor-grabbing' : 'cursor-grab',
+    ),
+  }
 }
 
 // ── Wrapper ───────────────────────────────────────────────────────────────
@@ -80,68 +102,54 @@ export function SortableTile({ id, className, children }: SortableTileProps) {
     attributes,
     listeners,
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     transition,
     isDragging,
   } = useSortable({ id })
+
+  // The tile is also its own activator: without this, Enter or Space on a
+  // button inside it (the ⋮ menu) would pick the tile up instead.
+  const tileRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      setNodeRef(node)
+      setActivatorNodeRef(node)
+    },
+    [setNodeRef, setActivatorNodeRef],
+  )
 
   // `CSS.Translate.toString(transform)` produces the GPU-friendly
   // `translate3d(...)` string dnd-kit's docs recommend. `transition`
   // is the spring config dnd-kit derives for smooth settle-into-place
   // animations on neighbours after a drop.
   //
-  // Lift while dragging:
-  //   - `opacity: 0.6` softens the source tile so the user sees the
-  //     drop target underneath through it (without going invisible —
-  //     they need to still see what they're holding).
-  //   - `zIndex: 10` brings it above neighbours during the drag so any
-  //     shadow / glow isn't clipped by adjacent tiles. The composite
-  //     pair has `z-30` from its section wrapper and stays above.
+  // While dragged the tile is lifted above its neighbours: solid, with a
+  // shadow. See-through, it would be unreadable over other widgets.
   const style: CSSProperties = {
     transform: CSS.Translate.toString(transform),
     transition,
-    opacity: isDragging ? 0.6 : 1,
     zIndex: isDragging ? 10 : undefined,
   }
 
-  // Drag listeners now live on the OUTER wrapper, not on a grip
-  // button — so the whole tile area (header, padding, anywhere except
-  // the body) starts a drag. The body opts out per-card via
-  // `data-no-dnd="true"`, which `FilteredPointerSensor` checks before
-  // activating. Header buttons stay clickable because the underlying
-  // 5 px activation distance means a no-movement click never crosses
-  // into drag territory.
+  // The listeners sit on the whole tile, but `FilteredPointerSensor` only
+  // starts a drag from the header (`useDragHandleProps`), and only the header
+  // shows the open hand. The closed hand covers the tile while it's dragged.
   //
-  // The Provider stays mounted but exposes `listeners: undefined` so
-  // any lingering `<DragGrip>` in a header renders null (it's gated
-  // on `if (!drag.listeners) return null`). This keeps the visual
-  // grip gone without ripping the context plumbing out of every
-  // shared header — easy to revert if we ever want a dedicated grip
-  // back. `isDragging` IS still exposed (e.g. for cursor or opacity
-  // tweaks in headers).
+  // `listeners` stays undefined in the context, so `<DragGrip>` renders
+  // nothing: the header itself is the handle.
   const dragHandleValue = useMemo(
-    () => ({ listeners: undefined, attributes: undefined, isDragging }),
+    () => ({ sortable: true, listeners: undefined, attributes: undefined, isDragging }),
     [isDragging],
   )
 
-  // Cursor signal:
-  //   - idle      → `cursor-grab` (open hand) so users see the tile
-  //                 is draggable on hover before they try.
-  //   - dragging  → `cursor-grabbing` (closed hand) for the duration
-  //                 of the drag.
-  // Buttons / inputs / links inside the tile override with their
-  // own `cursor-pointer` etc. via CSS specificity — no per-child
-  // opt-out needed. The body area opts OUT of dragging itself via
-  // `data-no-dnd="true"` (checked by `FilteredPointerSensor`) but
-  // still inherits the grab cursor visually, which is honest: the
-  // tile IS draggable from the header region.
-  const cursorClass = isDragging ? 'cursor-grabbing' : 'cursor-grab'
-
   return (
     <div
-      ref={setNodeRef}
+      ref={tileRef}
       style={style}
-      className={`${className ?? ''} ${cursorClass}`.trim()}
+      className={cn(
+        className,
+        isDragging && 'cursor-grabbing rounded-lg shadow-[0_12px_32px_-8px_rgba(27,27,27,0.22)]',
+      )}
       {...listeners}
       {...attributes}
     >

@@ -25,6 +25,7 @@ import { ALGORITHM } from '@/lib/api'
 import { EVENT, trackEvent } from '@/lib/posthog'
 import { getViewOption, type ViewKind } from '@/constants/viewOptions'
 import type { Widget } from '@/types/widget'
+import { ProviderLinkItems } from './ProviderLinkItems'
 
 const MODE_META: Record<ViewKind, { label: string; icon: typeof ChartLine }> = {
   chart: { label: 'chart', icon: ChartLine },
@@ -122,10 +123,13 @@ export function WidgetTileMenu({
         </TooltipProvider>
       )}
       <DropdownMenu>
-        <DropdownMenuTrigger className="-mr-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded text-subtle transition-colors hover:bg-black/[0.06] hover:text-muted-foreground active:bg-black/[0.1]">
+        <DropdownMenuTrigger
+          aria-label="Widget options"
+          className="-mr-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded text-subtle transition-colors hover:bg-black/[0.06] hover:text-muted-foreground active:bg-black/[0.1]"
+        >
           <DotsThreeVertical size={18} weight="bold" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-36">
+        <DropdownMenuContent align="end" className="w-auto min-w-36">
           {onReconnect && (
             <DropdownMenuItem onClick={onReconnect} className="gap-2 text-sm">
               <Plug size={13} weight="bold" />
@@ -147,6 +151,11 @@ export function WidgetTileMenu({
             )
           })}
           {extraMenuItems}
+          {view?.connectionId && (
+            <ProviderLinkItems
+              targets={[{ connectionId: view.connectionId, type: view.type, config: view.config }]}
+            />
+          )}
           {onPin && (
             <DropdownMenuItem onClick={onPin} className="gap-2 text-sm">
               {isPinned ? (

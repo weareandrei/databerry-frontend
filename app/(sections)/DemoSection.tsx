@@ -111,7 +111,7 @@ const DemoCard = ({ stickyRef, layout }: DemoCardProps) => {
               <DemoWindowHeader />
               <div className="relative aspect-[424/580] w-full overflow-hidden">
                 <Image
-                  src="/mobile_demo_preview_2.png"
+                  src="/mobile_demo_preview_3.png"
                   alt="Databerry dashboard preview"
                   fill
                   sizes="85vw"

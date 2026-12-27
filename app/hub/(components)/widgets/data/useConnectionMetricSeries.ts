@@ -31,6 +31,8 @@ import { useQuery } from '@tanstack/react-query'
 import { ALGORITHM, withSignal } from '@/lib/api'
 import { viewDataKeys } from '@/lib/queries/viewData'
 import type { ConnectionMetricRef } from '@/types/widget'
+import type { BucketSize } from '@/types/dates'
+import { groupDays } from '@/utils/buckets'
 
 /**
  * Stripe view types that return currency values in CENTS from the
@@ -55,15 +57,19 @@ export interface ConnectionSeriesPoint {
 export interface ConnectionSeriesResource {
   /** Series points if the fetch succeeded; `null` while loading or on error. */
   points: ConnectionSeriesPoint[] | null
+  /** For the whole range; people are counted once, so it can be less than the points add up to. */
+  total: number | null
   loading: boolean
   error: string | null
+  /** Fetch again; does nothing while the metric isn't in use. */
+  refresh: () => void
 }
 
 interface Opts {
   metric: ConnectionMetricRef | null | undefined
   dateFrom: string
   dateTo: string
-  mode: 'daily' | 'weekly' | 'monthly'
+  bucketSize: BucketSize
   tz?: string | null
   /** Skip the fetch entirely — used when a parent gates the
    *  resource (e.g. the chart's data hook only wants the connection
@@ -84,7 +90,7 @@ async function fetchSeries(
   metric: ConnectionMetricRef,
   dateFrom: string,
   dateTo: string,
-  mode: 'daily' | 'weekly' | 'monthly',
+  bucketSize: BucketSize,
   tz: string | null,
 ): Promise<ConnectionSeriesPoint[]> {
   let res: { points: { label: string; value: number }[]; unavailable?: boolean }
@@ -94,7 +100,7 @@ async function fetchSeries(
       metric.viewType,
       dateFrom,
       dateTo,
-      mode,
+      bucketSize,
       tz,
     )
   } else if (metric.connectionType === 'posthog') {
@@ -110,7 +116,6 @@ async function fetchSeries(
       metric.eventName,
       dateFrom,
       dateTo,
-      mode,
       tz,
     )
   } else {
@@ -119,7 +124,6 @@ async function fetchSeries(
       metric.viewType,
       dateFrom,
       dateTo,
-      mode,
       tz,
     )
   }
@@ -133,11 +137,31 @@ async function fetchSeries(
   const needsCentsConversion =
     (metric.connectionType === 'stripe' || metric.connectionType === 'stripe_manual') &&
     STRIPE_CENTS_VIEW_TYPES.has(metric.viewType)
-  return needsCentsConversion ? res.points.map(p => ({ ...p, value: p.value / 100 })) : res.points
+  const points = needsCentsConversion
+    ? res.points.map(p => ({ ...p, value: p.value / 100 }))
+    : res.points
+  // Google Analytics already answers in these columns; the others per day.
+  return metric.connectionType === 'google_analytics'
+    ? points
+    : groupDays(points, bucketSize, { from: dateFrom, to: dateTo })
+}
+
+async function fetchSeriesWithTotal(...args: Parameters<typeof fetchSeries>) {
+  const [metric, dateFrom, dateTo, , tz] = args
+  const [points, people] = await Promise.all([
+    fetchSeries(...args),
+    metric.viewType === 'ga_users_today'
+      ? ALGORITHM.getGoogleAnalyticsLiveValue(metric.connectionId, metric.viewType, dateFrom, dateTo, tz)
+          .then(({ value }) => (value === null ? null : Number(value.replace(/,/g, ''))))
+          .catch(() => null)
+      : null,
+  ])
+  const sum = points.reduce((n, p) => n + (p.value ?? 0), 0)
+  return { points, total: people !== null && Number.isFinite(people) ? people : sum }
 }
 
 export function useConnectionMetricSeries(opts: Opts): ConnectionSeriesResource {
-  const { metric, dateFrom, dateTo, mode, tz = null, enabled = true } = opts
+  const { metric, dateFrom, dateTo, bucketSize, tz = null, enabled = true } = opts
 
   // Serialise the metric ref for the query key — refs are tiny, and the
   // object itself changes identity every render.
@@ -145,21 +169,27 @@ export function useConnectionMetricSeries(opts: Opts): ConnectionSeriesResource 
   const active = enabled && !!metric
 
   const query = useQuery({
-    queryKey: viewDataKeys.connectionSeries({ metricKey, dateFrom, dateTo, mode, tz }),
+    queryKey: viewDataKeys.connectionSeries({ metricKey, dateFrom, dateTo, bucketSize, tz }),
     queryFn: ({ signal }) =>
-      withSignal(signal, () => fetchSeries(metric!, dateFrom, dateTo, mode, tz)),
+      withSignal(signal, () => fetchSeriesWithTotal(metric!, dateFrom, dateTo, bucketSize, tz)),
     enabled: active,
   })
 
-  if (!active) return { points: null, loading: false, error: null }
+  const refresh = () => {
+    if (active) void query.refetch()
+  }
+
+  if (!active) return { points: null, total: null, loading: false, error: null, refresh }
   const failed = query.isError && !query.isFetching
   return {
-    points: failed ? null : (query.data ?? null),
+    points: failed ? null : (query.data?.points ?? null),
+    total: failed ? null : (query.data?.total ?? null),
     loading: query.isFetching,
     error: failed
       ? query.error instanceof Error
         ? query.error.message
         : 'Failed to fetch metric'
       : null,
+    refresh,
   }
 }

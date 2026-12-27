@@ -28,6 +28,7 @@
  * `prefers-reduced-motion`.
  */
 
+import { BRAND_COLOR, BRAND_COLOR_LIGHT } from '@/constants/brand'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAccount, broadcastAccountRefresh } from '@/hooks/useAccount'
@@ -151,10 +152,10 @@ export function TrialKickoff() {
 
 // ─── Confetti ───────────────────────────────────────────────────────────────
 
-/** Brand-adjacent celebration palette — warm first, accents after. */
+/** Celebration palette — brand colours first, accents after. */
 const CONFETTI_COLORS = [
-  '#FF5D78', // primary
-  '#FFB347',
+  BRAND_COLOR,
+  BRAND_COLOR_LIGHT,
   '#FACC15',
   '#22C55E',
   '#3B82F6',

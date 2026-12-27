@@ -1,6 +1,7 @@
 'use client'
 
 import { DragGrip } from './dnd/DragGrip'
+import { useDragHandleProps } from './dnd/SortableTile'
 import { cn } from '@/lib/utils'
 
 export interface WidgetHeaderProps {
@@ -28,11 +29,15 @@ export function WidgetHeader({
   compact = false,
   showDragGrip = true,
 }: WidgetHeaderProps) {
+  const dragHandle = useDragHandleProps()
+
   if (compact) {
     return (
       <div
+        {...dragHandle}
         className={cn(
           'flex shrink-0 items-center justify-between gap-1 px-4 pb-0 pt-3',
+          dragHandle.className,
           className,
         )}
       >
@@ -50,25 +55,29 @@ export function WidgetHeader({
 
   return (
     <div
+      {...dragHandle}
       className={cn(
-        'flex shrink-0 items-start justify-between gap-1 px-4 pb-0 pt-3.5',
+        'flex shrink-0 items-center justify-between gap-2 px-4 pb-0 pt-3',
+        dragHandle.className,
         className,
       )}
     >
+      {/* One quiet line: logo, title, then the source in grey. */}
       <div className="flex min-w-0 items-center gap-2">
         {showDragGrip && <DragGrip />}
         {icon}
-        <div className="min-w-0">
-          <div
-            className={cn(
-              'truncate text-md font-semibold leading-tight text-muted-foreground',
-              headerClassName,
-            )}
-          >
+        <div className="flex min-w-0 items-baseline gap-1.5 text-[13px] leading-5">
+          <div className={cn('truncate font-medium text-foreground', headerClassName)}>
             {header}
           </div>
           {subHeader != null && subHeader !== false && (
-            <div className={cn('mt-0.5 flex flex-wrap items-center gap-1.5', subHeaderClassName)}>
+            <div
+              data-widget-source
+              className={cn(
+                'flex min-w-0 shrink items-center gap-1.5 truncate text-subtle',
+                subHeaderClassName,
+              )}
+            >
               {subHeader}
             </div>
           )}

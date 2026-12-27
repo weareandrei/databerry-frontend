@@ -16,8 +16,7 @@ import {
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { timeFormat } from 'd3-time-format'
-import type { DateMode } from '@/types/dates'
-import { DateModeControls } from '@/components/DateModeControls'
+import { BucketSizeControls } from '@/components/BucketSizeControls'
 import { cn } from '@/lib/utils'
 import {
   bandPxForZoom,
@@ -28,18 +27,6 @@ import {
 import { TimelineAxisMark } from './(components)/TimelineAxisMark'
 import { TimelineNowMark } from './(components)/TimelineNowMark'
 import type { TimelineViewProps, TimelineViewportSize, TimelineZoom } from './types'
-
-const ZOOM_TO_MODE: Record<TimelineZoom, DateMode> = {
-  day: 'daily',
-  week: 'weekly',
-  month: 'monthly',
-}
-
-const MODE_TO_ZOOM: Record<DateMode, TimelineZoom> = {
-  daily: 'day',
-  weekly: 'week',
-  monthly: 'month',
-}
 
 const DEFAULT_NODE_WIDTH = 260
 const DEFAULT_AXIS_SIZE = 88
@@ -100,9 +87,9 @@ export function TimelineView<T>({
     setZoom('day')
   }, [setZoom])
 
-  const handleModeChange = useCallback((mode: DateMode) => {
+  const handleZoomChange = useCallback((next: TimelineZoom) => {
     setFocusedDay(null)
-    setZoom(MODE_TO_ZOOM[mode])
+    setZoom(next)
   }, [setZoom])
 
   const estNodeHeight = estNodeHeightProp ?? EST_NODE_HEIGHT
@@ -211,10 +198,7 @@ export function TimelineView<T>({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             {showZoomControl && (
-              <DateModeControls
-                value={ZOOM_TO_MODE[zoom]}
-                onChange={handleModeChange}
-              />
+              <BucketSizeControls value={zoom} onChange={handleZoomChange} />
             )}
             {headerLeft}
           </div>

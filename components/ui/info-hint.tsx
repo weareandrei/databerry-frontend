@@ -1,13 +1,22 @@
 'use client'
 
 import { Popover } from '@base-ui/react/popover'
-import { Info } from '@phosphor-icons/react'
+import { Info, Warning } from '@phosphor-icons/react'
 
 /**
  * An "i" that explains what's beside it. Opens on hover like a tooltip, and
  * also on tap or click: plain tooltips never open on a phone.
  */
-export function InfoHint({ label, children }: { label: string; children: React.ReactNode }) {
+export function InfoHint({
+  label,
+  warning = false,
+  children,
+}: {
+  label: string
+  /** Something is missing, not just worth knowing. */
+  warning?: boolean
+  children: React.ReactNode
+}) {
   return (
     <Popover.Root>
       <Popover.Trigger
@@ -16,7 +25,11 @@ export function InfoHint({ label, children }: { label: string; children: React.R
         aria-label={label}
         className="relative inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors after:absolute after:-inset-2.5 hover:text-foreground data-popup-open:text-foreground"
       >
-        <Info size={14} aria-hidden />
+        {warning ? (
+          <Warning size={14} weight="fill" className="text-amber-500" aria-hidden />
+        ) : (
+          <Info size={14} aria-hidden />
+        )}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="bottom" sideOffset={6} collisionPadding={12} className="z-50">

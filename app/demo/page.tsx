@@ -17,12 +17,12 @@ export const metadata: Metadata = {
  * mobile-only "View demo" button (and directly via `/demo`).
  *
  * The whole viewport (`h-dvh`) is handed to `<InteractableDemo>` — its
- * root is `h-full`, so it fills the screen. On `md+` it shows the icon
- * rail + project sidebar; on mobile those collapse to the burger +
- * bottom-sheet nav (`<DemoMobileNav>`), exactly like the real dashboard.
- * A fixed "Back to website" pill in the bottom-left returns to the
- * landing page; bottom-right is reserved for the mobile "+ Create"
- * FAB on the project overview. Bottom-CENTER stays clear for the
+ * root is `h-full`, so it fills the screen. On `lg+` navigation is two
+ * floating islands (left menu, bottom bar); below that it's the burger +
+ * a burger that opens the menu in the panel, exactly like the real dashboard.
+ * A fixed "Back to website" pill returns to the landing page: bottom-right
+ * on `lg+`, where the bottom-left is for settings, and bottom-left below
+ * that, where the bottom-right is for the "+ Create" button. Bottom-CENTER stays clear for the
  * demo's "not available in the demo" notice.
  */
 const DemoPage = () => {
@@ -33,10 +33,10 @@ const DemoPage = () => {
       <Link
         href="/"
         aria-label="Back to website"
-        className="fixed bottom-5 left-5 right-auto z-[100] flex items-center gap-2 rounded-full bg-foreground/95 px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_-6px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-opacity hover:opacity-90"
+        className="fixed bottom-5 left-5 z-[100] lg:right-5 lg:left-auto flex items-center gap-2 rounded-full bg-foreground/95 px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_-6px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-opacity hover:opacity-90"
       >
         <ArrowLeft size={16} weight="bold" />
-        Back to website
+        <span className="lg:max-xl:hidden">Back to website</span>
       </Link>
     </main>
   )

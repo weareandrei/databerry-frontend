@@ -11,6 +11,27 @@ export interface WebhookKey {
   createdAt: string
 }
 
+/** One call the customer's product made to a webhook. */
+export interface WebhookEvent {
+  id: string
+  event: string
+  title: string | null
+  value: number | null
+  currency: string | null
+  properties: Record<string, unknown>
+  createdAt: string
+}
+
+export interface WebhookEventsResponse {
+  /** False until the database has the events table — nothing is saved yet. */
+  ready: boolean
+  /** Newest first. */
+  events: WebhookEvent[]
+  /** Calls accepted today (UTC) against the daily limit. */
+  usage: { today: number; limit: number }
+  pushNotifications: boolean
+}
+
 export const connectionsApi = {
   // ── Connections ───────────────────────────────────────────────────────────
 
@@ -63,4 +84,15 @@ export const connectionsApi = {
 
   revokeWebhookKey: (connectionId: string, keyId: string) =>
     apiFetch<void>(`/connections/${connectionId}/webhook-keys/${keyId}`, { method: 'DELETE' }),
+
+  // ── Webhook events ────────────────────────────────────────────────────────
+
+  getWebhookEvents: (connectionId: string, limit = 50) =>
+    apiFetch<WebhookEventsResponse>(`/connections/${connectionId}/webhook-events?limit=${limit}`),
+
+  updateWebhookSettings: (connectionId: string, body: { pushNotifications: boolean }) =>
+    apiFetch<{ pushNotifications: boolean }>(`/connections/${connectionId}/webhook-settings`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
 }

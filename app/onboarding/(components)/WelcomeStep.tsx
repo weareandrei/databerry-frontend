@@ -2,9 +2,9 @@
 
 // ── Step 1: Welcome ─────────────────────────────────────────────────────────
 
-import { DATABERRY_LOGO_PATH } from '@/constants/brand'
 import Image from 'next/image'
-import { PrimaryCta, SkipLink } from './OnboardingControls'
+import { DATABERRY_LOGO_PATH } from '@/constants/brand'
+import { PrimaryCta, SkipLink, StepHeading } from './OnboardingControls'
 
 export function WelcomeStep({
   onStart,
@@ -17,26 +17,13 @@ export function WelcomeStep({
 }) {
   return (
     <div className="flex flex-col items-center text-center">
-      <h1
-        className="flex items-center gap-3 text-4xl md:text-5xl font-semibold tracking-tight text-foreground"
-        style={{ fontFamily: 'var(--font-bricolage)' }}
-      >
-        Welcome to{' '}
-        <Image
-          src={DATABERRY_LOGO_PATH}
-          alt=""
-          width={44}
-          height={44}
-          className="rounded-lg inline-block"
-        />{' '}
-        Databerry
-      </h1>
-      <p className="mt-4 text-base text-muted-foreground">
-        This onboarding takes under 5 minutes
-      </p>
-
+      <Image src={DATABERRY_LOGO_PATH} alt="" width={56} height={56} className="mb-6 rounded-2xl" />
+      <StepHeading
+        title="Welcome to Databerry"
+        note="Make your first project and connect the tools you use. It takes a few minutes."
+      />
       <PrimaryCta label="Start" onClick={onStart} disabled={submitting} className="mt-10" />
-      <SkipLink label="Skip onboarding" onClick={onSkip} disabled={submitting} />
+      <SkipLink label="Skip for now" onClick={onSkip} disabled={submitting} />
     </div>
   )
 }

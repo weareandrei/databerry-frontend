@@ -12,7 +12,7 @@ export const PRIMARY_OPTIONS: { value: OverviewPrimaryMetric | null; label: stri
   // the user can deliberately blank the axis).
   { value: null, label: 'Select metric' },
   { value: 'visitors', label: 'Visitors' },
-  { value: 'pageviews', label: 'Pageviews' },
+  { value: 'pageviews', label: 'Page views' },
   { value: 'conversions', label: 'Conversions' },
   { value: 'revenue', label: 'Revenue' },
 ]
@@ -102,7 +102,7 @@ export const CONNECTION_METRIC_GROUPS: {
     options: [
       { type: 'google_analytics', viewType: 'ga_users_today', label: 'Users' },
       { type: 'google_analytics', viewType: 'ga_sessions_today', label: 'Sessions' },
-      { type: 'google_analytics', viewType: 'ga_pageviews_today', label: 'Pageviews' },
+      { type: 'google_analytics', viewType: 'ga_pageviews_today', label: 'Page views' },
     ],
   },
   {

@@ -1,33 +1,19 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
-import { GlobalDateMode, periodBoundaries, shiftPeriod, toDateStr } from '@/utils/dateHelpers'
+import type { DatePeriod } from '@/types/dates'
+import type { HubPanel } from '@/types/hubPanel'
+import { currentPeriod, shiftPeriod, todayIn, upToToday } from '@/utils/dateHelpers'
 
-// Wraps `toDateStr(new Date())` for readability at call sites. UTC-anchored
-// (matches how the backend interprets every dateFrom/dateTo string).
-function todayISO(): string {
-  return toDateStr(new Date())
-}
-
-/**
- * Boundaries for the DEFAULT period shown on first dashboard load —
- * the current week. Same math `setGlobalDateMode` runs when the user
- * picks "Weekly" from the dropdown, including the cap-at-today rule
- * from `resetGlobalToCurrent` (mid-week, the period's natural end is
- * in the future; we never display a future end boundary).
- */
-function initialWeeklyPeriod(): { from: string; to: string } {
-  const now = new Date()
-  now.setUTCHours(0, 0, 0, 0)
-  const { from, to } = periodBoundaries('weekly', now)
-  const today = todayISO()
-  return { from, to: to > today ? today : to }
-}
-
-const INITIAL_PERIOD = initialWeeklyPeriod()
+const INITIAL_PERIOD = currentPeriod('week', todayIn(null))
 
 interface UiState {
-  globalDateMode: GlobalDateMode
+  /** Day / Week / Month / Year: the calendar period every page shows. */
+  globalPeriod: DatePeriod
+  /** The period's first day. */
   globalDateFrom: string
+  /** Its last day that has happened: numbers are counted up to here. */
   globalDateTo: string
+  /** Its last day, which can still be to come: graphs leave room for it. */
+  globalPeriodEnd: string
   /**
    * IANA timezone for every view-fetch (forwarded as `?tz=` to the
    * backend). Mirrors `UserSettingsContext.settings.timezone` — the context
@@ -37,79 +23,62 @@ interface UiState {
    * once it lands. Falls back to `'UTC'` if the user has no value persisted.
    */
   globalTimeZone: string | null
+  /** The dialog the bottom bar has grown into. */
+  panel: HubPanel | null
   createProjectModalOpen: boolean
   createFolderModalOpen: boolean
   createFolderParentId: string | null
   createFolderProjectId: string | null
-  createConnectionModalOpen: boolean
-  createConnectionFolderId: string | null
-  createConnectionProjectId: string | null
-  createViewModalOpen: boolean
-  createViewFolderId: string | null
-  createViewProjectId: string | null
 }
 
 const initialState: UiState = {
-  // Weekly by default — a week of bars reads as a real chart on first
-  // open; a single day (the old default) showed one sparse hourly
-  // chart that most mornings was mostly empty.
-  globalDateMode: 'weekly',
+  globalPeriod: 'week',
   globalDateFrom: INITIAL_PERIOD.from,
-  globalDateTo: INITIAL_PERIOD.to,
+  globalDateTo: upToToday(INITIAL_PERIOD, todayIn(null)).to,
+  globalPeriodEnd: INITIAL_PERIOD.to,
   // null = "still loading from UserSettingsContext". The provider hydrates
   // this on mount; until then view hooks block fetches so we don't run
   // queries with the wrong tz then re-run with the right one.
   globalTimeZone: null,
+  panel: null,
   createProjectModalOpen: false,
   createFolderModalOpen: false,
   createFolderParentId: null,
   createFolderProjectId: null,
-  createConnectionModalOpen: false,
-  createConnectionFolderId: null,
-  createConnectionProjectId: null,
-  createViewModalOpen: false,
-  createViewFolderId: null,
-  createViewProjectId: null,
+}
+
+function showPeriod(state: UiState, range: { from: string; to: string }) {
+  state.globalDateFrom = range.from
+  state.globalPeriodEnd = range.to
+  state.globalDateTo = upToToday(range, todayIn(state.globalTimeZone)).to
+}
+
+function showCurrentPeriod(state: UiState) {
+  showPeriod(state, currentPeriod(state.globalPeriod, todayIn(state.globalTimeZone)))
 }
 
 const uiSlice = createSlice({
   name: 'ui',
   initialState,
   reducers: {
-    setGlobalRange(state, action: PayloadAction<{ from: string; to: string }>) {
-      state.globalDateFrom = action.payload.from
-      state.globalDateTo = action.payload.to
+    openPanel(state, action: PayloadAction<HubPanel>) {
+      state.panel = action.payload
     },
-    setGlobalDateMode(state, action: PayloadAction<GlobalDateMode>) {
-      state.globalDateMode = action.payload
-      const now = new Date()
-      now.setUTCHours(0, 0, 0, 0)
-      const { from, to } = periodBoundaries(action.payload, now)
-      state.globalDateFrom = from
-      state.globalDateTo = to
+    closePanel(state) {
+      state.panel = null
+    },
+    setGlobalPeriod(state, action: PayloadAction<DatePeriod>) {
+      state.globalPeriod = action.payload
+      showCurrentPeriod(state)
     },
     shiftGlobalPeriod(state, action: PayloadAction<1 | -1>) {
-      const today = todayISO()
-      const { from, to } = shiftPeriod(
-        state.globalDateMode,
-        state.globalDateFrom,
-        state.globalDateTo,
-        action.payload
+      const range = shiftPeriod(
+        state.globalPeriod,
+        { from: state.globalDateFrom, to: state.globalPeriodEnd },
+        action.payload,
+        todayIn(state.globalTimeZone),
       )
-      // Never advance past today: if the new `from` is already past today, refuse.
-      if (from > today) return
-      // Cap `to` at today so we don't display a future end boundary.
-      state.globalDateFrom = from
-      state.globalDateTo = to > today ? today : to
-    },
-    resetGlobalToCurrent(state) {
-      const now = new Date()
-      now.setUTCHours(0, 0, 0, 0)
-      const { from, to } = periodBoundaries(state.globalDateMode, now)
-      state.globalDateFrom = from
-      // Cap `to` at today (e.g. within a current week/month we shouldn't show future dates).
-      const todayStr = todayISO()
-      state.globalDateTo = to > todayStr ? todayStr : to
+      if (range) showPeriod(state, range)
     },
     /**
      * Mirror the user's tz from `UserSettingsContext` into redux. Called by
@@ -117,7 +86,11 @@ const uiSlice = createSlice({
      * load, auto-detect, settings save).
      */
     setGlobalTimeZone(state, action: PayloadAction<string | null>) {
+      const today = todayIn(state.globalTimeZone)
+      const wasCurrent = state.globalDateFrom <= today && today <= state.globalPeriodEnd
       state.globalTimeZone = action.payload
+      // It may already be tomorrow there.
+      if (wasCurrent) showCurrentPeriod(state)
     },
     openCreateProjectModal(state) {
       state.createProjectModalOpen = true
@@ -135,45 +108,18 @@ const uiSlice = createSlice({
       state.createFolderParentId = null
       state.createFolderProjectId = null
     },
-    openCreateConnectionModal(
-      state,
-      action: PayloadAction<{ folderId: string | null; projectId?: string | null }>,
-    ) {
-      state.createConnectionModalOpen = true
-      state.createConnectionFolderId = action.payload.folderId
-      state.createConnectionProjectId = action.payload.projectId ?? null
-    },
-    closeCreateConnectionModal(state) {
-      state.createConnectionModalOpen = false
-      state.createConnectionFolderId = null
-      state.createConnectionProjectId = null
-    },
-    openCreateViewModal(state, action: PayloadAction<{ folderId: string | null; projectId: string }>) {
-      state.createViewModalOpen = true
-      state.createViewFolderId = action.payload.folderId
-      state.createViewProjectId = action.payload.projectId
-    },
-    closeCreateViewModal(state) {
-      state.createViewModalOpen = false
-      state.createViewFolderId = null
-      state.createViewProjectId = null
-    },
   },
 })
 
 export const {
-  setGlobalRange,
-  setGlobalDateMode,
+  openPanel,
+  closePanel,
+  setGlobalPeriod,
   shiftGlobalPeriod,
-  resetGlobalToCurrent,
   setGlobalTimeZone,
   openCreateProjectModal,
   closeCreateProjectModal,
   openCreateFolderModal,
   closeCreateFolderModal,
-  openCreateConnectionModal,
-  closeCreateConnectionModal,
-  openCreateViewModal,
-  closeCreateViewModal,
 } = uiSlice.actions
 export default uiSlice.reducer

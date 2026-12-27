@@ -1,18 +1,10 @@
 'use client'
 
 /**
- * Project "People" table — the unique end-users in this project's
- * cross-platform identity graph, newest-seen first. A v1,
- * datafast-style table: Name · Email · Source · Country · Last seen.
- *
- * Data is the merged `people` graph (PostHog persons + Stripe
- * customers, bridged by email). Source / country / last-seen are
- * filled from each platform's data where available; "—" otherwise.
- * Opening it refreshes the list in the background when it's older than a
- * few minutes; "Refresh" does it on demand.
- *
- * Clicking a row opens `<PersonEventsSheet>` — a bottom sheet with
- * that person's event timeline (Stripe charges, PostHog activity, …).
+ * The people behind a project, most recently seen first: who, where from
+ * and when last seen. They're put together from PostHog and Stripe, and
+ * refresh by themselves when they're a few minutes old. Clicking one opens
+ * them in the bottom bar's dialog.
  */
 
 import { useEffect, useMemo, useState } from 'react'
@@ -23,38 +15,18 @@ import {
 import { toast } from 'sonner'
 import { PersonAvatar } from './PersonAvatar'
 import { SourceIcon } from '@/app/hub/(components)/widgets/(components)/SourceIcon'
-import {
-  ArrowsClockwise,
-  DotsThreeVertical,
-} from '@phosphor-icons/react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { WidgetTileMenu } from '@/app/hub/(components)/widgets/(components)/WidgetTileMenu'
 import type { PersonRow } from '@/lib/api'
 import { useRelativeAgo } from '@/hooks/useRelativeAgo'
 import { usePeopleList, useSyncPeople } from '@/lib/queries/people'
 import { sourceStyle } from '@/constants/trafficSources'
 import { cn } from '@/lib/utils'
+import { countryName } from '@/utils/countryName'
 import { CountryFlag } from '@/components/CountryFlag'
-import { SearchBar } from '@/components/SearchBar'
-import { PersonEventsSheet } from './PersonEventsSheet'
+import { useHubPanel } from '@/hooks/useHubPanel'
 import { PersonLastSeen } from './PersonLastSeen'
-
-const REGION_NAMES =
-  typeof Intl !== 'undefined' && 'DisplayNames' in Intl
-    ? new Intl.DisplayNames(['en'], { type: 'region' })
-    : null
-
-function countryName(code: string): string {
-  try {
-    return REGION_NAMES?.of(code.toUpperCase()) ?? code.toUpperCase()
-  } catch {
-    return code.toUpperCase()
-  }
-}
+import { Button } from '@/components/ui/button'
+import { Pressable } from '@/components/ui/Pressable'
 
 function sourceLabel(src: string): string {
   return src === 'direct' ? 'Direct' : src
@@ -122,14 +94,9 @@ function useProjectPeople(projectId: string) {
 /** People revealed per "Load more" press (accumulating, not paging). */
 const PAGE_SIZE = 15
 
-// Sticky header — `top-0 bg-white` keeps the column labels pinned while
-// the body scrolls inside the max-height container.
 const COL_HEAD =
-  'sticky top-0 z-10 bg-white border-b border-stroke px-3 py-2 text-left text-xs font-medium text-subtle whitespace-nowrap'
+  'border-b border-stroke px-3 py-2 text-left text-xs font-medium text-subtle whitespace-nowrap'
 const CELL = 'px-3 py-2.5 align-middle whitespace-nowrap'
-
-/** Longest list shown in full; anything longer scrolls (8 rows ≈ 460px). */
-const MAX_UNSCROLLED_ROWS = 7
 
 /** Skeleton placeholder rows shown at the top while a resync is incoming. */
 const RESYNC_SKELETON_ROWS = 2
@@ -164,7 +131,8 @@ function PersonSkeletonRow() {
   )
 }
 
-export function ProjectPeople({ projectId }: { projectId: string }) {
+export function ProjectPeople({ projectId, search }: { projectId: string; search: string }) {
+  const panel = useHubPanel()
   const { people, loading, syncing, resyncing, lastSyncedAt, sync } = useProjectPeople(projectId)
   const syncedAgo = useRelativeAgo(lastSyncedAt)
   // Empty → "Sync people" only when this project has a PostHog / Stripe
@@ -172,12 +140,8 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
   const emptyNotice = usePeopleEmptyNotice(projectId, sync, syncing)
   const isEmpty = !loading && !syncing && !resyncing && (!people || people.length === 0)
 
-  // Row click → open the event-timeline bottom sheet for that person.
-  const [selected, setSelected] = useState<PersonRow | null>(null)
-
-  // Client-side filter by name OR email over the fetched list.
-  const [query, setQuery] = useState('')
-  const normalizedQuery = query.trim().toLowerCase()
+  // By name or email, over the fetched list.
+  const normalizedQuery = search.trim().toLowerCase()
   const filtered =
     people && normalizedQuery
       ? people.filter(
@@ -195,48 +159,23 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
 
   const visible = filtered.slice(0, visibleCount)
   const remaining = filtered.length - visible.length
-  const scrolls = visible.length + (resyncing ? RESYNC_SKELETON_ROWS : 0) > MAX_UNSCROLLED_ROWS
 
   return (
     <div className="flex h-full flex-col">
-      {/* Search + menu only once there's something to search or refresh. */}
       {!isEmpty && (
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <SearchBar
-            value={query}
-            onChange={setQuery}
-            placeholder="Search by name or email…"
-          />
-
-          <p className="ml-auto min-w-0 truncate text-xs text-subtle">
+        <div className="mb-3 flex items-center justify-end gap-3">
+          <p className="min-w-0 truncate text-xs text-subtle">
             {syncing || resyncing
               ? 'Updating user list…'
               : syncedAgo && `User list updated ${syncedAgo}`}
           </p>
 
-          {/* 3-dots menu — the reload/sync action lives here now. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label="People options"
-              className="flex items-center justify-center w-8 h-8 rounded-full border border-stroke bg-white text-muted-foreground shadow-sm hover:bg-black/[0.04] active:bg-black/[0.08] transition-colors cursor-pointer shrink-0"
-            >
-              <DotsThreeVertical size={16} weight="bold" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36">
-              <DropdownMenuItem
-                onClick={sync}
-                disabled={syncing}
-                className="text-sm gap-2"
-              >
-                <ArrowsClockwise
-                  size={13}
-                  weight="bold"
-                  className={syncing ? 'animate-spin' : ''}
-                />
-                Refresh
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <WidgetTileMenu
+            connectionType="people"
+            viewId="project-people"
+            onRefresh={() => void sync()}
+            refreshing={syncing}
+          />
         </div>
       )}
 
@@ -257,13 +196,10 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
         <AnalyticsNotice variant="plain" content={emptyNotice} />
       ) : filtered.length === 0 ? (
         <p className="text-xs text-subtle py-8 text-center">
-          No people match &ldquo;{query.trim()}&rdquo;.
+          No people match &ldquo;{search.trim()}&rdquo;.
         </p>
       ) : (
-        // A long list scrolls inside the card: 460px tall, or more when the
-        // card beside it is taller, so it never stops short of the bottom.
-        // "Load more" is at the end of the scroll.
-        <div className={cn('overflow-auto', scrolls && 'min-h-0 flex-[1_0_460px]')}>
+        <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr>
@@ -284,7 +220,7 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
               {visible.map(p => (
                 <tr
                   key={p.id}
-                  onClick={() => setSelected(p)}
+                  onClick={() => panel.open({ kind: 'person', person: p })}
                   className="cursor-pointer hover:bg-surface/60 transition-colors"
                 >
                   <td className={CELL}>
@@ -294,13 +230,13 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
                         name={p.displayName ?? p.primaryEmail}
                         size={36}
                       />
-                      {/* Name + email stacked. Most people have no name, so the
-                          email is the stable identifier — it always renders.
-                          When a name exists it sits bold on top with the email
-                          de-emphasised beneath (two-line row); otherwise the
-                          email is the single line. Rows differing in height is
-                          expected and fine. */}
-                      <div className="flex min-w-0 flex-col leading-tight">
+                      {/* Most people have no name: then the email is the only line. */}
+                      {/* For the keyboard: its click reaches the row, which does the opening. */}
+                      <Pressable
+                        press="none"
+                        aria-haspopup="dialog"
+                        className="flex min-w-0 flex-col rounded-md text-left leading-tight focus-visible:ring-foreground/30 focus-visible:ring-offset-2"
+                      >
                         {p.displayName && (
                           <span className="font-medium text-foreground">
                             {p.displayName}
@@ -317,7 +253,7 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
                         ) : (
                           !p.displayName && <span className="text-subtle">—</span>
                         )}
-                      </div>
+                      </Pressable>
                     </div>
                   </td>
                   <td className={`${CELL} text-muted-foreground`}>
@@ -353,24 +289,22 @@ export function ProjectPeople({ projectId }: { projectId: string }) {
             </tbody>
           </table>
 
-          {/* Load more — inside the scroll area, so you scroll down to
-              reach it. Reveals another PAGE_SIZE, keeping the rest. */}
           {remaining > 0 && (
             <div className="flex justify-center py-3">
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
+                pill
                 onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-stroke bg-white px-4 py-2 text-xs font-medium text-foreground shadow-sm hover:bg-hover-fill transition-colors cursor-pointer"
               >
                 Load more
                 <span className="text-subtle">({remaining} left)</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>
       )}
 
-      <PersonEventsSheet person={selected} onClose={() => setSelected(null)} />
     </div>
   )
 }

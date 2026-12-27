@@ -7,6 +7,7 @@ import { billingApi } from './billing'
 import { calendlyApi } from './calendly'
 import { chatApi } from './chat'
 import { connectionsApi } from './connections'
+import { decisionsApi } from './decisions'
 import { feedbackApi } from './feedback'
 import { foldersApi } from './folders'
 import { googleAnalyticsApi } from './googleAnalytics'
@@ -27,8 +28,9 @@ export {
 } from './client'
 export type { IntegrationReauthProvider } from './client'
 export type { OAuthStartOptions } from './oauthStart'
-export type { MyAccount } from './account'
-export type { WebhookKey } from './connections'
+export type { MyAccount, FirstStepsResponse } from './account'
+export type { Decision, DecisionAnalysis, DecisionInput, DecisionWindowNumbers } from './decisions'
+export type { WebhookEvent, WebhookEventsResponse, WebhookKey } from './connections'
 export type { CalendlyMeeting } from './calendly'
 export type { SentryIssue } from './sentry'
 export type { GAProperty } from './googleAnalytics'
@@ -58,12 +60,20 @@ export type {
 export { USER_SETTINGS, PROJECT_SETTINGS } from './settings'
 export type { UserSettings, ProjectSettings } from './settings'
 export { PROJECT_OVERVIEW } from './overview'
+export { AI_INSIGHTS, type AiInsight, type AiInsightsResponse } from './aiInsights'
 export { SEARCH_CONSOLE } from './searchConsole'
 export type { SearchQueryRow, TopSearchesResponse, TopSearchesStatus } from './searchConsole'
 export type {
   OverviewBucket,
   OverviewChartResponse,
   WorkspaceTotalsResponse,
+  OverviewNumber,
+  OverviewNumberMetric,
+  OverviewNumbersResponse,
+  OverviewJourneyResponse,
+  OverviewSubscriptionsResponse,
+  OverviewBestDaysResponse,
+  OverviewInsight,
   OverviewSource,
   OverviewSourcesResponse,
   OverviewUser,
@@ -93,4 +103,5 @@ export const ALGORITHM = {
   ...feedbackApi,
   ...chatApi,
   ...peopleApi,
+  ...decisionsApi,
 }

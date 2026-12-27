@@ -20,7 +20,8 @@ import { ALGORITHM } from '@/lib/api'
 import { useViewResource, type ViewResourceError } from '@/lib/hooks/useViewResource'
 import type { ChartPoint } from '@/components/charts/types'
 import type { Widget } from '@/types/widget'
-import type { PerViewHookOptions } from './types'
+import type { ChartRangeOptions } from './types'
+import type { BucketSize } from '@/types/dates'
 
 const GA_CHART_VIEW_TYPES = new Set([
   'ga_users_today',
@@ -50,12 +51,12 @@ export interface GAChartResource {
   refresh: (() => void) | undefined
 }
 
-interface GAChartOptions extends PerViewHookOptions {
-  mode?: 'daily' | 'weekly' | 'monthly'
+interface GAChartOptions extends ChartRangeOptions {
+  bucketSize: BucketSize
 }
 
-export function useGAChart(view: Widget, options: GAChartOptions = {}): GAChartResource {
-  const { dateFrom, dateTo, mode, enabled = true, tz = null } = options
+export function useGAChart(view: Widget, options: GAChartOptions): GAChartResource {
+  const { dateFrom, dateTo, bucketSize, enabled = true, tz = null } = options
   const isApplicable = enabled && isGAChartView(view) && !!view.connectionId
 
   const fetcher = isApplicable
@@ -65,7 +66,7 @@ export function useGAChart(view: Widget, options: GAChartOptions = {}): GAChartR
           view.type,
           dateFrom,
           dateTo,
-          mode,
+          bucketSize,
           tz,
         )
         const points = res.points ?? []
@@ -86,7 +87,7 @@ export function useGAChart(view: Widget, options: GAChartOptions = {}): GAChartR
     view.type,
     dateFrom,
     dateTo,
-    mode,
+    bucketSize,
     tz,
     isApplicable,
   ])

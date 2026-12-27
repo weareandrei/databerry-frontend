@@ -3,13 +3,12 @@ import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'sonner'
 import type { RootState, AppDispatch } from '@/store'
 import { addWidgets, removeWidget, replaceWidget } from '@/store/slices/widgetsSlice'
-import { openCreateViewModal, closeCreateViewModal } from '@/store/slices/uiSlice'
 import { ALGORITHM } from '@/lib/api'
 import { EVENT, trackEvent } from '@/lib/posthog'
 import type { Widget } from '@/types/widget'
 
 /**
- * Widget (view) store helpers + the create-view modal state. A container's
+ * Widget (view) store helpers. A container's
  * views for a range are fetched by `useProjectView` through the shared
  * query cache (`lib/queries/projectViews`); this hook keeps the Redux list
  * that created/removed views are recorded in, and the per-project refresh
@@ -25,9 +24,6 @@ export function useWidgets() {
     (projectId: string) => refreshKeyByProject[projectId] ?? 0,
     [refreshKeyByProject],
   )
-  const isModalOpen = useSelector((state: RootState) => state.ui.createViewModalOpen)
-  const createViewFolderId = useSelector((state: RootState) => state.ui.createViewFolderId)
-  const createViewProjectId = useSelector((state: RootState) => state.ui.createViewProjectId)
 
   const createWidgets = useCallback(
     async (items: Array<Omit<Widget, 'id' | 'userId' | 'createdAt' | 'isPinned'>>) => {
@@ -98,41 +94,24 @@ export function useWidgets() {
     [],
   )
 
-  const openModal = useCallback(
-    (folderId: string | null, projectId: string) =>
-      dispatch(openCreateViewModal({ folderId, projectId })),
-    [dispatch],
-  )
-  const closeModal = useCallback(() => dispatch(closeCreateViewModal()), [dispatch])
-
   return useMemo(
     () => ({
       widgets,
       loading,
       getRefreshKeyForProject,
-      isModalOpen,
-      createViewFolderId,
-      createViewProjectId,
       createWidgets,
       untrackWidget,
       reorderWidgets,
       replaceWidget: replaceWidgetInState,
-      openModal,
-      closeModal,
     }),
     [
       widgets,
       loading,
       getRefreshKeyForProject,
-      isModalOpen,
-      createViewFolderId,
-      createViewProjectId,
       createWidgets,
       untrackWidget,
       reorderWidgets,
       replaceWidgetInState,
-      openModal,
-      closeModal,
     ],
   )
 }

@@ -1,3 +1,6 @@
+import { TOOLS as APP_TOOLS } from '@/constants/tools'
+import { getViewOption } from '@/constants/viewOptions'
+
 /**
  * Static configuration shared across the onboarding step components,
  * the persistence hook, and the orchestrator page. Pure data — no
@@ -12,9 +15,9 @@ export const STEPS: {
   label: string
 }[] = [
   { id: 'welcome', label: 'Welcome' },
-  { id: 'project', label: 'Your project' },
-  { id: 'tools', label: 'Connect your tools' },
-  { id: 'views', label: 'Create data views' },
+  { id: 'project', label: 'Project' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'views', label: 'Views' },
 ]
 
 /** Which top-bar dot is lit for each flow step. The connecting
@@ -26,14 +29,34 @@ export function activeStepIndex(step: Step): number {
   return 2
 }
 
-/** Tools offered on step 2, in queue order. `oauth` tools redirect
- *  to a consent screen instead of rendering a credential form. */
-export const TOOLS: { type: string; label: string; oauth: boolean }[] = [
-  { type: 'posthog', label: 'PostHog', oauth: false },
-  { type: 'stripe', label: 'Stripe', oauth: false },
-  { type: 'sentry', label: 'Sentry', oauth: true },
-  { type: 'google_analytics', label: 'Google Analytics', oauth: true },
-]
+/**
+ * The tools offered, as the app offers them (`constants/tools`), less the
+ * webhook, which is set up from the app. Onboarding calls Stripe `stripe`.
+ * `oauth` tools open their own sign-in instead of a form.
+ */
+/** A product a tool's one sign-in brings in. */
+export interface ToolPart {
+  label: string
+  /** A connection's icon, or an image. */
+  icon: { type: string } | { src: string }
+}
+
+/** Google's one sign-in reads two products (its scopes: analytics, webmasters). */
+const PARTS: Record<string, ToolPart[]> = {
+  google_analytics: [
+    { label: 'Analytics', icon: { type: 'google_analytics' } },
+    { label: 'Search Console', icon: { src: '/logos/google.svg' } },
+  ],
+}
+
+export const TOOLS: { type: string; label: string; gives: string; oauth: boolean; parts?: ToolPart[] }[] =
+  APP_TOOLS.filter(t => t.type !== 'webhook').map(t => ({
+    type: t.type === 'stripe_manual' ? 'stripe' : t.type,
+    label: t.name,
+    gives: t.gives,
+    oauth: t.type !== 'stripe_manual' && t.type !== 'posthog',
+    parts: PARTS[t.type],
+  }))
 
 export const TOOL_LABELS: Record<string, string> = Object.fromEntries(
   TOOLS.map(t => [t.type, t.label]),
@@ -45,83 +68,43 @@ export type ViewSection = {
   options: { id: string; iconType: string; label: string; desc: string }[]
 }
 
-/** Starter views offered on step 3 — each section only shows when
- *  its tool was selected on step 2.
+/** Starter views offered on the views step — each section only shows when
+ *  its tool connected. Names and descriptions are the app's own.
  *
  *  NO "General" section on purpose: the backend's `createProject`
  *  already auto-creates the Project Overview pair (chart + sources)
  *  with every new project, so offering it here would create
  *  duplicates. Only connection-backed extras are offered. */
+const option = (source: string, id: string) => {
+  const o = getViewOption(source, id)
+  return { id, iconType: source, label: o?.name ?? id, desc: o?.desc ?? '' }
+}
+
 export const VIEW_SECTIONS: ViewSection[] = [
   {
     section: 'PostHog',
     requiresTool: 'posthog',
-    options: [
-      {
-        id: 'daily_counter',
-        iconType: 'posthog',
-        label: 'Track event',
-        desc: 'Daily chart of an event you pick',
-      },
-      // NOT offering Funnel here on purpose: a funnel needs 2–5
-      // user-picked event steps and there's no sensible default —
-      // auto-creating one would render a broken tile. "Recent
-      // users" is zero-config and works the moment PostHog is
-      // connected.
-      {
-        id: 'posthog_users',
-        iconType: 'posthog',
-        label: 'Recent users',
-        desc: 'Latest users with sessions & location',
-      },
-    ],
+    // No funnel: it needs steps picked, so there's no default that works.
+    options: [option('posthog', 'daily_counter'), option('posthog', 'posthog_users')],
   },
   {
     section: 'Stripe',
     requiresTool: 'stripe',
-    options: [
-      {
-        id: 'stripe_gross',
-        iconType: 'stripe',
-        label: 'Gross Volume',
-        desc: 'Succeeded charges, charted over time',
-      },
-      {
-        id: 'stripe_mrr',
-        iconType: 'stripe',
-        label: 'MRR',
-        desc: 'Monthly recurring revenue',
-      },
-    ],
+    options: [option('stripe', 'stripe_gross'), option('stripe', 'stripe_mrr')],
   },
   {
-    section: 'Google Analytics',
+    section: 'Google services',
     requiresTool: 'google_analytics',
-    options: [
-      {
-        id: 'ga_users_today',
-        iconType: 'google_analytics',
-        label: 'Users',
-        desc: 'Unique users, daily chart',
-      },
-      {
-        id: 'ga_pageviews_today',
-        iconType: 'google_analytics',
-        label: 'Pageviews',
-        desc: "Today's page views",
-      },
-    ],
+    options: [option('google_analytics', 'ga_users_today'), option('google_analytics', 'ga_pageviews_today')],
+  },
+  {
+    section: 'Calendly',
+    requiresTool: 'calendly',
+    options: [option('calendly', 'calendly_meetings_list')],
   },
   {
     section: 'Sentry',
     requiresTool: 'sentry',
-    options: [
-      {
-        id: 'sentry_issues_list',
-        iconType: 'sentry',
-        label: 'Errors',
-        desc: 'Unresolved issues, sorted by recency',
-      },
-    ],
+    options: [option('sentry', 'sentry_issues_list')],
   },
 ]

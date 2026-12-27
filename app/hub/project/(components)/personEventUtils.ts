@@ -1,9 +1,7 @@
 /**
- * Shared formatting + presentation helpers for a person's event
- * timeline. Extracted from `PersonEventsSheet` so both the sheet
- * (header, filter badges, loading/empty states) and the horizontal
- * `PersonEventsTimeline` render the exact same labels, details, and
- * per-source accent colours.
+ * Shared formatting + presentation helpers for people's events — used by
+ * the person sheet, the project Timeline's session cards and the home-page
+ * showcase, so labels, amounts and per-source colours match everywhere.
  */
 
 import type { PersonEvent } from '@/lib/api'

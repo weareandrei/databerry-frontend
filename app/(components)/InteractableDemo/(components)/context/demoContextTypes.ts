@@ -1,4 +1,5 @@
 /** Shared demo types and the `DemoContextValue` shape exposed by `<DemoProvider>`. */
+import type { BucketSize, DatePeriod } from '@/types/dates'
 import type { DemoConnection, DemoFolder, DemoProject } from '../demoMocks'
 import type { DemoView } from './demoSeedViews'
 import type { DemoTimeSeriesRow } from './demoTimeSeries'
@@ -15,12 +16,20 @@ export type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T,
  *   - `home`        → the global home (pinned row + projects)
  *   - `overview`    → a project's overview (the demo's START surface)
  *   - `agent`       → a project's Ask-agent chat
+ *   - `campaigns`   → a project's ad campaigns
+ *   - `users`       → a project's people
  *   - `connections` → connections list (global when `currentProjectId`
  *                     is null, the project's when it's set)
  *   - `overview` / `agent` (and project-scoped `connections`)
  *     use the unified demo sidebar + page headers.
  */
-export type DemoPage = 'home' | 'overview' | 'timeline' | 'agent' | 'connections'
+export type DemoPage =
+  | 'home'
+  | 'overview'
+  | 'agent'
+  | 'campaigns'
+  | 'users'
+  | 'connections'
 
 export interface DemoChatMessage {
   id: string
@@ -28,38 +37,59 @@ export interface DemoChatMessage {
   content: string
 }
 
-export type DateMode = 'daily' | 'weekly' | 'monthly'
-
 export interface DemoGlobalDate {
-  mode: DateMode
-  /** ISO yyyy-mm-dd. */
+  /** Day / Week / Month / Year. */
+  period: DatePeriod
+  /** What one column of a graph covers. */
+  bucketSize: BucketSize
+  /** ISO yyyy-mm-dd: the period's first day. */
   from: string
-  /** ISO yyyy-mm-dd. */
+  /** ISO yyyy-mm-dd: its last day that has happened. */
   to: string
+  /** ISO yyyy-mm-dd: its last day, which can still be to come. */
+  periodEnd: string
 }
+
+/** First steps that are done by doing them once; connecting is read from `connections`. */
+export type DemoStep = 'ask' | 'view' | 'decision'
+export type DemoHomeTab = 'ask' | 'insights' | 'start'
 
 // ─── Context shape ────────────────────────────────────────────────────────
 
-export interface DemoContextValue {
-  /**
-   * The demo's outer container element. Used as the portal target for
-   * `<BottomDialog container={…} />` so the demo's bottom-sheets render
-   * inside the demo surface instead of escaping to the actual viewport
-   * bottom. Set via a callback ref from `<DemoContent>`'s root div;
-   * null until that ref runs on first mount, then stable.
-   */
-  dialogContainer: HTMLElement | null
-  setDialogContainer: (el: HTMLElement | null) => void
+/** What the bottom bar has grown into; `connect` goes straight to one tool. */
+export type DemoPanel =
+  | { kind: 'view' }
+  | { kind: 'numbers' }
+  | { kind: 'connections'; connect?: string }
+  | { kind: 'person'; id: string }
+  /** On a phone: the dates, and the menu behind the top bar's button. */
+  | { kind: 'dates' }
+  | { kind: 'menu' }
 
+export interface DemoContextValue {
   // Navigation
   pageOpen: DemoPage
   currentProjectId: string | null
   goToPage: (page: DemoPage, projectId?: string | null) => void
 
+  // The bottom bar, grown into a panel
+  panel: DemoPanel | null
+  openPanel: (panel: DemoPanel) => void
+  closePanel: () => void
+
+  // The card beside the home page's chat
+  homeTab: DemoHomeTab
+  setHomeTab: (tab: DemoHomeTab) => void
+  doneSteps: ReadonlySet<DemoStep>
+  finishStep: (step: DemoStep) => void
+
+  // Overview's top row: which tiles follow revenue and visitors, in order
+  keyNumbers: (projectId: string) => readonly string[]
+  toggleKeyNumber: (projectId: string, id: string) => void
+
   // Global date pill (mock)
   globalDate: DemoGlobalDate
-  setGlobalDateMode: (mode: DateMode) => void
-  setGlobalDateRange: (from: string, to: string) => void
+  setGlobalPeriod: (period: DatePeriod) => void
   shiftGlobalPeriod: (direction: 1 | -1) => void
 
   // Entities
@@ -114,6 +144,8 @@ export interface DemoContextValue {
   createView: (input: DistributiveOmit<DemoView, 'id'>) => string
   renameView: (id: string, name: string) => void
   deleteView: (id: string) => void
+  /** New order for these views; every other view keeps its place. */
+  reorderViews: (ids: string[]) => void
   togglePin: (viewId: string) => void
 
   // Mutations — connections
@@ -122,7 +154,8 @@ export interface DemoContextValue {
 
   // Chat
   chat: DemoChatMessage[]
-  sendChatMessage: (content: string) => void
+  /** `answer` for a question that brings its own; otherwise it's looked up. */
+  sendChatMessage: (content: string, answer?: string) => void
   clearChat: () => void
   /**
    * Append a message to the chat WITHOUT the simulated reply round-

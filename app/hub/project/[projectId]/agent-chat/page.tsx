@@ -1,25 +1,37 @@
 'use client'
 
-/**
- * `[project]/agent-chat` — the same agent surface as the workspace
- * `/hub/agent-chat`, scoped to one project: separate conversation
- * history per project, and the project id travels with every send so
- * the backend can focus on that project's data. Reuses
- * `<AgentChatBody>` wholesale — chrome is breadcrumbs + New chat
- * (no date picker).
- */
+/** The agent for one project: its own conversations, about that project's numbers. */
 
-import { useParams } from 'next/navigation'
-import { AgentChatBody } from '@/app/hub/agent-chat/AgentChatBody'
+import { Suspense } from 'react'
+import { useParams, useSearchParams } from 'next/navigation'
+import { PAGE_SHEET } from '@/app/hub/(components)/layout/PageBody'
+import { AgentChat } from '@/app/hub/agent-chat/AgentChat'
+import { cn } from '@/lib/utils'
+
+function ProjectAgentChatRoute() {
+  const { projectId } = useParams<{ projectId: string }>()
+  const params = useSearchParams()
+  return (
+    <AgentChat
+      key={`${projectId}:${params.get('chat') ?? 'open'}`}
+      projectId={projectId}
+      chatId={params.get('chat') ?? undefined}
+      initialQuery={params.get('q') ?? undefined}
+      fresh={params.get('new') === '1'}
+    />
+  )
+}
 
 export default function ProjectAgentChatPage() {
-  const params = useParams()
-  const projectId = params.projectId as string
   return (
-    // Pin the chat column to one viewport height — the hub layout's
-    // main panel already carries the white background + border.
-    <div className="flex flex-col h-[calc(100dvh-60px)] bg-white md:h-screen">
-      <AgentChatBody projectId={projectId} showChrome />
+    // The space under the sheet is the bottom bar's.
+    <div className="flex min-h-0 flex-1 flex-col bg-surface p-2 pb-24 md:p-3 md:pb-24 lg:px-[88px] lg:pt-4 lg:pb-28">
+      <h1 className="sr-only">Ask agent</h1>
+      <div className={cn(PAGE_SHEET, 'flex min-h-0 flex-1 flex-col p-4 md:p-6 lg:p-8')}>
+        <Suspense>
+          <ProjectAgentChatRoute />
+        </Suspense>
+      </div>
     </div>
   )
 }

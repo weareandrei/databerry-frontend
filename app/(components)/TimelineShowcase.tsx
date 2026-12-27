@@ -1,548 +1,219 @@
 'use client'
 
 /**
- * Auto-playing project Timeline showcase for the landing page.
+ * Auto-playing "it knows everything that happens" showcase for the landing
+ * page: today's hub activity timeline (days down, time of day across) over a
+ * month so far of the demo project, with the bottom bar and its dates.
  *
- * What it does:
- *   1. Waits for the surface to come into view (IntersectionObserver).
- *   2. Loops forever through a short choreography:
- *        - Scrolls to a time-band of event cards.
- *        - Expands one card (same expand chrome as the real Timeline).
- *        - Holds, collapses, advances to the next highlight.
- *        - After the last, scrolls back toward "now" and restarts.
- *   3. On unmount, all pending timers are cleared.
- *
- * Layout mirrors the real TimelineView: time runs vertically, and
- * events that land near the same moment pack into horizontal columns
- * (so Alice's purchase can sit beside Dana's page view on one row).
- *
- * Why not reuse `<ProjectSessionsTimeline>` / `<TimelineView>`:
- *   - Those need Redux date range, live fetches, and d3 layout. This
- *     surface is PASSIVE — scripted scroll + expand. Same pattern as
- *     `<PeopleShowcase>`: reuse visual primitives but own the
- *     choreography. Provider-free; safe on the landing page.
+ * The grid is the hub's own `ActivityGrid`, fed through its own
+ * `buildDayMarks`. Its page wrapper (`ProjectActivityTimeline`) fetches by
+ * project, so this hands the grid sample events instead: the demo people's
+ * histories (`buildPersonEvents`) plus a steady trickle of anonymous visits.
+ * In turn, a payment, a sign-up or a visit shows its tooltip, as if hovered.
  */
 
-import { useEffect, useRef, useState } from 'react'
-import { CalendarBlank } from '@phosphor-icons/react'
-import { ConnectionIcon } from '@/app/hub/(components)/connections/(components)/ConnectionIcon'
-import { PersonAvatar } from '@/app/hub/project/(components)/PersonAvatar'
-import { ExpandableTimelineCard } from '@/components/TimelineView'
+import { useEffect, useMemo, useState } from 'react'
+import { useReducedMotion } from 'framer-motion'
+import { PageBody } from '@/app/hub/(components)/layout/PageBody'
+import { ActivityGrid } from '@/app/hub/project/(components)/activity-timeline/ActivityGrid'
 import {
-  connectionName,
-  sourceColor,
-} from '@/app/hub/project/(components)/personEventUtils'
+  ActivityFilters,
+  useActivityFilter,
+} from '@/app/hub/project/(components)/activity-timeline/ActivityFilters'
+import {
+  buildDayMarks,
+  daysInRange,
+} from '@/app/hub/project/(components)/activity-timeline/activityLayout'
+import type { ActivityCategory, ActivityEvent, PersonEvent } from '@/lib/api'
+import { TODAY_ISO } from './InteractableDemo/(components)/context/demoDate'
+import { useDemoContext } from './InteractableDemo/(components)/context/DemoContext'
+import { DEMO_PEOPLE, toDemoPersonRow, type DemoPerson } from './InteractableDemo/(components)/demoPeopleData'
+import { buildPersonEvents } from './InteractableDemo/(components)/demoPersonEvents'
+import { SHOWCASE_PROJECT, ShowcaseHub, ShowcaseMount } from './PeopleShowcase'
 
-// ── Data ────────────────────────────────────────────────────────────
-//
-// Mixed events across tools — the story of the section: visit → sign
-// up → purchase for one person, a shorter signup journey for another,
-// a lone Stripe connection for a third. Rows with `columns > 1` pack
-// side-by-side the way the real timeline packs concurrent activity.
+// ── Sample days ─────────────────────────────────────────────────────
 
-type EventSource = 'posthog' | 'stripe' | 'google_analytics'
-
-interface ShowEvent {
-  id: string
-  /** Person this event belongs to (for the expanded detail). */
-  person: string
-  label: string
-  detail?: string
-  source: EventSource
-  timeLabel: string
-  /** Extra rows shown when expanded. */
-  props?: { label: string; value: string }[]
+const CATEGORY_OF: Record<string, ActivityCategory> = {
+  $pageview: 'visit',
+  $pageleave: 'leave',
+  signed_up: 'signup',
+  customer_created: 'customer',
+  charge_succeeded: 'payment',
+  charge_failed: 'payment_failed',
 }
 
-interface ShowRow {
-  id: string
-  /** Day rail — only the first row of a day shows the full label. */
-  dayAccent: string
-  dayNumber: string
-  showDayLabel: boolean
-  /** Time tick on the rail for this band (optional dash when omitted). */
-  timeTick?: string
-  events: ShowEvent[]
+/** A person's event as the timeline endpoint sends it. */
+function toActivity(personId: string, e: PersonEvent): ActivityEvent {
+  const p = e.properties ?? {}
+  return {
+    id: e.id,
+    at: e.occurredAt,
+    personId,
+    key: e.eventKey ?? 'event',
+    label: e.eventLabel ?? e.eventKey ?? 'Event',
+    source: e.source ?? 'posthog',
+    category: CATEGORY_OF[e.eventKey ?? ''] ?? 'event',
+    path: typeof p.path === 'string' ? p.path : undefined,
+    amount: typeof p.amount === 'number' ? p.amount : undefined,
+    currency: typeof p.currency === 'string' ? p.currency : undefined,
+  }
 }
 
-const ROWS: ShowRow[] = [
-  // ── Today: Alice purchases beside Dana browsing ──────────────────
-  {
-    id: 'row-purchase',
-    dayAccent: 'Sun',
-    dayNumber: '19',
-    showDayLabel: true,
-    timeTick: '4:12',
-    events: [
-      {
-        id: 'ev-alice-pay',
-        person: 'Alice Johnson',
-        label: 'Payment',
-        detail: '$49.00',
-        source: 'stripe',
-        timeLabel: '4:12 PM',
-        props: [
-          { label: 'Customer', value: 'Alice Johnson' },
-          { label: 'Plan', value: 'Pro · monthly' },
-          { label: 'Amount', value: '$49.00' },
-        ],
-      },
-      {
-        id: 'ev-dana-view',
-        person: 'Dana Park',
-        label: 'Page view',
-        detail: '/',
-        source: 'google_analytics',
-        timeLabel: '4:11 PM',
-        props: [
-          { label: 'Person', value: 'Dana Park' },
-          { label: 'Path', value: '/' },
-          { label: 'Source', value: 'producthunt.com' },
-        ],
-      },
-    ],
-  },
-  // Alice logged in a few minutes earlier
-  {
-    id: 'row-login',
-    dayAccent: 'Sun',
-    dayNumber: '19',
-    showDayLabel: false,
-    timeTick: '4:05',
-    events: [
-      {
-        id: 'ev-alice-login',
-        person: 'Alice Johnson',
-        label: 'Logged in',
-        detail: 'via Google',
-        source: 'posthog',
-        timeLabel: '4:05 PM',
-        props: [
-          { label: 'Person', value: 'Alice Johnson' },
-          { label: 'Method', value: 'Google' },
-        ],
-      },
-    ],
-  },
-  // Alice visited pricing — start of her journey
-  {
-    id: 'row-alice-visit',
-    dayAccent: 'Sun',
-    dayNumber: '19',
-    showDayLabel: false,
-    timeTick: '3:58',
-    events: [
-      {
-        id: 'ev-alice-visit',
-        person: 'Alice Johnson',
-        label: 'Page view',
-        detail: '/pricing',
-        source: 'posthog',
-        timeLabel: '3:58 PM',
-        props: [
-          { label: 'Person', value: 'Alice Johnson' },
-          { label: 'Path', value: '/pricing' },
-          { label: 'Source', value: 'google.com' },
-        ],
-      },
-    ],
-  },
-  // Bob opens the site + signs up (same band — horizontal)
-  {
-    id: 'row-bob',
-    dayAccent: 'Sun',
-    dayNumber: '19',
-    showDayLabel: false,
-    timeTick: '2:40',
-    events: [
-      {
-        id: 'ev-bob-visit',
-        person: 'bob@startup.io',
-        label: 'Page view',
-        detail: '/',
-        source: 'posthog',
-        timeLabel: '2:41 PM',
-        props: [
-          { label: 'Person', value: 'bob@startup.io' },
-          { label: 'Path', value: '/' },
-          { label: 'Source', value: 'direct' },
-        ],
-      },
-      {
-        id: 'ev-bob-signup',
-        person: 'bob@startup.io',
-        label: 'Signed up',
-        detail: 'via email',
-        source: 'posthog',
-        timeLabel: '2:40 PM',
-        props: [
-          { label: 'Person', value: 'bob@startup.io' },
-          { label: 'Method', value: 'Email' },
-        ],
-      },
-    ],
-  },
-  // Carol just connected Stripe
-  {
-    id: 'row-carol-stripe',
-    dayAccent: 'Sun',
-    dayNumber: '19',
-    showDayLabel: false,
-    timeTick: '1:15',
-    events: [
-      {
-        id: 'ev-carol-stripe',
-        person: 'Carol White',
-        label: 'Connected Stripe',
-        detail: 'carol@studio.com',
-        source: 'stripe',
-        timeLabel: '1:15 PM',
-        props: [
-          { label: 'Person', value: 'Carol White' },
-          { label: 'Account', value: 'carol@studio.com' },
-          { label: 'Status', value: 'Live mode' },
-        ],
-      },
-    ],
-  },
-  // ── Yesterday: a couple more concurrent events ───────────────────
-  {
-    id: 'row-yesterday',
-    dayAccent: 'Sat',
-    dayNumber: '18',
-    showDayLabel: true,
-    timeTick: '6:03',
-    events: [
-      {
-        id: 'ev-evan-pay',
-        person: 'Evan Lee',
-        label: 'Payment',
-        detail: '$29.00',
-        source: 'stripe',
-        timeLabel: '6:03 PM',
-        props: [
-          { label: 'Customer', value: 'Evan Lee' },
-          { label: 'Amount', value: '$29.00' },
-        ],
-      },
-      {
-        id: 'ev-evan-checkout',
-        person: 'Evan Lee',
-        label: 'Checkout started',
-        source: 'posthog',
-        timeLabel: '6:00 PM',
-        props: [
-          { label: 'Person', value: 'Evan Lee' },
-          { label: 'Path', value: '/pricing' },
-        ],
-      },
-      {
-        id: 'ev-evan-view',
-        person: 'Evan Lee',
-        label: 'Page view',
-        detail: '/pricing',
-        source: 'google_analytics',
-        timeLabel: '5:58 PM',
-        props: [
-          { label: 'Person', value: 'Evan Lee' },
-          { label: 'Path', value: '/pricing' },
-          { label: 'Source', value: 't.co' },
-        ],
-      },
-    ],
-  },
-]
-
-/** Events the animation expands — one beat per story beat. */
-const HIGHLIGHT_IDS = [
-  'ev-alice-pay',
-  'ev-alice-login',
-  'ev-alice-visit',
-  'ev-bob-signup',
-  'ev-carol-stripe',
-  'ev-evan-pay',
-] as const
-
-const CARD_WIDTH = 220
-const CARD_HEIGHT = 70
-const COLUMN_GAP = 10
-
-// ── Timings (ms) ────────────────────────────────────────────────────
-const SCROLL_AT = 500
-const EXPAND_AT = 1200
-const COLLAPSE_AT = 3000
-const NEXT_AFTER_COLLAPSE = 650
-const LOOP_PAUSE = 900
-
-function findRowForEvent(eventId: string): ShowRow | undefined {
-  return ROWS.find(r => r.events.some(e => e.id === eventId))
+/** Small seeded random, so the days look the same on every load. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
+
+const PAGES = ['/', '/', '/pricing', '/features', '/blog/launch', '/docs', '/changelog']
+const CLICKS = ['Clicked “Get started”', 'Watched demo video', 'Copied install command']
+
+/** New faces who sign up or pay during the sample days. */
+const NEWCOMERS: DemoPerson[] = [
+  ['maya@northwind.io', 'Maya Chen', 'google.com', 'SG'],
+  ['liam@brightlabs.co', null, 'direct', 'IE'],
+  ['sofia@paperplane.design', 'Sofia Rossi', 'producthunt.com', 'IT'],
+  ['noah@kitebase.com', 'Noah Becker', 'reddit.com', 'DE'],
+  ['ava@quillhq.com', null, 't.co', 'US'],
+  ['kai@orbitly.app', 'Kai Tanaka', 'google.com', 'JP'],
+].map(([email, name, source, country], i) => ({
+  id: `new-${i}`,
+  email,
+  name,
+  source: source!,
+  country: country!,
+  lastSeen: `${TODAY_ISO}T12:00:00Z`,
+}))
+
+/**
+ * Everyone else: a few visits a day, busiest late morning and evening, in
+ * the viewer's own time so they land on the right rows. Some sign up at
+ * the end of their visit; now and then a returning customer pays.
+ */
+function dailyTraffic(dayKeys: string[]): ActivityEvent[] {
+  const rand = seeded(7)
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(rand() * list.length)]!
+  const out: ActivityEvent[] = []
+  let newcomer = 0
+  dayKeys.forEach((key, d) => {
+    const [y, m, day] = key.split('-').map(Number) as [number, number, number]
+    const midnight = new Date(y, m - 1, day).getTime()
+    const weekend = [0, 6].includes(new Date(midnight).getDay())
+    const visitors = (weekend ? 4 : 8) + Math.floor(rand() * 5)
+    for (let v = 0; v < visitors; v++) {
+      const hour = rand() < 0.5 ? 9 + rand() * 5 : 15 + rand() * 7
+      let t = midnight + hour * 3_600_000
+      const outcome = rand()
+      // Who it was: a newcomer when they leave a name behind.
+      const personId =
+        outcome < 0.24 ? NEWCOMERS[newcomer++ % NEWCOMERS.length]!.id : `anon-${d}-${v}`
+      const at = (ms: number) => new Date(ms).toISOString()
+      const pages = 1 + Math.floor(rand() * 3)
+      for (let p = 0; p < pages; p++) {
+        const id = `${d}-${v}-${p}`
+        const base = { personId, source: 'posthog', path: pick(PAGES) }
+        const stay = (0.5 + rand() * 6) * 60_000
+        out.push({ ...base, id: `${id}-in`, at: at(t), key: '$pageview', label: 'Page view', category: 'visit' })
+        if (outcome > 0.9) {
+          out.push({ ...base, id: `${id}-ev`, at: at(t + stay / 2), key: 'clicked', label: pick(CLICKS), category: 'event' })
+        }
+        t += stay
+        out.push({ ...base, id: `${id}-out`, at: at(t), key: '$pageleave', label: 'Page leave', category: 'leave' })
+        t += 2_000
+      }
+      const base = { id: `${d}-${v}-x`, personId, at: at(t + 30_000) }
+      if (outcome < 0.16) {
+        out.push({ ...base, source: 'posthog', key: 'signed_up', label: 'Signed up', category: 'signup', detail: `via ${pick(['Google', 'GitHub', 'email'])}` })
+      } else if (outcome < 0.22) {
+        out.push({ ...base, source: 'stripe', key: 'charge_succeeded', label: 'Payment', category: 'payment', amount: pick([2900, 4900, 6900]), currency: 'usd' })
+      } else if (outcome < 0.24) {
+        out.push({ ...base, source: 'stripe', key: 'customer_created', label: 'Became a customer', category: 'customer' })
+      }
+    }
+  })
+  return out
+}
+
+function sampleDays(dateFrom: string, dateTo: string) {
+  const days = daysInRange(dateFrom, dateTo)
+  const known = DEMO_PEOPLE.flatMap(p => buildPersonEvents(p).map(e => toActivity(p.id, e)))
+  const events = [...known, ...dailyTraffic(days.map(d => d.key))].sort(
+    (a, b) => Date.parse(a.at) - Date.parse(b.at),
+  )
+  return {
+    days,
+    events,
+    peopleById: new Map(
+      [...DEMO_PEOPLE, ...NEWCOMERS].map(p => [p.id, toDemoPersonRow(p, SHOWCASE_PROJECT.id)]),
+    ),
+  }
+}
+
+// ── Showcase ────────────────────────────────────────────────────────
 
 export function TimelineShowcase() {
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const scrollRef = useRef<HTMLDivElement | null>(null)
-  const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  return <ShowcaseMount>{playing => <TimelinePlayer playing={playing} />}</ShowcaseMount>
+}
 
-  const [activeId, setActiveId] = useState<string>(HIGHLIGHT_IDS[0])
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+/** What gets "hovered", in this order: by its label in the grid. */
+const TOUR = [/^Payment$/, /^1 page view$/, /^Signed up$/, /^\d+ events — zoom in$/, /^[2-9] page views$/, /^Became a customer$/]
 
-  const [hasStarted, setHasStarted] = useState(false)
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el || hasStarted) return
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries[0]?.isIntersecting) {
-          setHasStarted(true)
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.3 },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasStarted])
+function TimelinePlayer({ playing }: { playing: boolean }) {
+  const { globalDate, setGlobalPeriod } = useDemoContext()
+  // The month so far: a week and a bit of rows.
+  useEffect(() => setGlobalPeriod('month'), [setGlobalPeriod])
+  const sample = useMemo(
+    () => sampleDays(globalDate.from, globalDate.to),
+    [globalDate.from, globalDate.to],
+  )
+  const filter = useActivityFilter(sample.events)
+  const reduced = useReducedMotion()
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (!hasStarted) return
-    let cancelled = false
-    const timers: ReturnType<typeof setTimeout>[] = []
-    const schedule = (ms: number, fn: () => void) => {
-      timers.push(setTimeout(() => !cancelled && fn(), ms))
+    if (!playing || !frame) return
+    // The grid shows its tooltip on mouseover and hides it on mouseout.
+    const hover = (el: Element, on: boolean) =>
+      el.dispatchEvent(new MouseEvent(on ? 'mouseover' : 'mouseout', { bubbles: true }))
+
+    let turn = 0
+    let current: Element | null = null
+    const step = () => {
+      if (current) hover(current, false)
+      current = null
+      const marks = [...frame.querySelectorAll('button[aria-label]')]
+      // Each kind in turn (skipping any not drawn), a different one of it each round.
+      for (let tries = 0; !current && tries < TOUR.length; tries++, turn++) {
+        const pattern = TOUR[turn % TOUR.length]!
+        const matches = marks.filter(m => pattern.test(m.getAttribute('aria-label') ?? ''))
+        current = matches[Math.floor(turn / TOUR.length) % Math.max(1, matches.length)] ?? null
+      }
+      if (current) hover(current, true)
     }
-
-    const scrollToRow = (rowId: string) => {
-      const row = rowRefs.current.get(rowId)
-      const scroller = scrollRef.current
-      if (!row || !scroller) return
-      const top = row.offsetTop - Math.max(0, (scroller.clientHeight - row.offsetHeight) / 2)
-      scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
-    }
-
-    const runHighlight = (i: number) => {
-      if (cancelled) return
-      const eventId = HIGHLIGHT_IDS[i]!
-      const row = findRowForEvent(eventId)
-      setActiveId(eventId)
-      setExpandedId(null)
-
-      if (row) schedule(SCROLL_AT, () => scrollToRow(row.id))
-      schedule(EXPAND_AT, () => {
-        setExpandedId(eventId)
-        schedule(COLLAPSE_AT - EXPAND_AT, () => {
-          setExpandedId(null)
-          schedule(NEXT_AFTER_COLLAPSE, () => {
-            const next = (i + 1) % HIGHLIGHT_IDS.length
-            if (next === 0) {
-              schedule(LOOP_PAUSE, () => {
-                scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
-                schedule(LOOP_PAUSE, () => runHighlight(0))
-              })
-            } else {
-              runHighlight(next)
-            }
-          })
-        })
-      })
-    }
-    runHighlight(0)
-
+    const start = setTimeout(step, 900)
+    const timer = setInterval(step, reduced ? 3600 : 2600)
     return () => {
-      cancelled = true
-      timers.forEach(t => clearTimeout(t))
+      clearTimeout(start)
+      clearInterval(timer)
+      if (current) hover(current, false)
     }
-  }, [hasStarted])
+  }, [playing, frame, reduced])
 
   return (
-    <div ref={containerRef} className="relative flex h-full flex-col bg-white overflow-hidden">
-      <div className="flex shrink-0 items-center justify-between gap-3 px-3 pt-3.5 pb-2 sm:px-4">
-        <ZoomChrome active="weekly" />
-        <span className="text-lg font-semibold text-primary">Jul 19</span>
-      </div>
-
-      <div
-        ref={scrollRef}
-        className="relative min-h-0 flex-1 overflow-auto border-t border-stroke"
-      >
-        {/* "Now" marker. */}
-        <div
-          aria-hidden
-          className="pointer-events-none sticky top-4 z-[35] h-0.5 bg-primary"
-        >
-          <span className="absolute top-1/2 left-[84px] h-2 w-2 -translate-y-1/2 rounded-full bg-primary" />
-        </div>
-
-        <div className="relative pb-10 pt-2" style={{ minWidth: 88 + CARD_WIDTH * 2 + COLUMN_GAP + 48 }}>
-          {ROWS.map(row => {
-            const rowActive =
-              row.events.some(e => e.id === activeId) ||
-              row.events.some(e => e.id === expandedId)
-            return (
-              <div
-                key={row.id}
-                ref={el => {
-                  if (el) rowRefs.current.set(row.id, el)
-                  else rowRefs.current.delete(row.id)
-                }}
-                className="relative flex min-h-[88px]"
-              >
-                {/* Day / time rail. */}
-                <div className="sticky left-0 z-10 flex w-[88px] shrink-0 flex-col items-center border-r border-stroke/40 bg-white pt-3">
-                  {row.showDayLabel ? (
-                    <div className="flex flex-col items-center leading-none">
-                      <span className="text-lg font-semibold text-primary">{row.dayAccent}</span>
-                      <span className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">
-                        {row.dayNumber}
-                      </span>
-                    </div>
-                  ) : row.timeTick ? (
-                    <span className="mt-1 text-[11px] font-medium tabular-nums text-subtle">
-                      {row.timeTick}
-                    </span>
-                  ) : (
-                    <span
-                      aria-hidden
-                      className="mt-4 block h-px w-5 rounded-full bg-stroke/70"
-                    />
-                  )}
-                </div>
-
-                {/* Horizontal event columns for this time band. */}
-                <div
-                  className={`relative flex flex-1 items-start gap-2.5 px-3 py-2 sm:px-4 transition-opacity duration-300 ${
-                    rowActive ? 'opacity-100' : 'opacity-70'
-                  }`}
-                >
-                  <span
-                    aria-hidden
-                    className="absolute left-0 top-[32px] h-px w-3 bg-stroke/60"
-                  />
-                  {row.events.map(ev => (
-                    <div
-                      key={ev.id}
-                      className="shrink-0"
-                      style={{ width: CARD_WIDTH }}
-                    >
-                      <ShowcaseEventCard
-                        event={ev}
-                        expanded={expandedId === ev.id}
-                        dimmed={activeId !== ev.id && expandedId !== ev.id}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Sub-components ───────────────────────────────────────────────────
-
-function ZoomChrome({ active }: { active: 'daily' | 'weekly' | 'monthly' }) {
-  const modes = [
-    { value: 'daily' as const, label: 'Day' },
-    { value: 'weekly' as const, label: 'Week' },
-    { value: 'monthly' as const, label: 'Month' },
-  ]
-  return (
-    <div
-      className="flex h-8 items-center rounded-lg border border-stroke bg-surface p-0.5 shadow-sm"
-      role="presentation"
-    >
-      {modes.map(m => (
-        <span
-          key={m.value}
-          className={`flex h-full min-w-[44px] items-center justify-center rounded-sm px-2 text-xs ${
-            active === m.value
-              ? 'bg-white font-medium text-foreground shadow-control'
-              : 'font-normal text-subtle'
-          }`}
-        >
-          {m.label}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-function ShowcaseEventCard({
-  event,
-  expanded,
-  dimmed,
-}: {
-  event: ShowEvent
-  expanded: boolean
-  dimmed: boolean
-}) {
-  const color = sourceColor(event.source)
-
-  const header = (
-    <>
-      <div className="flex items-start gap-2">
-        <PersonAvatar seed={event.person} name={event.person} size={28} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 truncate text-[13px] font-semibold leading-tight text-foreground">
-              {event.label}
-            </p>
-            {event.detail && (
-              <p className="min-w-0 shrink truncate text-[11px] leading-tight text-subtle">
-                {event.detail}
-              </p>
-            )}
-          </div>
-          <p className="mt-0.5 truncate text-[11px] leading-tight text-subtle">
-            {event.person}
-          </p>
-        </div>
-      </div>
-      <div className="mt-1.5 flex items-center gap-1.5 pl-[36px] text-[11px] text-subtle">
-        <ConnectionIcon type={event.source} size={13} />
-        <span className="truncate font-medium text-muted-foreground">
-          {connectionName(event.source)}
-        </span>
-        <span aria-hidden>·</span>
-        <span className="tabular-nums whitespace-nowrap">{event.timeLabel}</span>
-      </div>
-    </>
-  )
-
-  const expandedBody = (
-    <div className="mt-2 space-y-1.5 border-t border-stroke pt-2 pl-[36px]">
-      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <CalendarBlank size={12} weight="bold" className="text-subtle" />
-        <span>{event.timeLabel}</span>
-      </div>
-      {event.props && event.props.length > 0 && (
-        <dl className="space-y-1">
-          {event.props.map(r => (
-            <div key={r.label} className="flex gap-2 text-[11px]">
-              <dt className="shrink-0 text-subtle">{r.label}</dt>
-              <dd className="min-w-0 flex-1 break-words text-right font-medium text-muted-foreground">
-                {r.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </div>
-  )
-
-  return (
-    <div className={`transition-opacity duration-300 ${dimmed ? 'opacity-55' : 'opacity-100'}`}>
-      <ExpandableTimelineCard
-        color={color}
-        expanded={expanded}
-        onToggle={() => {}}
-        header={header}
-        expandedBody={expandedBody}
-        maxWidth={CARD_WIDTH}
-        collapsedHeight={CARD_HEIGHT}
-      />
-    </div>
+    <ShowcaseHub page="overview" pageName="Timeline" showDates frameRef={setFrame}>
+      <PageBody title="Timeline">
+        <ActivityFilters counts={filter.counts} hidden={filter.hidden} onToggle={filter.toggle} />
+        <ActivityGrid
+          days={sample.days}
+          marksByDay={filter.marksByDay}
+          peopleById={sample.peopleById}
+          onOpenPerson={() => {}}
+        />
+      </PageBody>
+    </ShowcaseHub>
   )
 }

@@ -30,6 +30,12 @@ export interface MyAccount {
   updatedAt: string
 }
 
+/** The first steps that can't be told from what the app already has loaded. */
+export interface FirstStepsResponse {
+  createdView: boolean
+  markedDecision: boolean
+}
+
 export const accountApi = {
   // ── Account ──────────────────────────────────────────────────────────────
 
@@ -59,4 +65,6 @@ export const accountApi = {
    * based on their own prior read, not the response.
    */
   startTrial: () => apiFetch<MyAccount>('/accounts/me/start-trial', { method: 'POST' }),
+
+  getFirstSteps: () => apiFetch<FirstStepsResponse>('/accounts/first-steps'),
 }

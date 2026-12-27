@@ -1,51 +1,33 @@
 'use client'
 
 /**
- * Plan-comparison surface — renders on the landing page (above the
- * FAQ) AND inside `<TierPickerSheet>` (the dashboard upgrade sheet).
- * Same component, same set of cards, responsive sizing for both
- * contexts.
+ * The landing page's plans, above the FAQ. In the hub, plans are picked
+ * in the bottom bar's dialog (`app/hub/(components)/panel/PlanStep.tsx`);
+ * both share `./planDisplay`.
  *
  * Layout:
- *   - TWO cards in a 1-column-on-mobile / 2-column-on-desktop grid.
- *     Only paid, non-custom tiers (Starter + Pro today). Free and
- *     Enterprise are filtered out client-side so the picker stays
- *     correct even if the `subscriptions` DB row for either is
- *     still present mid-migration.
- *   - Each card:
- *       Plan name (+ "Popular" badge on Pro)
- *       Big price + optional intro-pricing subline
- *       Short tagline
- *       Bulleted feature list (limits + support tier)
- *       CTA at the bottom (flex-1 above + auto-margin so all CTAs
- *       sit at the same vertical position when one card has more
- *       feature lines than the other)
- *   - Beneath the grid: a small "Need a custom solution? Contact
- *     us" line that anchors to the landing-page contact form (or
- *     navigates there from the dashboard).
- *
- * Two CTA modes via `variant`:
- *   - `'signup'`: landing page. CTAs link to `/signup`. Custom-
- *     solution link uses an in-page anchor (`#contact`) so the
- *     browser smooth-scrolls to the form.
- *   - `'upgrade'`: dashboard upgrade sheet. CTAs call
- *     `onSelect(planId)` and self-label "Upgrade to X" / "Downgrade
- *     to X" / dashed "Current plan" based on direction relative to
- *     `currentPlanId`. The custom-solution link goes to `/#contact`
- *     (router-level navigation back to the landing page).
+ *   - One card per pickable plan (Starter + Pro today), stacked on
+ *     phones, side by side from `md`. Free and Enterprise are left out
+ *     (see `pickablePlans`).
+ *   - Each card: name (+ "Popular" on Pro), tagline, price, a "Start
+ *     7-day free trial" CTA to `/signup`, then what the plan includes.
+ *   - Beneath the cards: a small "Need a custom solution? Contact us"
+ *     line that scrolls to the landing's contact form.
  */
 
-import { useState } from 'react'
+// import { useState } from 'react' — needed again with the slider
 import Link from 'next/link'
-import { ArrowsClockwise, CheckCircle } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
-import { formatPrice, type Plan, type PlanId } from '@/constants/plans'
+import { CheckCircle } from '@phosphor-icons/react'
+import { SkeletonBlock } from '@/app/hub/(components)/widgets/(components)/WidgetSkeleton'
+import { formatPrice, type Plan } from '@/constants/plans'
 import { usePlans } from '@/hooks/usePlans'
 import { EVENT, trackEvent } from '@/lib/posthog'
 import { CtaButton } from '@/components/ui/CtaButton'
+import { CONTACT_EMAIL, pickablePlans, planIntegrations } from './planDisplay'
 import { RollingNumber } from './(components)/RollingNumber'
-import { EventVolumeSlider, EVENT_TIERS } from './(components)/EventVolumeSlider'
+// The event-volume slider is hidden for now (see below).
+// import { EventVolumeSlider } from './(components)/EventVolumeSlider'
+import { EVENT_TIERS } from './(components)/EventVolumeSlider'
 
 /**
  * Resolve the monthly price (in cents) for a base plan at a given
@@ -68,39 +50,23 @@ function priceCentsForTier(base: Plan, events: number, allPlans: Plan[]): number
   return variation?.priceMonthlyCents ?? base.priceMonthlyCents
 }
 
-/** Founder support inbox. Surfaced in the loading-failure card. */
-const CONTACT_EMAIL = 'team@heavenmade.org'
-
-interface PricingTableProps {
-  /**
-   * `signup`  — landing page. CTAs link to `/signup`.
-   * `upgrade` — dashboard. CTAs call `onSelect(planId)`.
-   *             Whichever plan id matches `currentPlanId` renders a
-   *             dashed "Current plan" badge instead of a button.
-   */
-  variant: 'signup' | 'upgrade'
-  /** Required for `variant='upgrade'`. The user's active plan id. */
-  currentPlanId?: PlanId
-  /** Required for `variant='upgrade'`. Fires when a non-current
-   *  plan's CTA is clicked. */
-  onSelect?: (planId: PlanId) => void
-}
-
-export function PricingTable({
-  variant,
-  currentPlanId,
-  onSelect,
-}: PricingTableProps) {
+export function PricingTable() {
   const { plans, loading, error } = usePlans()
-  // Selected event-volume tier (index into `EVENT_TIERS`). 0 = 50K,
-  // the default/minimum. Drives the price shown on every card.
-  const [tierIndex, setTierIndex] = useState(0)
+  // Selected event-volume tier (index into `EVENT_TIERS`). Fixed at 0 (the
+  // base price) while the slider is hidden: event volume no longer drives our
+  // cost — PostHog events are read live, not stored — so plans don't scale
+  // with it. To bring the slider back: restore the state and the JSX below.
+  // const [tierIndex, setTierIndex] = useState(0)
+  const tierIndex = 0
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 py-16 text-sm text-subtle">
-        <ArrowsClockwise size={14} weight="bold" className="animate-spin" />
-        <span>Loading plans…</span>
+      <div aria-hidden className="flex flex-col md:flex-row items-center md:items-stretch justify-center gap-6">
+        {[0, 1].map(i => (
+          <div key={i} className="w-full md:w-[400px] 2xl:w-[430px] rounded-[32px] bg-muted p-2.5 md:p-3">
+            <SkeletonBlock className="h-[260px] w-full rounded-[32px]" />
+          </div>
+        ))}
       </div>
     )
   }
@@ -119,22 +85,7 @@ export function PricingTable({
     )
   }
 
-  // Filter the plan list down to the picker's intended scope:
-  //   - Skip plans marked `disabled` in the DB. The `disabled`
-  //     column is how retired tiers (today: Free) signal "exists
-  //     for legacy account-row references, but don't show me in
-  //     the picker". This replaces the previous Free-specific
-  //     filter — single source of truth lives in the DB now.
-  //   - Skip custom / Enterprise plans (`isCustomPlan === true`).
-  //     The custom-solution path is the "Contact us" line below
-  //     the cards, not a card of its own.
-  //   - Skip event-tier VARIATIONS (`isVariation`). They aren't
-  //     cards — they feed the event-volume slider, which swaps the
-  //     displayed price on the base card.
-  // Sorted by `displayOrder` so Starter sits left of Pro.
-  const visiblePlans = plans
-    .filter(p => !p.disabled && !p.isCustomPlan && !p.isVariation)
-    .sort((a, b) => a.displayOrder - b.displayOrder)
+  const visiblePlans = pickablePlans(plans)
 
   if (visiblePlans.length === 0) {
     // Defensive: every plan was filtered out (someone wiped paid
@@ -154,16 +105,6 @@ export function PricingTable({
     )
   }
 
-  // Resolve the user's current plan's display_order so each CTA
-  // can decide whether it's an upgrade (CTA above) or a downgrade
-  // (CTA below). On landing this stays `null` — every CTA is a
-  // "Get started" link, no direction to compute.
-  const currentOrder = (() => {
-    if (variant !== 'upgrade' || !currentPlanId) return null
-    const found = plans.find(p => p.id === currentPlanId)
-    return found?.displayOrder ?? null
-  })()
-
   const selectedEvents = EVENT_TIERS[tierIndex].events
 
   return (
@@ -172,9 +113,11 @@ export function PricingTable({
           changes `tierIndex`, which re-resolves each card's price
           from its matching variation row (with a rolling-number
           animation on the price). */}
+      {/* Hidden for now — see `tierIndex` above.
       <div className="mb-10 w-full">
         <EventVolumeSlider index={tierIndex} onChange={setTierIndex} />
       </div>
+      */}
 
       {/* Card layout. Stacks VERTICALLY on mobile (`flex-col`) so the
           two `w-full` cards each get the full column width instead of
@@ -187,10 +130,6 @@ export function PricingTable({
           <PlanCard
             key={plan.id}
             plan={plan}
-            variant={variant}
-            isCurrent={variant === 'upgrade' && plan.id === currentPlanId}
-            currentOrder={currentOrder}
-            onSelect={onSelect}
             priceCents={priceCentsForTier(plan, selectedEvents, plans)}
           />
         ))}
@@ -203,11 +142,8 @@ export function PricingTable({
           as equal weight to the cards would muddy the default
           choice for the 95% of users who DON'T need custom.
 
-          On landing, `#contact` smooth-scrolls to the form (the
-          section uses `id="contact"`); from the dashboard upgrade
-          sheet, the same href routes to `/#contact` on landing.
-          We use a root-relative `/` prefix so both contexts land on
-          the actual contact form regardless of the current path. */}
+          `/#contact` smooth-scrolls to the form (the section uses
+          `id="contact"`). */}
       <div className="mt-8 md:mt-10 text-center text-sm text-muted-foreground">
         Need a custom solution?{' '}
         <Link
@@ -216,7 +152,7 @@ export function PricingTable({
             trackEvent(EVENT.LANDING_TIER_CTA_CLICKED, {
               tier: 'custom',
               destination: 'contact',
-              location: variant === 'signup' ? 'landing_pricing' : 'dashboard_picker',
+              location: 'landing_pricing',
             })
           }
           className="text-secondary font-medium hover:underline cursor-pointer"
@@ -232,22 +168,14 @@ export function PricingTable({
 
 function PlanCard({
   plan,
-  variant,
-  isCurrent,
-  currentOrder,
-  onSelect,
   priceCents,
 }: {
   plan: Plan
-  variant: 'signup' | 'upgrade'
-  isCurrent: boolean
-  currentOrder: number | null
-  onSelect?: (planId: PlanId) => void
   /** Resolved price for the currently-selected event tier (cents). */
   priceCents: number
 }) {
   // Pro is still flagged as the recommended path, but the cue is
-  // now the "Popular" badge ALONE — no brand-orange wash on the
+  // now the "Popular" badge ALONE — no brand-coloured wash on the
   // outer wrapper any more. Both cards share the same chrome so
   // the choice reads as "two valid plans, here's our pick" rather
   // than "one is special, the other is consolation". The shared
@@ -352,14 +280,7 @@ function PlanCard({
 
         {/* CTA lives INSIDE the white card — part of the "main info"
             surface, not in the grey area below. */}
-        <PlanCta
-          plan={plan}
-          isCurrent={isCurrent}
-          currentOrder={currentOrder}
-          variant={variant}
-          highlight={highlight}
-          onSelect={onSelect}
-        />
+        <PlanCta plan={plan} />
       </div>
 
       {/* Feature list — lives in the grey area below the white card.
@@ -390,11 +311,7 @@ function PlanCard({
             connection{plan.maxConnectionsPerType === 1 ? '' : 's'} per
             integration
           </FeatureItem>
-          <FeatureItem>
-            {plan.allowedConnectionTypes == null
-              ? 'All integrations'
-              : prettyConnectionList(plan.allowedConnectionTypes)}
-          </FeatureItem>
+          <FeatureItem>{planIntegrations(plan)}</FeatureItem>
           {plan.support && <FeatureItem>{plan.support} support</FeatureItem>}
         </ul>
       </div>
@@ -404,7 +321,7 @@ function PlanCard({
 
 function FeatureItem({ children }: { children: React.ReactNode }) {
   // `CheckCircle weight="fill"` matches the design-inspiration's
-  // filled-circle-with-check icon, but in the brand orange instead
+  // filled-circle-with-check icon, but in the brand colour instead
   // of the inspiration's black. Larger than the previous bare
   // `Check` icon because it doubles as a visual bullet on the
   // grey surface — has to be readable against a softer background.
@@ -420,132 +337,54 @@ function FeatureItem({ children }: { children: React.ReactNode }) {
   )
 }
 
-const CONNECTION_LABELS: Record<string, string> = {
-  google_analytics: 'GA',
-  posthog: 'Posthog',
-  stripe: 'Stripe',
-  stripe_manual: 'Stripe',
-  calendly: 'Calendly',
-  sentry: 'Sentry',
-  vercel: 'Vercel',
-}
-
-function prettyConnectionList(types: string[]): string {
-  const seen = new Set<string>()
-  const labels: string[] = []
-  for (const t of types) {
-    const label = CONNECTION_LABELS[t] ?? t
-    if (seen.has(label)) continue
-    seen.add(label)
-    labels.push(label)
-  }
-  return labels.join(', ')
-}
-
 // ─── Plan CTA ──────────────────────────────────────────────────────────────
-//
-// Three modes (in the order they're checked):
-//   1. `variant === 'signup'`         → "Get started" link to /signup.
-//                                       Solid brand on the highlighted
-//                                       (Pro) card, outlined on Starter,
-//                                       so Pro stands out as the
-//                                       recommended path.
-//   2. `variant === 'upgrade'` + isCurrent
-//                                     → dashed brand outline + "Current plan"
-//   3. `variant === 'upgrade'` + !isCurrent
-//                                     → "Upgrade to X" (solid brand) or
-//                                       "Downgrade to X" (outlined neutral),
-//                                       direction decided by displayOrder.
 
-function PlanCta({
-  plan,
-  isCurrent,
-  currentOrder,
-  variant,
-  highlight,
-  onSelect,
-}: {
-  plan: Plan
-  isCurrent: boolean
-  currentOrder: number | null
-  variant: 'signup' | 'upgrade'
-  highlight: boolean
-  onSelect?: (planId: PlanId) => void
-}) {
-  if (variant === 'signup') {
-    return (
-      // Two-line CTA. The main label is the offer ("Start 7-day
-      // free trial"); the subline answers the most common objection
-      // ("No card required") before the user has to scroll to find
-      // it elsewhere. Stacking them inside ONE button keeps the
-      // promise attached to the action — splitting it into a
-      // separate caption underneath would let users miss the
-      // reassurance entirely.
-      //
-      // Both cards now use the same solid-brand chrome (the
-      // outlined Starter variant is gone) — the card-level
-      // differentiation (Pro's tinted background + Popular badge)
-      // is enough to flag Pro as the recommended tier without the
-      // CTA having to carry that signal too. Identical CTAs also
-      // read as "both are equally easy to start," which is the
-      // truth: same trial, same flow.
-      // Wrapper so the button + the "No card required" caption stay
-      // grouped as one logical action block. The caption sits OUTSIDE
-      // the button now — reads as a quiet reassurance below the CTA,
-      // less visually noisy than the previous inside-the-button
-      // subline. Same promise, calmer placement.
-      <div>
-        <CtaButton
-          href="/signup"
-          onClick={() =>
-            trackEvent(EVENT.LANDING_TIER_CTA_CLICKED, {
-              tier: plan.id,
-              destination: 'signup',
-              location: 'landing_pricing',
-            })
-          }
-          tone="brand"
-          fullWidth
-        >
-          Start 7-day free trial
-        </CtaButton>
-        {/* Reassurance caption — answers "do I need to enter my
-            card?" right under the action so the user sees it
-            before they click. Outside the button so it doesn't
-            compete with the CTA's emphasis; centred to mirror
-            the button's centred label. */}
-        <p className="text-[11px] md:text-xs text-subtle text-center mt-2">
-          No card required
-        </p>
-      </div>
-    )
-  }
-
-  if (isCurrent) {
-    return (
-      <span className="inline-flex items-center justify-center w-full rounded-full h-11 md:h-12 px-5 text-sm font-medium border border-dashed border-secondary/50 text-secondary bg-secondary/[0.04]">
-        Current plan
-      </span>
-    )
-  }
-
-  const isDowngrade =
-    currentOrder != null && plan.displayOrder < currentOrder
-  const label = isDowngrade
-    ? `Downgrade to ${plan.name}`
-    : `Upgrade to ${plan.name}`
-
+/** "Start 7-day free trial", linking to /signup, with "No card required" under it. */
+function PlanCta({ plan }: { plan: Plan }) {
   return (
-    <Button
-      onClick={() => onSelect?.(plan.id)}
-      className={cn(
-        'w-full rounded-full h-11 md:h-12 px-5 text-sm font-medium cursor-pointer',
-        isDowngrade
-          ? 'border border-stroke bg-white text-foreground hover:bg-hover-fill shadow-none'
-          : 'bg-secondary hover:bg-secondary/90 text-white shadow-none',
-      )}
-    >
-      {label}
-    </Button>
+    // Two-line CTA. The main label is the offer ("Start 7-day
+    // free trial"); the subline answers the most common objection
+    // ("No card required") before the user has to scroll to find
+    // it elsewhere. Stacking them inside ONE button keeps the
+    // promise attached to the action — splitting it into a
+    // separate caption underneath would let users miss the
+    // reassurance entirely.
+    //
+    // Both cards now use the same solid-brand chrome (the
+    // outlined Starter variant is gone) — the card-level
+    // differentiation (Pro's tinted background + Popular badge)
+    // is enough to flag Pro as the recommended tier without the
+    // CTA having to carry that signal too. Identical CTAs also
+    // read as "both are equally easy to start," which is the
+    // truth: same trial, same flow.
+    // Wrapper so the button + the "No card required" caption stay
+    // grouped as one logical action block. The caption sits OUTSIDE
+    // the button now — reads as a quiet reassurance below the CTA,
+    // less visually noisy than the previous inside-the-button
+    // subline. Same promise, calmer placement.
+    <div>
+      <CtaButton
+        href="/signup"
+        onClick={() =>
+          trackEvent(EVENT.LANDING_TIER_CTA_CLICKED, {
+            tier: plan.id,
+            destination: 'signup',
+            location: 'landing_pricing',
+          })
+        }
+        tone="brand"
+        fullWidth
+      >
+        Start 7-day free trial
+      </CtaButton>
+      {/* Reassurance caption — answers "do I need to enter my
+          card?" right under the action so the user sees it
+          before they click. Outside the button so it doesn't
+          compete with the CTA's emphasis; centred to mirror
+          the button's centred label. */}
+      <p className="text-[11px] md:text-xs text-subtle text-center mt-2">
+        No card required
+      </p>
+    </div>
   )
 }

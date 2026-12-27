@@ -158,7 +158,11 @@ export interface PersonEvent {
   /** The platform's own id for this occurrence (idempotency key). */
   sourceEventId: string
   connectionId: string | null
-  /** Machine key for the type ('charge_succeeded', '$pageview', …). */
+  /**
+   * Machine key for the type ('charge_succeeded', '$pageview', …). `$visit`
+   * is a visit the backend already summarised: its pages are in
+   * `properties.steps`, its end in `properties.endedAt`.
+   */
   eventKey: string | null
   /** Human label ('Payment', 'Page view', …); null only if unlabelled. */
   eventLabel: string | null

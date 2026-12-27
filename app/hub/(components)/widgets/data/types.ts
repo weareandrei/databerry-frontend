@@ -31,3 +31,9 @@ export interface PerViewHookOptions {
    */
   tz?: string | null
 }
+
+/** For charts, which always need to know what they cover. */
+export interface ChartRangeOptions extends PerViewHookOptions {
+  dateFrom: string
+  dateTo: string
+}

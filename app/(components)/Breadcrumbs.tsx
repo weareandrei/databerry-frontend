@@ -7,7 +7,7 @@
  * earlier item with an `href` becomes a link.
  *
  * `tone` switches the palette so the same component reads well on the
- * orange/dark landing canvas (`onDark`, the default) and on white panels
+ * brand-coloured/dark landing canvas (`onDark`, the default) and on white panels
  * (`onLight`). `align` controls horizontal placement; `className` is for
  * outer spacing (margins).
  *

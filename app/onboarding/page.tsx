@@ -3,7 +3,7 @@
 /**
  * /onboarding — the first-run flow for fresh accounts.
  *
- *   1. Welcome              — set expectations ("under 5 minutes").
+ *   1. Welcome              — set expectations ("a few minutes").
  *   2. Your project         — name + optional website URL; creates
  *      the project everything else gets assigned to.
  *   3. Connect your tools   — multi-select, then a per-tool
@@ -47,7 +47,7 @@
  *     errors toast and proceed; they never trap the user here.
  */
 
-import { ArrowsClockwise } from '@phosphor-icons/react'
+import { SkeletonBlock } from '@/app/hub/(components)/widgets/(components)/WidgetSkeleton'
 import { CanvasBackground } from '@/app/(components)/CanvasBackground'
 import { PhoneBezel } from '@/app/(components)/PhoneBezel'
 import { PosthogEventPickerDialog } from '@/app/hub/(components)/widgets/(components)/PosthogEventPickerDialog'
@@ -59,6 +59,8 @@ import { ProjectStep } from './(components)/ProjectStep'
 import { ToolsStep } from './(components)/ToolsStep'
 import { ConnectingStep } from './(components)/ConnectingStep'
 import { ViewsStep } from './(components)/ViewsStep'
+import { PropertyStep } from './(components)/PropertyStep'
+import { OptionsLoading } from './(components)/OnboardingControls'
 
 export default function OnboardingPage() {
   const {
@@ -102,6 +104,8 @@ export default function OnboardingPage() {
     handleOAuthConnect,
     connectedTypes,
     visibleSections,
+    missingTools,
+    connectTool,
     selectedViews,
     setSelectedViews,
     pickedEventName,
@@ -111,6 +115,8 @@ export default function OnboardingPage() {
     eventPickerOpen,
     setEventPickerOpen,
     posthogConnId,
+    propertyConnectionId,
+    setPropertyConnectionId,
   } = useOnboardingFlow()
 
   return (
@@ -151,93 +157,106 @@ export default function OnboardingPage() {
                   step — `step`'s initial value is just a useState
                   default, not the truth. */}
               {restoring && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <ArrowsClockwise
-                    size={14}
-                    weight="bold"
-                    className="animate-spin"
-                  />
-                  <span>Loading…</span>
+                <div aria-busy className="flex w-full flex-col items-center gap-3">
+                  <span className="sr-only">Loading</span>
+                  <SkeletonBlock className="h-9 w-72 max-w-full" />
+                  <SkeletonBlock className="h-4 w-80 max-w-full" />
+                  <div className="mt-6 w-full max-w-xl">
+                    <OptionsLoading />
+                  </div>
                 </div>
               )}
 
-              {!restoring && step === 'welcome' && (
-                <WelcomeStep
-                  onStart={handleStart}
-                  onSkip={() => void handleSkip()}
-                  submitting={submitting}
+              {/* Back from Google with several properties: which one, before
+                  the flow carries on where it left off. */}
+              {!restoring && propertyConnectionId ? (
+                <PropertyStep
+                  connectionId={propertyConnectionId}
+                  onDone={() => setPropertyConnectionId(null)}
                 />
-              )}
+              ) : (
+                <>
+                  {!restoring && step === 'welcome' && (
+                    <WelcomeStep
+                      onStart={handleStart}
+                      onSkip={() => void handleSkip()}
+                      submitting={submitting}
+                    />
+                  )}
 
-              {!restoring && step === 'project' && (
-                <ProjectStep
-                  name={projectName}
-                  websiteUrl={projectWebsiteUrl}
-                  onNameChange={setProjectName}
-                  onWebsiteUrlChange={setProjectWebsiteUrl}
-                  busy={busy}
-                  submitting={submitting}
-                  onContinue={() => void handleProjectContinue()}
-                  onSkip={() => void handleSkip()}
-                />
-              )}
+                  {!restoring && step === 'project' && (
+                    <ProjectStep
+                      name={projectName}
+                      websiteUrl={projectWebsiteUrl}
+                      onNameChange={setProjectName}
+                      onWebsiteUrlChange={setProjectWebsiteUrl}
+                      busy={busy}
+                      submitting={submitting}
+                      onContinue={() => void handleProjectContinue()}
+                      onSkip={() => void handleSkip()}
+                    />
+                  )}
 
-              {step === 'tools' && (
-                <ToolsStep
-                  selectedTools={selectedTools}
-                  onToggleTool={onToggleTool}
-                  busy={busy}
-                  submitting={submitting}
-                  onContinue={() => void handleToolsContinue()}
-                  onSkip={() => void handleSkip()}
-                />
-              )}
+                  {step === 'tools' && (
+                    <ToolsStep
+                      selectedTools={selectedTools}
+                      onToggleTool={onToggleTool}
+                      busy={busy}
+                      submitting={submitting}
+                      onContinue={() => void handleToolsContinue()}
+                      onSkip={() => void handleSkip()}
+                    />
+                  )}
 
-              {step === 'connecting' && currentTool && (
-                <ConnectingStep
-                  tool={currentTool}
-                  position={queueIndex + 1}
-                  total={queue.length}
-                  busy={busy}
-                  onBack={() => {
-                    resetToolForms()
-                    setStep('tools')
-                  }}
-                  onSkipTool={advanceQueue}
-                  posthog={{
-                    projects: phProjects,
-                    selectedId: phSelectedId,
-                    onSelect: setPhSelectedId,
-                    apiKey: phKey,
-                    host: phHost,
-                    error: phError,
-                    onApiKeyChange: setPhKey,
-                    onHostChange: setPhHost,
-                    onDone: () => void handlePosthogDone(),
-                  }}
-                  stripe={{
-                    name: stripeName,
-                    apiKey: stripeKey,
-                    error: stripeError,
-                    onNameChange: setStripeName,
-                    onApiKeyChange: setStripeKey,
-                    onDone: () => void handleStripeDone(),
-                  }}
-                  onOAuthConnect={type => void handleOAuthConnect(type)}
-                />
-              )}
+                  {step === 'connecting' && currentTool && (
+                    <ConnectingStep
+                      tool={currentTool}
+                      position={queueIndex + 1}
+                      total={queue.length}
+                      busy={busy}
+                      onBack={() => {
+                        resetToolForms()
+                        setStep('tools')
+                      }}
+                      onSkipTool={advanceQueue}
+                      posthog={{
+                        projects: phProjects,
+                        selectedId: phSelectedId,
+                        onSelect: setPhSelectedId,
+                        apiKey: phKey,
+                        host: phHost,
+                        error: phError,
+                        onApiKeyChange: setPhKey,
+                        onHostChange: setPhHost,
+                        onDone: () => void handlePosthogDone(),
+                      }}
+                      stripe={{
+                        name: stripeName,
+                        apiKey: stripeKey,
+                        error: stripeError,
+                        onNameChange: setStripeName,
+                        onApiKeyChange: setStripeKey,
+                        onDone: () => void handleStripeDone(),
+                      }}
+                      onOAuthConnect={type => void handleOAuthConnect(type)}
+                    />
+                  )}
 
-              {step === 'views' && (
-                <ViewsStep
-                  loading={connectedTypes === null}
-                  sections={visibleSections}
-                  selectedViews={selectedViews}
-                  pickedEventName={pickedEventName}
-                  onToggleView={onToggleView}
-                  submitting={submitting}
-                  onFinish={() => void handleFinish()}
-                  onSkip={() => void handleSkip()}
-                />
+                  {step === 'views' && (
+                    <ViewsStep
+                      loading={connectedTypes === null}
+                      sections={visibleSections}
+                      missingTools={missingTools}
+                      onConnect={connectTool}
+                      selectedViews={selectedViews}
+                      pickedEventName={pickedEventName}
+                      onToggleView={onToggleView}
+                      submitting={submitting}
+                      onFinish={() => void handleFinish()}
+                      onSkip={() => void handleSkip()}
+                    />
+                  )}
+                </>
               )}
               </div>
             </div>
@@ -246,10 +265,11 @@ export default function OnboardingPage() {
       </div>
 
       {/* OAuth tools start with `returnTo=/onboarding`, so the callback
-          lands here: error toasts plus the GA property and Stripe
-          product pickers (success is announced by the resume logic in
-          `useOnboardingProgress`, hence `quietSuccess`). */}
-      <OAuthReturnHandler quietSuccess />
+          lands here: error toasts (success is announced by the resume
+          logic in `useOnboardingProgress`, hence `quietSuccess`). The
+          Google property question is asked in the card above, hence
+          `inPage`. */}
+      <OAuthReturnHandler quietSuccess inPage />
 
       {/* "Track event" picker — the SAME centered dialog the
           project-overview chart uses for PostHog → Event count, so

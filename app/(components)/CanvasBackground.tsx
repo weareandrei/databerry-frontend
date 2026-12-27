@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
+import { BRAND_GRADIENT } from '@/constants/brand'
 
 // Client-only and code-split: the shader pulls in three.js, which is heavy
 // and useless during SSR. Until it arrives the static gradient below shows.
@@ -23,8 +24,11 @@ export function CanvasBackground() {
 
   return (
     // The static gradient is what shows while the shader is stopped or
-    // still starting up — same three colours, so the swap is not a flash.
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[linear-gradient(135deg,#ff6a1a_0%,#FD4912_55%,#c73c00_100%)]">
+    // still starting up — the colours the shader renders to, so the swap is not a flash.
+    <div
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      style={{ background: BRAND_GRADIENT }}
+    >
       {visible && <ShaderGradientLayer />}
     </div>
   )

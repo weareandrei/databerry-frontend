@@ -29,11 +29,18 @@ export interface ConnectionMetricRef {
   eventName?: string
 }
 
-export interface ProjectOverviewChartConfig {
+/** What an overview graph draws: bars (primary) and a line (secondary). */
+export interface OverviewChartMetrics {
   primaryMetric: OverviewPrimaryMetric | null
   secondaryMetric: OverviewSecondaryMetric
-  primaryConnectionMetric?: ConnectionMetricRef
+  /** A metric of one connection, shown instead of the one above. */
+  primaryConnectionMetric?: ConnectionMetricRef | null
   secondaryConnectionMetric?: ConnectionMetricRef | null
+}
+
+export interface ProjectOverviewChartConfig extends OverviewChartMetrics {
+  /** What the project's graph on Home shows; visitors and revenue until picked. */
+  home?: OverviewChartMetrics
 }
 
 export interface ProjectOverviewSourcesConfig {

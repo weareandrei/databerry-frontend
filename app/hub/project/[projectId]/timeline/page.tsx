@@ -1,37 +1,19 @@
 'use client'
 
 /**
- * `/hub/project/[id]/timeline` — project-wide activity timeline: every
- * page visit, sign-up, payment and custom event in the selected date
- * range, as days (rows) × time of day (columns). See
- * `ProjectActivityTimeline`.
+ * `/hub/project/[id]/timeline`: everything people did in the picked dates, as
+ * days × time of day. Not in the menu any more, the address still works.
  */
 
 import { useParams } from 'next/navigation'
-import { ChartLineUp } from '@phosphor-icons/react'
-import { useDashboard } from '@/contexts/DashboardContext'
-import { ProjectPageShell } from '@/app/hub/project/(components)/ProjectPageShell'
+import { PageBody } from '@/app/hub/(components)/layout/PageBody'
 import { ProjectActivityTimeline } from '@/app/hub/project/(components)/activity-timeline/ProjectActivityTimeline'
 
 export default function ProjectTimelinePage() {
-  const params = useParams()
-  const projectId = params.projectId as string
-  const { projects: projectsCtx } = useDashboard()
-  const project = projectsCtx.projects.find(p => p.id === projectId)
-
-  if (!project) return null
-
+  const { projectId } = useParams<{ projectId: string }>()
   return (
-    <ProjectPageShell
-      project={project}
-      pageLabel="Timeline"
-      pageIcon={ChartLineUp}
-      showCreateViewButton={false}
-      showDateSelect
-    >
-      <div className="flex flex-1 min-h-0 flex-col bg-white px-3 pb-4 pt-3 md:px-6">
-        <ProjectActivityTimeline projectId={projectId} />
-      </div>
-    </ProjectPageShell>
+    <PageBody title="Timeline">
+      <ProjectActivityTimeline projectId={projectId} />
+    </PageBody>
   )
 }

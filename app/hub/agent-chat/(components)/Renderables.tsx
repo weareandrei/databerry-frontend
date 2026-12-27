@@ -19,10 +19,11 @@
  *   (2) extend `Renderable` in `types.ts`
  *   (3) add a card here.
  *
- * Sizing: cards fill the same `max-w-3xl` column the message bubbles
- * use, so they don't blow past the active-state input width.
+ * Sizing: numbers go two to a row, graphs and lists take the full width of
+ * the same column the message bubbles use.
  */
 
+import { BRAND_COLOR } from '@/constants/brand'
 import type {
   ChartRenderable,
   Renderable,
@@ -30,17 +31,24 @@ import type {
   TopListRenderable,
 } from './types'
 import { SimpleChart } from '@/components/charts'
+import { cn } from '@/lib/utils'
 
 export function Renderables({ items }: { items: Renderable[] }) {
   if (!items.length) return null
+  // Numbers sit side by side like Overview's tiles; graphs and lists take the full width.
   return (
-    <div className="space-y-2">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {items.map((r, i) => (
-        <RenderableCard key={i} item={r} />
+        <div key={i} className={cn('min-w-0', !isSmall(r) && 'sm:col-span-2')}>
+          <RenderableCard item={r} />
+        </div>
       ))}
     </div>
   )
 }
+
+/** A single number (or a graph with one point, drawn as one). */
+const isSmall = (r: Renderable) => r.kind === 'stat' || (r.kind === 'chart' && r.series.length < 2)
 
 function RenderableCard({ item }: { item: Renderable }) {
   switch (item.kind) {
@@ -53,20 +61,36 @@ function RenderableCard({ item }: { item: Renderable }) {
   }
 }
 
+const CARD = 'rounded-2xl border border-stroke bg-white'
+
+/** "Revenue · Taplaunch": the metric, then the project it's from, quieter. */
+function Title({ text, sublabel }: { text: string; sublabel?: string }) {
+  const [name, source] = text.split(' · ')
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <p className="min-w-0 truncate text-[13px] leading-5 font-medium text-muted-foreground">
+        {name}
+        {source && <span className="font-normal text-subtle"> · {source}</span>}
+      </p>
+      {sublabel && <p className="shrink-0 text-xs text-subtle">{sublabel}</p>}
+    </div>
+  )
+}
+
 // ── Stat ──────────────────────────────────────────────────────────
 
 function StatCard({ r }: { r: StatRenderable }) {
+  return <NumberCard title={r.label} value={r.value} sublabel={r.sublabel} />
+}
+
+function NumberCard({ title, value, sublabel }: { title: string; value: string; sublabel?: string }) {
   return (
-    <div className="rounded-xl border border-stroke bg-white px-4 py-3 shadow-sm">
-      <p className="text-[11px] uppercase tracking-wider text-subtle font-medium">
-        {r.label}
+    <div className={cn(CARD, 'flex flex-col gap-1 px-4 py-3.5')}>
+      <Title text={title} />
+      <p className="text-[26px] leading-8 font-semibold tracking-[-0.03em] text-foreground tabular-nums">
+        {value}
       </p>
-      <p className="mt-1 text-2xl font-semibold text-foreground leading-none">
-        {r.value}
-      </p>
-      {r.sublabel && (
-        <p className="mt-1.5 text-[11px] text-subtle">{r.sublabel}</p>
-      )}
+      {sublabel && <p className="text-xs text-subtle">{sublabel}</p>}
     </div>
   )
 }
@@ -74,46 +98,23 @@ function StatCard({ r }: { r: StatRenderable }) {
 // ── Chart ─────────────────────────────────────────────────────────
 
 function ChartCard({ r }: { r: ChartRenderable }) {
-  // Single-point or empty series: fall back to a stat-style display
-  // (a chart with one point looks like a misrendered scribble in
-  // Recharts). Backend usually catches this, but a frontend safety
-  // net is cheap.
+  // One point is a number, not a graph: a line through one point looks broken.
   if (r.series.length < 2) {
     const only = r.series[0]
     return (
-      <div className="rounded-xl border border-stroke bg-white px-4 py-3 shadow-sm">
-        <p className="text-[11px] uppercase tracking-wider text-subtle font-medium">
-          {r.title}
-        </p>
-        <p className="mt-1 text-2xl font-semibold text-foreground leading-none">
-          {only ? formatChartValue(only.value, r.unit) : '—'}
-        </p>
-        {r.sublabel && (
-          <p className="mt-1.5 text-[11px] text-subtle">{r.sublabel}</p>
-        )}
-      </div>
+      <NumberCard title={r.title} value={only ? formatChartValue(only.value, r.unit) : '–'} sublabel={r.sublabel} />
     )
   }
 
   return (
-    <div className="rounded-xl border border-stroke bg-white px-4 pt-3 pb-2 shadow-sm">
-      <div className="flex items-baseline justify-between gap-3 mb-2">
-        <p className="text-[11px] uppercase tracking-wider text-subtle font-medium">
-          {r.title}
-        </p>
-        {r.sublabel && (
-          <p className="text-[10px] text-subtle shrink-0">{r.sublabel}</p>
-        )}
-      </div>
-      {/* Fixed height — keeps the layout calm regardless of how many
-          points are in the series. `ResponsiveContainer` widthhandles
-          the horizontal scaling. */}
-      <div className="h-[140px] w-full">
+    <div className={cn(CARD, 'flex flex-col gap-3 px-4 pt-3.5 pb-2')}>
+      <Title text={r.title} sublabel={r.sublabel} />
+      <div className="h-[160px] w-full">
         <SimpleChart
           type="line"
           categories={r.series.map(p => p.label)}
           data={r.series.map(p => p.value)}
-          color="#FF5D78"
+          color={BRAND_COLOR}
           fillArea
           yAxisTickFormatter={v => formatAxisTick(Number(v), r.unit)}
         />
@@ -126,32 +127,18 @@ function ChartCard({ r }: { r: ChartRenderable }) {
 
 function TopListCard({ r }: { r: TopListRenderable }) {
   return (
-    <div className="rounded-xl border border-stroke bg-white shadow-sm overflow-hidden">
-      <div className="flex items-baseline justify-between gap-3 px-4 pt-3 pb-2">
-        <p className="text-[11px] uppercase tracking-wider text-subtle font-medium">
-          {r.title}
-        </p>
-        {r.sublabel && (
-          <p className="text-[10px] text-subtle shrink-0">{r.sublabel}</p>
-        )}
-      </div>
-      <ol className="divide-y divide-stroke">
+    <div className={cn(CARD, 'flex flex-col gap-2 px-4 pt-3.5 pb-2')}>
+      <Title text={r.title} sublabel={r.sublabel} />
+      <ol className="-mx-2 flex flex-col">
         {r.rows.map((row, i) => (
-          <li
-            key={i}
-            className="flex items-center justify-between gap-3 px-4 py-2"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface text-[10px] font-semibold text-muted-foreground shrink-0 tabular-nums">
+          <li key={i} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-semibold text-muted-foreground tabular-nums">
                 {i + 1}
               </span>
-              <span className="text-sm text-foreground truncate">
-                {row.label}
-              </span>
+              <span className="truncate text-sm text-foreground">{row.label}</span>
             </div>
-            <span className="text-sm font-semibold text-foreground tabular-nums shrink-0">
-              {row.value}
-            </span>
+            <span className="shrink-0 text-sm font-semibold text-foreground tabular-nums">{row.value}</span>
           </li>
         ))}
       </ol>

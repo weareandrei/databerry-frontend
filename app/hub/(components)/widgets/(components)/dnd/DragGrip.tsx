@@ -18,6 +18,7 @@
  */
 
 import { DotsSixVertical } from '@phosphor-icons/react'
+import { Pressable } from '@/components/ui/Pressable'
 import { useDragHandle } from './SortableTile'
 
 interface DragGripProps {
@@ -29,19 +30,20 @@ export function DragGrip({ className }: DragGripProps) {
   const drag = useDragHandle()
   if (!drag.listeners) return null
   return (
-    <button
-      type="button"
+    <Pressable
+      // No press scale: the tile itself moves while dragging.
+      press="none"
       // `aria-label` so screen readers can describe the affordance;
       // keyboard activation is handled by dnd-kit's `attributes`
       // (which include `role`, `tabIndex`, `aria-roledescription`).
       aria-label="Reorder this view"
-      className={`shrink-0 flex items-center justify-center w-5 h-5 rounded text-subtle hover:text-muted-foreground hover:bg-black/[0.06] active:bg-black/[0.1] transition-colors touch-none ${
+      className={`shrink-0 flex items-center justify-center w-5 h-5 rounded text-subtle hover:text-muted-foreground hover:bg-black/[0.06] active:bg-black/[0.1] touch-none ${
         drag.isDragging ? 'cursor-grabbing' : 'cursor-grab'
       } ${className ?? ''}`}
       {...drag.listeners}
       {...drag.attributes}
     >
       <DotsSixVertical size={14} weight="bold" />
-    </button>
+    </Pressable>
   )
 }

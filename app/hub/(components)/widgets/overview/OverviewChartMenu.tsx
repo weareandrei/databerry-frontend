@@ -4,6 +4,7 @@
 import {
   ArrowsClockwise,
   DotsThreeVertical,
+  FlagBanner,
   Gear,
   PushPin,
   PushPinSlash,
@@ -15,7 +16,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import type { ProviderTarget } from '@/lib/providerLinks'
 import type { Widget } from '@/types/widget'
+import { ProviderLinkItems } from '../(components)/ProviderLinkItems'
 
 export function OverviewChartMenu({
   view,
@@ -25,6 +28,8 @@ export function OverviewChartMenu({
   onOpenSettings,
   onUntrack,
   onPin,
+  providerTargets,
+  onAddDecision,
 }: {
   view: Widget
   loading: boolean
@@ -33,13 +38,22 @@ export function OverviewChartMenu({
   onOpenSettings?: () => void
   onUntrack?: (id: string) => void
   onPin?: (id: string) => void
+  /** The connections the chart reads, for the "Check in …" items. */
+  providerTargets: ProviderTarget[]
+  onAddDecision?: () => void
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex items-center justify-center w-6 h-6 rounded cursor-pointer text-subtle hover:text-muted-foreground hover:bg-black/[0.06] active:bg-black/[0.1] transition-colors -mr-1">
         <DotsThreeVertical size={18} weight="bold" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
+        {onAddDecision && (
+          <DropdownMenuItem onClick={onAddDecision} className="text-sm gap-2">
+            <FlagBanner size={13} weight="bold" />
+            Mark a decision
+          </DropdownMenuItem>
+        )}
         {onOpenConversions && (
           <DropdownMenuItem onClick={onOpenConversions} className="text-sm gap-2">
             <Target size={13} weight="bold" />
@@ -52,6 +66,7 @@ export function OverviewChartMenu({
             Global settings
           </DropdownMenuItem>
         )}
+        <ProviderLinkItems targets={providerTargets} />
         {onPin && (
           <DropdownMenuItem onClick={() => onPin(view.id)} className="text-sm gap-2">
             {view.isPinned ? (

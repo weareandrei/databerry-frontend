@@ -32,6 +32,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Warning } from '@phosphor-icons/react'
+import { AuthSubmitButton } from '@/app/(auth)/(components)/AuthSubmitButton'
 import { createClient } from '@/lib/supabase/client'
 import Navbar from '@/app/(components)/navbar'
 import { CanvasBackground } from '@/app/(components)/CanvasBackground'
@@ -238,13 +239,9 @@ function ResetPasswordPageInner() {
                       autoComplete="new-password"
                       className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/10 transition-all placeholder:text-subtle"
                     />
-                    <button
-                      type="submit"
-                      disabled={loading || !password || !confirmPassword}
-                      className="w-full rounded-lg bg-foreground px-6 py-3 text-sm font-medium text-white hover:bg-black transition-colors disabled:opacity-60"
-                    >
+                    <AuthSubmitButton disabled={loading || !password || !confirmPassword}>
                       {loading ? 'Saving…' : 'Set password'}
-                    </button>
+                    </AuthSubmitButton>
                   </form>
 
                   {error && (

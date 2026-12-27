@@ -1,13 +1,13 @@
 'use client'
 
 /**
- * Google OAuth button shared between login and signup. Styled to
- * match the wishlist-derived auth card look (rounded-lg, gray-200
- * border, white bg, gray-50 hover) — same shape as the email/password
- * inputs and submit button so the form reads as one coherent stack.
+ * Google OAuth button shared between login and signup: a white outline
+ * `Button`, the same shape as the inputs and `AuthSubmitButton` so the
+ * form reads as one stack.
  */
 
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { EVENT, trackEvent } from '@/lib/posthog'
@@ -44,12 +44,7 @@ export function GoogleButton({ label = 'Continue with Google' }: GoogleButtonPro
   }
 
   return (
-    <button
-      type="button"
-      disabled={loading}
-      onClick={handleGoogle}
-      className="w-full rounded-lg border border-border bg-white px-6 py-3 text-sm font-medium text-foreground hover:bg-surface transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
-    >
+    <Button variant="outline" size="xl" disabled={loading} onClick={handleGoogle} className="w-full">
       <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden>
         <path
           fill="#EA4335"
@@ -69,6 +64,6 @@ export function GoogleButton({ label = 'Continue with Google' }: GoogleButtonPro
         />
       </svg>
       {loading ? 'Redirecting…' : label}
-    </button>
+    </Button>
   )
 }

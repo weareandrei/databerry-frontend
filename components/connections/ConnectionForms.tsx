@@ -2,7 +2,7 @@
 
 /**
  * Shared connection-setup forms — extracted from
- * CreateConnectionModal so the SAME instruction cards + inputs render
+ * connections panel so the SAME instruction cards + inputs render
  * in every surface that creates connections (the dashboard modal,
  * /onboarding's "Connecting <tool>" sequence, anything future).
  *
@@ -25,6 +25,7 @@ import { useState } from 'react'
 import { Check } from '@phosphor-icons/react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Pressable } from '@/components/ui/Pressable'
 import { InlineErrorBanner } from '@/app/hub/(components)/modals/(components)/InlineErrorBanner'
 import { cn } from '@/lib/utils'
 import {
@@ -155,11 +156,11 @@ export function SetupGuide({
 function PrerequisiteItem({ children }: { children: React.ReactNode }) {
   const [checked, setChecked] = useState(false)
   return (
-    <button
-      type="button"
+    <Pressable
+      press="subtle"
       onClick={() => setChecked(c => !c)}
       aria-pressed={checked}
-      className="flex w-full cursor-pointer items-start gap-2.5 rounded-lg bg-white px-2.5 py-2 text-left shadow-control transition-colors hover:bg-hover-fill"
+      className="flex w-full items-start gap-2.5 rounded-lg bg-white px-2.5 py-2 text-left shadow-control hover:bg-hover-fill"
     >
       <span
         className={cn(
@@ -170,7 +171,7 @@ function PrerequisiteItem({ children }: { children: React.ReactNode }) {
         {checked && <Check size={10} weight="bold" />}
       </span>
       <span className="text-[13px] font-medium leading-snug text-foreground">{children}</span>
-    </button>
+    </Pressable>
   )
 }
 
@@ -372,7 +373,8 @@ export function StripeManualForm({
             </>,
             <>
               Give it <span className="font-semibold">Read</span> access to Charges, Customers,
-              Subscriptions and Products.
+              Subscriptions, Products, Invoices and Checkout Sessions. The last two tell which
+              product each payment was for.
             </>,
             'Paste it here and give the connection a name.',
           ]}
@@ -515,12 +517,12 @@ export function WebhookForm({
       guide={
         <SetupGuide
           prerequisites={[
-            'You have a tool or service that can send HTTP POST requests (Zapier, a cron job, your backend…)',
+            'Your own product (or a tool like Zapier) can send an HTTP POST when something happens',
           ]}
           steps={[
-            'Name the webhook and create it.',
-            "You'll get a unique URL and an API key — shown once, so save them.",
-            'Point your tool at that URL and send it data.',
+            'Name the webhook, e.g. after the product that sends to it, and create it.',
+            "You'll get a URL, an API key (shown once) and the code to paste.",
+            'Send an event like "new_customer" — it shows up here and on your phone.',
           ]}
         />
       }

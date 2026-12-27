@@ -25,6 +25,8 @@ export interface WidgetTileHeaderProps {
   dense?: boolean
   view?: Widget
   onUpdated?: (updated: Widget) => void
+  /** Glyph for connection-less tiles (e.g. a megaphone for Campaigns). */
+  icon?: React.ElementType
 }
 
 export function WidgetTileHeader({
@@ -46,13 +48,12 @@ export function WidgetTileHeader({
   dense = false,
   view,
   onUpdated,
+  icon,
 }: WidgetTileHeaderProps) {
   const subHeader = compact ? undefined : (
     <>
       {!(dense && projectName) && (
-        <p className={dense ? 'text-xs leading-tight text-subtle' : 'text-sm leading-tight text-subtle'}>
-          {connectionLabel}
-        </p>
+        <span className="truncate">{connectionLabel}</span>
       )}
       {projectName && (
         <span className="flex shrink-0 items-center gap-1 rounded-full border border-stroke px-2 py-0.5 text-[10px] leading-tight text-subtle">
@@ -69,13 +70,14 @@ export function WidgetTileHeader({
       icon={
         <ConnectionIcon
           type={connectionType}
-          size={compact ? 14 : dense ? 28 : 36}
+          icon={icon}
+          size={compact ? 14 : 16}
           className="shrink-0 text-muted-foreground"
         />
       }
       header={name}
       subHeader={subHeader}
-      headerClassName={dense && !compact ? 'text-sm' : undefined}
+      
       actions={
         <WidgetTileMenu
           connectionType={connectionType}

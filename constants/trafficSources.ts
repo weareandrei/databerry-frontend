@@ -3,10 +3,12 @@
  * Frontend uses this only to style / render segments when the backend supplies a key.
  *
  * Colours are restrained to fit the Kontext design system — muted greys with a
- * handful of controlled accent colours. The primary pink (#FF5D78) is reserved
+ * handful of controlled accent colours. The brand colour is reserved
  * for the Reddit source so the colour is re-used intentionally rather than
  * competing with primary UI chrome.
  */
+
+import { BRAND_COLOR, BRAND_TINTS } from '@/constants/brand'
 
 export interface NormalizedSource {
   key: string
@@ -44,7 +46,7 @@ export const SOURCE_STYLE: Record<string, NormalizedSource> = {
   x:           { key: 'x',           label: 'x.com',       color: '#1f2937', logo: '/logos/x.png' }, // X wordmark grey
   reddit:      { key: 'reddit',      label: 'Reddit',      color: '#FF4500', logo: '/logos/reddit.svg' }, // Reddit brand orange
   // ProductHunt — `#DA552F` is PH's actual brand red-orange. Sits
-  // close to our primary (`#FF5D78`) so it's still in the warm
+  // close to our brand colour so it's still in the warm
   // family that keeps the dashboard cohesive, but darker / redder so
   // it reads as a distinct source from Reddit when the two are
   // rendered side-by-side in a stacked bar.
@@ -60,7 +62,7 @@ export const SOURCE_STYLE: Record<string, NormalizedSource> = {
   tiktok:      { key: 'tiktok',      label: 'TikTok',      color: '#a855f7' }, // purple-500
   other:       { key: 'other',       label: 'other',       color: '#cbd5e1' }, // slate-300 — even quieter than direct
   total:       { key: 'total',       label: 'Total',       color: '#64748b' }, // slate-500
-  revenue:     { key: 'revenue',     label: 'Revenue',     color: '#FF5D78' }, // primary
+  revenue:     { key: 'revenue',     label: 'Revenue',     color: BRAND_COLOR },
 }
 
 /**
@@ -77,13 +79,13 @@ export const SOURCE_STYLE: Record<string, NormalizedSource> = {
  *
  * Hues anchor on indigo (matches the Stripe-purple Stripe tile already in
  * the dashboard) plus complementary warms (peach, amber) that harmonise
- * with the brand orange. A few cool accents (mint, sky) round out the
+ * with the brand colour. A few cool accents (mint, sky) round out the
  * set. None collide with `SOURCE_STYLE`'s 500-range brand colours, so a
  * custom domain never accidentally borrows a known integration's hue.
  */
 const FALLBACK_PALETTE: ReadonlyArray<string> = [
   '#818cf8', // indigo-400  — soft lavender (anchor)
-  '#fbbf24', // amber-400   — warm gold, complements brand orange
+  '#fbbf24', // amber-400   — warm gold
   '#22d3ee', // cyan-400    — fresh aqua
   '#fdba74', // orange-300  — soft peach
   '#a5b4fc', // indigo-300  — softer lavender (paired with anchor)
@@ -102,35 +104,23 @@ function pickFallbackColor(seed: string): string {
 
 // ─── Chart palette (project-overview stacked bar + sources panel) ──────────
 //
-// The overview chart (and its sibling sources panel) use a FIXED gradient
+// The overview chart (and its sibling sources panel) use a FIXED
 // palette rather than the per-source brand colours in `SOURCE_STYLE`. Two
 // reasons:
-//   1. The gradient (red → orange → yellow → grey) reads as "ranked
-//      importance" — biggest source at the bottom in red, smallest at
-//      the top in grey. That semantic doesn't translate from a
-//      collection of brand colours (Google's white, X's near-black, etc.)
-//      which would read as arbitrary noise.
+//   1. The sources' own brand colours clash (Google's white, X's
+//      near-black). Shades of ours read as a ranking: the biggest source
+//      is the strongest, smaller ones get paler.
 //   2. The palette stays stable when sources rotate — adding a new
 //      integration tomorrow doesn't reshuffle the chart's visual
 //      identity, just slots the new source into its rank position.
 //
-// Reserved colours:
-//   - Reddit  → `#FF4500` (Reddit's own brand orange — keeps reddit.com
-//     recognisable in both chart + panel)
-//   - direct, other → `#C6C6C6` (neutral grey — these are "no source"
-//     buckets, they should recede behind the named sources)
+// Reserved: direct, other → `#C6C6C6` (neutral grey — these are "no source"
+// buckets, they should recede behind the named sources).
 //
-// All other sources are ranked by total value and assigned colours from
-// `RANKED_PALETTE` in order (biggest → first colour → bottom of stack).
-// Sources beyond the palette length re-use the last colour (FFD239).
-const CHART_RANKED_PALETTE: ReadonlyArray<string> = [
-  '#FF4852', // 1st (biggest)  — deep coral red, bottom of stack
-  '#FC5327', // 2nd            — secondary
-  '#FFA446', // 3rd            — lighter orange
-  '#FFD239', // 4th (smallest) — yellow
-]
+// All other sources are ranked by total value and take the palette in order
+// (biggest → full brand colour → bottom of stack).
+const CHART_RANKED_PALETTE: ReadonlyArray<string> = BRAND_TINTS
 const CHART_RESERVED: Record<string, string> = {
-  reddit: '#FF4500', // Reddit's brand orange, always slot-2 from bottom
   direct: '#C6C6C6', // neutral grey, always at top
   other:  '#C6C6C6', // same grey — direct + other read as one quiet block
 }
@@ -140,13 +130,12 @@ const CHART_RESERVED: Record<string, string> = {
  *
  * Pass each source's TOTAL value (sum across all buckets for the chart;
  * the panel's `visitors` field for the sources panel). The function:
- *   1. Pulls out reserved keys (reddit, direct, other) — they get fixed
- *      colours regardless of value.
+ *   1. Pulls out reserved keys (direct, other) — they get a fixed
+ *      colour regardless of value.
  *   2. Sorts the rest by `totalValue` descending and assigns
  *      `CHART_RANKED_PALETTE` colours in order.
  *   3. Returns the keys in the order they should render BOTTOM-TO-TOP in
- *      a stacked bar: biggest non-reserved first, then reddit (if any),
- *      then 2nd biggest, 3rd, 4th, then direct/other at the top.
+ *      a stacked bar: biggest first, then direct/other at the top.
  *
  * Recharts respects the order of `<Bar>` children for stacking — the
  * first `<Bar>` is the bottom segment — so the returned `order` array
@@ -180,14 +169,10 @@ export function assignChartColors(
 ): ChartSourcePalette {
   const colorByKey: Record<string, string> = {}
   const ranked: ChartSourceInput[] = []
-  const reddit: ChartSourceInput[] = []
   const directOther: ChartSourceInput[] = []
 
   for (const s of sources) {
-    if (s.key === 'reddit') {
-      colorByKey[s.key] = CHART_RESERVED.reddit
-      reddit.push(s)
-    } else if (s.key === 'direct' || s.key === 'other') {
+    if (s.key === 'direct' || s.key === 'other') {
       colorByKey[s.key] = CHART_RESERVED[s.key]
       directOther.push(s)
     } else {
@@ -225,16 +210,11 @@ export function assignChartColors(
   }
 
   // Build bottom-to-top render order:
-  //   biggest kept → reddit (if present) → rest of kept →
-  //   direct/other.
+  //   ranked (biggest first) → direct/other.
   // direct + other order between each other follows whatever order
   // they appeared in `sources` (usually backend-defined); both end up
   // at the top so visually they're indistinguishable.
-  const order: string[] = []
-  if (kept.length > 0) order.push(kept[0]!.key)
-  for (const r of reddit) order.push(r.key)
-  for (let i = 1; i < kept.length; i++) order.push(kept[i]!.key)
-  for (const dz of directOther) order.push(dz.key)
+  const order = [...kept, ...directOther].map(s => s.key)
 
   return { colorByKey, order, mergedToOther }
 }
@@ -278,7 +258,7 @@ export function sourceStyle(
    * `direct` / `google` / `reddit` / etc. is unchanged. Unknown keys
    * (the demo's `organic`/`referral`/`social`, or backend's `unset`)
    * now honour the data's colour instead of a hash-picked pastel —
-   * which is what lets the demo's brand-orange palette actually reach
+   * which is what lets the demo's brand palette actually reach
    * the screen.
    */
   preferredColor?: string,

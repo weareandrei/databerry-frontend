@@ -1,44 +1,16 @@
 'use client'
 
 /**
- * Tiny pub-sub for opening the global `<TierPickerSheet>` from
- * anywhere in the app. The sheet itself lives inside
- * the hub `<Sidebar>` (the only thing on-page that "owns" the
- * billing context), but the limit-error toasts need to fire it
- * too without prop-drilling a setter through every callsite.
- *
- * A tiny module-level pub-sub:
- *   - `openTierPicker()` synchronously calls every registered
- *     listener.
- *   - Mounted listeners (in practice, just one — the hub sidebar —
- *     but the bus is N→1 safe by design) react
- *     by flipping their local `tierSheetOpen` state.
- *
- * Why module-level and not React Context: a Context would force
- * every dashboard route to be inside a TierPickerProvider, which
- * means landing pages / signup / settings pages that don't render
- * the picker still pay the wrapping cost. A module-level Set is
- * zero-cost when no one is subscribed.
+ * Opens the plans in the hub's bottom-bar dialog from anywhere, including
+ * places with no React around them (the plan-limit toasts).
  */
 
-import { useEffect } from 'react'
+import { store } from '@/store'
+import { openPanel } from '@/store/slices/uiSlice'
+import { EVENT, trackEvent } from '@/lib/posthog'
 
-const LISTENERS = new Set<() => void>()
-
-export function openTierPicker(): void {
-  for (const listener of LISTENERS) listener()
-}
-
-/**
- * Mounted-only subscription. Registers `handler` on mount,
- * unregisters on unmount. Multiple subscribers are allowed but
- * in practice only the hub `<Sidebar>` listens.
- */
-export function useTierPickerListener(handler: () => void): void {
-  useEffect(() => {
-    LISTENERS.add(handler)
-    return () => {
-      LISTENERS.delete(handler)
-    }
-  }, [handler])
+/** `source`: what opened it, for analytics. */
+export function openTierPicker(source = 'broadcast'): void {
+  trackEvent(EVENT.TIER_PICKER_OPENED, { source })
+  store.dispatch(openPanel({ kind: 'plan' }))
 }

@@ -1,6 +1,8 @@
-/** Non-chart states of the overview chart body: error and secondary-overlay note (the no-analytics notice is `AnalyticsNotice`). */
+/** The overview chart's error state and the hints in its header (the no-analytics notice is `AnalyticsNotice`). */
 import { Warning } from '@phosphor-icons/react'
-import type { OverviewSecondaryMetric } from '@/types/widget'
+import { InfoHint } from '@/components/ui/info-hint'
+import type { ConnectionMetricRef, OverviewSecondaryMetric } from '@/types/widget'
+import { connectionDisplay } from './overviewChartMetrics'
 
 export function OverviewChartError({ error }: { error: string }) {
   return (
@@ -14,13 +16,15 @@ export function OverviewChartError({ error }: { error: string }) {
 /**
  * Google Analytics finishes processing a day's visits hours (sometimes a
  * day or two) after they happen, so today and yesterday read low until
- * then. Shown under GA-backed charts whose range reaches yesterday.
+ * then. Beside the total of GA-backed charts whose range reaches yesterday.
  */
-export function GaProcessingNote() {
+export function GaProcessingHint() {
   return (
-    <p className="mt-2 shrink-0 text-[11px] text-subtle">
-      Google Analytics needs a few hours to process visits, so the latest days may still go up.
-    </p>
+    <InfoHint label="Why the latest days may still go up">
+      <p>
+        Google Analytics needs a few hours to process visits, so the latest days may still go up.
+      </p>
+    </InfoHint>
   )
 }
 
@@ -32,20 +36,38 @@ export function reachesRecentDays(dateTo: string): boolean {
   return dateTo >= yesterday
 }
 
-export function SecondaryUnavailableNote({
-  secondaryMetric,
+/** Beside the second metric's dropdown: why its line isn't on the chart. */
+export function SecondaryUnavailableHint({
+  metric,
+  connectionMetric,
+  hasGoogleAnalytics,
 }: {
-  secondaryMetric: NonNullable<OverviewSecondaryMetric>
+  metric: OverviewSecondaryMetric
+  /** Set when the line comes from a connection; `metric` is then unused. */
+  connectionMetric: ConnectionMetricRef | null
+  hasGoogleAnalytics: boolean
 }) {
   return (
-    <p className="mt-2 shrink-0 text-[11px] text-subtle">
-      {secondaryMetric === 'bounce_rate' || secondaryMetric === 'avg_session_sec'
-        ? `${
-            secondaryMetric === 'bounce_rate' ? 'Bounce rate' : 'Avg. session'
-          } requires Google Analytics.`
-        : secondaryMetric === 'conversion_rate'
-          ? 'Configure conversions from the menu to see the rate line.'
-          : 'This overlay is unavailable for the current setup.'}
-    </p>
+    <InfoHint warning label="Why this line is missing">
+      <p>{secondaryUnavailableReason(metric, connectionMetric, hasGoogleAnalytics)}</p>
+    </InfoHint>
   )
+}
+
+function secondaryUnavailableReason(
+  metric: OverviewSecondaryMetric,
+  connectionMetric: ConnectionMetricRef | null,
+  hasGoogleAnalytics: boolean,
+): string {
+  const retry = "couldn't be loaded. Try Refresh in the menu."
+  if (connectionMetric)
+    return `${connectionDisplay(connectionMetric)?.label ?? 'This line'} ${retry}`
+  if (metric === 'conversion_rate') {
+    return 'Set up conversions in the ⋮ menu of the graph on the project’s page to see this line.'
+  }
+  if (metric === 'bounce_rate' || metric === 'avg_session_sec') {
+    const name = metric === 'bounce_rate' ? 'Bounce rate' : 'Avg. session'
+    return hasGoogleAnalytics ? `${name} ${retry}` : `${name} requires Google Analytics.`
+  }
+  return 'This line is unavailable for the current setup.'
 }

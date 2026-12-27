@@ -20,7 +20,7 @@ const TILE = 'size-8 shrink-0 md:size-[50px]'
 
 /**
  * The tools, ordered for balance rather than as the hero lists them: light
- * tiles next to Databerry's solid orange one, the two black marks apart,
+ * tiles next to Databerry's solid brand-coloured one, the two black marks apart,
  * and Stripe's solid purple at the far end as its counterweight.
  */
 const TOOL_ORDER = [

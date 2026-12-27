@@ -2,8 +2,8 @@
 
 /**
  * The activity grid: one row per day, time of day across the top. Page
- * visits are thin bars along the bottom of a row (their length is how
- * long the page stayed open); everything else — payments, sign-ups,
+ * visits are a strip along the bottom of a row, each slice of the day
+ * shaded by how many visits it had; everything else — payments, sign-ups,
  * custom events — is a dot. Markers that would overlap at the current
  * zoom group into a count bubble; clicking one zooms in on it.
  *
@@ -20,7 +20,7 @@ import {
   clusterPoints,
   dayKeyOf,
   HOUR_MS,
-  mergeVisits,
+  bucketVisits,
   tickStepMs,
   type DayMarks,
   type DayRow,
@@ -29,6 +29,8 @@ import {
 } from './activityLayout'
 import { ActivityTooltip, type HoverSubject, type HoverTarget } from './ActivityTooltip'
 import { CATEGORY_STYLE, type DrawnCategory } from './activityStyle'
+import { Button } from '@/components/ui/button'
+import { Pressable } from '@/components/ui/Pressable'
 
 const LABEL_W = 112
 const HEADER_H = 32
@@ -177,16 +179,18 @@ export function ActivityGrid({
   // Per-day grouping at this zoom.
   const layouts = useMemo(() => {
     const out = new Map<string, { clusters: PointCluster[]; spans: VisitSpan[] }>()
-    if (pxPerMs <= 0) return out
+    if (pxPerMs <= 0) return { byDay: out, busiest: 1 }
+    let busiest = 1
     for (const day of days) {
       const marks = marksByDay.get(day.key)
       if (!marks) continue
       out.set(day.key, {
         clusters: clusterPoints(marks.points, day.start, pxPerMs),
-        spans: mergeVisits(marks.visits, day.start, pxPerMs),
+        spans: bucketVisits(marks.visits, day.start, pxPerMs),
       })
+      for (const s of out.get(day.key)!.spans) busiest = Math.max(busiest, s.items.length)
     }
-    return out
+    return { byDay: out, busiest }
   }, [days, marksByDay, pxPerMs])
 
   const visFrom = scrollLeft - OVERSCAN_PX
@@ -249,7 +253,7 @@ export function ActivityGrid({
           </div>
 
           {days.map(day => {
-            const layout = layouts.get(day.key)
+            const layout = layouts.byDay.get(day.key)
             const marks = marksByDay.get(day.key)
             const total = (marks?.visits.length ?? 0) + (marks?.points.length ?? 0)
             const isToday = day.key === todayKey
@@ -294,12 +298,16 @@ export function ActivityGrid({
                     backgroundSize: `${stepPx}px 100%`,
                   }}
                 >
+                  {/* Visits: one strip per day, pale where it's quiet, solid where it's busy. */}
+                  {(layout?.spans.length ?? 0) > 0 && (
+                    <div className="absolute inset-x-0 bottom-2 h-1.5 rounded-full bg-sky-500/[0.07]" />
+                  )}
                   {layout?.spans
                     .filter(s => s.x + s.w >= visFrom && s.x <= visTo)
                     .map(span => (
-                      <button
+                      <Pressable
                         key={span.key}
-                        type="button"
+                        press="none"
                         aria-label={`${span.items.length} page ${span.items.length === 1 ? 'view' : 'views'}`}
                         onMouseEnter={e => showHover({ kind: 'visits', span }, e.currentTarget)}
                         onFocus={e => showHover({ kind: 'visits', span }, e.currentTarget)}
@@ -313,8 +321,16 @@ export function ActivityGrid({
                           if (person) onOpenPerson(person)
                           else zoomToSpan(day.start, span.from, span.to)
                         }}
-                        className="absolute bottom-2 h-1.5 cursor-pointer rounded-full bg-sky-400/80 transition-colors hover:bg-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
-                        style={{ left: span.x, width: span.w }}
+                        className={cn(
+                          'absolute bottom-2 h-1.5 bg-sky-500 hover:!opacity-100',
+                          MARK_FOCUS,
+                          'focus-visible:ring-0 focus-visible:outline-sky-600',
+                        )}
+                        style={{
+                          left: span.x,
+                          width: span.w,
+                          opacity: 0.18 + 0.82 * (span.items.length / layouts.busiest),
+                        }}
                       />
                     ))}
 
@@ -355,7 +371,7 @@ export function ActivityGrid({
       {/* Zoom control */}
       <div className="absolute bottom-3 right-3 z-30 flex items-center gap-0.5 rounded-full border border-stroke bg-white p-1 shadow-[0_6px_20px_-8px_rgba(27,27,27,0.25)]">
         <ZoomButton label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => zoomTo(zoom / 2)}>
-          <Minus size={13} weight="bold" />
+          <Minus size={13} weight="bold" className="size-[13px]" />
         </ZoomButton>
         <span
           className="min-w-10 text-center text-[11px] font-medium tabular-nums text-muted-foreground"
@@ -364,11 +380,11 @@ export function ActivityGrid({
           {zoomLabel}
         </span>
         <ZoomButton label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomTo(zoom * 2)}>
-          <Plus size={13} weight="bold" />
+          <Plus size={13} weight="bold" className="size-[13px]" />
         </ZoomButton>
         {zoom > MIN_ZOOM && (
           <ZoomButton label="Show the whole day" onClick={() => zoomTo(MIN_ZOOM)}>
-            <ArrowsInLineHorizontal size={13} weight="bold" />
+            <ArrowsInLineHorizontal size={13} weight="bold" className="size-[13px]" />
           </ZoomButton>
         )}
       </div>
@@ -390,18 +406,30 @@ function ZoomButton({
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      pill
       aria-label={label}
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground transition-[background-color,scale] duration-150 ease-out hover:bg-surface active:scale-[0.94] disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+      className="text-foreground"
     >
       {children}
-    </button>
+    </Button>
   )
 }
+
+/** The browser's focus outline, for marks too small for a ring. */
+const MARK_FOCUS = 'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2'
+
+/** A dot on the timeline; the white ring keeps it apart from its neighbours. */
+const MARKER = cn(
+  'absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white shadow-[0_1px_3px_rgba(27,27,27,0.25)]',
+  'focus-visible:ring-white focus-visible:outline-foreground',
+  MARK_FOCUS,
+)
 
 function ClusterMarker({
   cluster,
@@ -420,7 +448,7 @@ function ClusterMarker({
   const single = cluster.items.length === 1
   const only = categories.size === 1 ? [...categories][0] : null
   const common = {
-    type: 'button' as const,
+    press: 'none' as const,
     onMouseEnter: (e: React.MouseEvent<HTMLButtonElement>) => onHover(e.currentTarget),
     onFocus: (e: React.FocusEvent<HTMLButtonElement>) => onHover(e.currentTarget),
     onMouseLeave: onLeave,
@@ -433,11 +461,12 @@ function ClusterMarker({
     const event = cluster.items[0].event
     const isPayment = event.category === 'payment'
     return (
-      <button
+      <Pressable
         {...common}
         aria-label={event.label}
         className={cn(
-          'absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full ring-2 ring-white shadow-[0_1px_3px_rgba(27,27,27,0.25)] transition-[scale] duration-150 ease-out hover:scale-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+          MARKER,
+          'hover:scale-125',
           isPayment ? 'size-3' : 'size-2.5',
           CATEGORY_STYLE[event.category as DrawnCategory]?.dot ?? 'bg-zinc-400',
         )}
@@ -446,17 +475,18 @@ function ClusterMarker({
   }
 
   return (
-    <button
+    <Pressable
       {...common}
       aria-label={`${cluster.items.length} events — zoom in`}
       className={cn(
-        'absolute flex h-5 min-w-5 -translate-x-1/2 -translate-y-1/2 cursor-zoom-in items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums text-white ring-2 ring-white shadow-[0_1px_3px_rgba(27,27,27,0.25)] transition-[scale] duration-150 ease-out hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+        MARKER,
+        'flex h-5 min-w-5 cursor-zoom-in items-center justify-center px-1.5 text-[10px] font-semibold tabular-nums text-white hover:scale-110',
         only
           ? CATEGORY_STYLE[only].dot
           : 'bg-white text-foreground ring-1 ring-stroke shadow-[0_1px_3px_rgba(27,27,27,0.15)]',
       )}
     >
       {cluster.items.length > 99 ? '99+' : cluster.items.length}
-    </button>
+    </Pressable>
   )
 }

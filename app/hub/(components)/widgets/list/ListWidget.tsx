@@ -6,8 +6,9 @@ import { SkeletonRows } from '../(components)/WidgetSkeleton'
 import { BaseWidget } from '../(components)/BaseWidget'
 import { WidgetBody } from '../(components)/WidgetBody'
 import { WidgetTileHeader } from '../(components)/WidgetTileHeader'
-import { FetchErrorBadge } from '../live-value/LiveValueWidget'
+import { FetchErrorBadge } from '../(components)/FetchErrorBadge'
 import { ReassignConnectionDialog } from '../(components)/ReassignConnectionDialog'
+import { ReattachConnectionButton } from '../(components)/ReattachConnectionButton'
 import { ConnectionMissingError, type CalendlyMeeting } from '@/lib/api'
 import type { ViewResourceError } from '@/lib/hooks/useViewResource'
 import type { Widget } from '@/types/widget'
@@ -138,17 +139,7 @@ export function ListWidget({
             <SkeletonRows count={5} rowClassName="h-9" />
           ) : needsReattach ? (
             <div className="py-2">
-              <button
-                type="button"
-                onClick={e => {
-                  e.stopPropagation()
-                  setReassignOpen(true)
-                }}
-                className="self-start rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                aria-label="Attach a connection to this view"
-              >
-                <FetchErrorBadge message="Connection missing — click to reattach" />
-              </button>
+              <ReattachConnectionButton onClick={() => setReassignOpen(true)} />
             </div>
           ) : error ? (
             <div className="py-2"><FetchErrorBadge message="Couldn't load meetings" /></div>

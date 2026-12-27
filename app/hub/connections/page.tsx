@@ -1,208 +1,23 @@
 'use client'
 
-import { useState } from 'react'
-import { CardsThree, Plus, CaretRight } from '@phosphor-icons/react'
-import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
+import { PageBody } from '@/app/hub/(components)/layout/PageBody'
 import { useDashboard } from '@/contexts/DashboardContext'
-import { ConnectionsList } from '@/app/hub/(components)/connections/ConnectionsList'
-import { SectionHeader } from '@/app/hub/(components)/layout/SectionHeader'
-import { MobileTopBar } from '@/app/hub/(components)/mobile/MobileTopBar/MobileTopBar'
-import { ConnectionDetailModal } from '@/app/hub/(components)/modals/ConnectionDetailModal/ConnectionDetailModal'
-import { AddMcpConnectionModal } from '@/app/hub/connections/(components)/AddMcpConnectionModal'
-import { Cpu } from '@phosphor-icons/react'
-import type { Connection } from '@/types/connection'
+import { AddConnectionButton } from './(components)/AddConnectionButton'
+import { ConnectionsSection } from './(components)/ConnectionsSection'
+import { McpConnectionsSection } from './(components)/McpConnectionsSection'
 
+/** Every connection of every project. */
 export default function ConnectionsPage() {
-  const router = useRouter()
-  const { connections, projects: projectsCtx } = useDashboard()
-  const [selectedConnection, setSelectedConnection] = useState<Connection | null>(null)
-  // MCP add-modal lives at the page level so it's a sibling of the
-  // section it's launched from — keeps it out of the connections list
-  // re-render cycle and lets the BottomDialog's portal target stay
-  // stable across opens.
-  const [mcpModalOpen, setMcpModalOpen] = useState(false)
-  // Split the connections array: regular ones go in the existing
-  // section (top); MCP ones go in their own section (bottom). One
-  // pass, no extra renders.
-  const regularConnections = connections.connections.filter(c => c.type !== 'mcp')
-  const mcpConnections = connections.connections.filter(c => c.type === 'mcp')
-
+  const { connections } = useDashboard()
   return (
-    /*
-      Single-tree layout. Chrome forks via Tailwind responsive
-      prefixes — same approach as `/hub/settings`:
-        - `<MobileTopBar variant="page">` is internally `md:hidden`,
-          carries the title + a brand-coloured `+` icon button on the
-          right (icon-only at <md to fit beside the title at 320 px).
-        - Desktop's `<SectionHeader>` (with the labelled "Add
-          connection" pill in its `rightSlot`) wraps in
-          `hidden md:block` so it disappears on mobile.
-      Padding mirrors the home page: balanced 12-px on mobile,
-      desktop reverts to "no left (sidebar fills it), 24-px right".
-    */
-    <>
-      <MobileTopBar
-        variant="page"
-        title="Connections"
-        rightSlot={
-          <button
-            type="button"
-            onClick={() => connections.openModal(null)}
-            aria-label="Add connection"
-            className="flex items-center justify-center w-9 h-9 rounded-full bg-primary text-white shadow-pill hover:bg-primary/90 transition-colors shrink-0"
-          >
-            <Plus size={14} weight="bold" />
-          </button>
-        }
+    <PageBody title="Connections">
+      <ConnectionsSection
+        title="Tools"
+        connections={connections.connections.filter(c => c.type !== 'mcp')}
+        emptyText="No connections yet."
+        action={<AddConnectionButton projectId={null} />}
       />
-      <div className="flex-1 overflow-y-auto md:overflow-visible md:flex-none px-3 pt-3 pb-8 md:pl-4 md:pt-6 md:pr-6 md:pb-8 md:max-w-[1600px] flex flex-col">
-      <ConnectionDetailModal
-        connection={selectedConnection}
-        onClose={() => {
-          setSelectedConnection(null)
-          connections.loadConnections()
-        }}
-      />
-
-      {/* Mobile-only "MCP Connections" nav pill. Routes to the
-          dedicated `/hub/connections/mcp` subpage — same pattern as
-          tapping a project on mobile home opening
-          `/hub/project/[id]`. Splits the cognitive load: on a phone
-          the user sees one list at a time, with a clear affordance
-          to switch. Hidden on desktop, where vertical space lets
-          both lists coexist on the same page. Sits ABOVE the
-          regular connections card so it's the first thing the user
-          sees when they arrive — same priority MCP has on desktop
-          (its own dedicated card). */}
-      <button
-        type="button"
-        onClick={() => router.push('/hub/connections/mcp')}
-        className="md:hidden flex items-center gap-3 mb-3 rounded-xl border border-stroke bg-white shadow-card px-4 py-3 cursor-pointer hover:bg-hover-fill transition-colors text-left"
-      >
-        <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-surface border border-stroke shrink-0">
-          <Cpu size={16} weight="bold" className="text-foreground" />
-        </span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-sm font-semibold text-foreground leading-tight">
-            MCP Connections
-          </span>
-          <span className="block text-[11px] text-subtle leading-tight mt-0.5">
-            {mcpConnections.length === 0
-              ? 'Connect any MCP server to Databerry.'
-              : `${mcpConnections.length} connected — manage or add more.`}
-          </span>
-        </span>
-        <CaretRight
-          size={14}
-          weight="bold"
-          className="text-subtle shrink-0"
-        />
-      </button>
-
-      <div className="flex flex-col rounded-xl border border-stroke bg-white overflow-hidden shadow-card">
-        <div className="hidden md:block">
-          <SectionHeader
-            icon={
-              <span className="flex items-center justify-center rounded-full bg-white border border-stroke p-2 shadow-pill">
-                <CardsThree size={14} weight="bold" className="text-foreground" />
-              </span>
-            }
-            title={<span className="text-base font-bold text-foreground">Connections</span>}
-            rightSlot={
-              <Button
-                className="rounded-full gap-1.5 px-4 bg-primary hover:bg-primary/90 text-white"
-                onClick={() => connections.openModal(null)}
-              >
-                <Plus size={14} weight="bold" />
-                Add connection
-              </Button>
-            }
-            // `bg-surface` was previously the SectionHeader default; pass
-            // it explicitly now that the component no longer hardcodes
-            // a bg.
-            className="bg-surface"
-          />
-        </div>
-
-        <ConnectionsList
-          connections={regularConnections}
-          projects={projectsCtx.projects}
-          loading={connections.loading}
-          emptyText="No connections yet."
-          onSelect={setSelectedConnection}
-          onDelete={connections.deleteConnection}
-          onReassign={connections.reassignProject}
-          onReloadStripe={connections.reloadStripe}
-        />
-      </div>
-
-      {/* ── MCP Connections ────────────────────────────────────────
-          Sibling section below the main Connections card, same chrome
-          (rounded white card + sticky-style header), but the add
-          button opens the MCP-specific `BottomDialog` form instead of
-          the generic create-connection picker. The list is filtered
-          on `type === 'mcp'` so MCP servers never bleed into the
-          regular Connections section above (and vice versa).
-
-          Why a separate section rather than reusing the existing
-          modal: MCP is a generic "any remote server" connector with
-          a flat form (URL + auth), and rolling it into the picker
-          would conflate "I want to add Stripe" (vendor-specific
-          OAuth/keys) with "I want to add an arbitrary MCP endpoint."
-          Visually separating them keeps the mental model clean.
-
-          DESKTOP ONLY (`hidden md:flex`). On mobile this whole block
-          moves to `/hub/connections/mcp` — the user gets there via
-          the nav pill at the top of this page. Splitting prevents
-          the phone's vertical viewport from competing two lists for
-          attention. */}
-      <div className="hidden md:flex mt-4 flex-col rounded-xl border border-stroke bg-white overflow-hidden shadow-card">
-        <div className="hidden md:block">
-          <SectionHeader
-            icon={
-              <span className="flex items-center justify-center rounded-full bg-white border border-stroke p-2 shadow-pill">
-                <Cpu size={14} weight="bold" className="text-foreground" />
-              </span>
-            }
-            title={
-              <span className="text-base font-bold text-foreground">
-                MCP Connections
-              </span>
-            }
-            rightSlot={
-              <Button
-                className="rounded-full gap-1.5 px-4 bg-primary hover:bg-primary/90 text-white"
-                onClick={() => setMcpModalOpen(true)}
-              >
-                <Plus size={14} weight="bold" />
-                Add MCP connection
-              </Button>
-            }
-            className="bg-surface"
-          />
-        </div>
-        {/* (Mobile sub-header used to live here. Removed when the
-            MCP section became desktop-only — the dedicated
-            `/hub/connections/mcp` page now owns the mobile UX, with
-            its own `<MobileTopBar>` carrying the title + add button.) */}
-
-        <ConnectionsList
-          connections={mcpConnections}
-          projects={projectsCtx.projects}
-          loading={connections.loading}
-          emptyText="No MCP connections yet."
-          onSelect={setSelectedConnection}
-          onDelete={id => {
-            const name = mcpConnections.find(c => c.id === id)?.name ?? 'this connection'
-            if (confirm(`Delete "${name}"?`)) connections.deleteConnection(id)
-          }}
-          onReassign={connections.reassignProject}
-        />
-      </div>
-
-      <AddMcpConnectionModal open={mcpModalOpen} onOpenChange={setMcpModalOpen} />
-      </div>
-    </>
+      <McpConnectionsSection />
+    </PageBody>
   )
 }

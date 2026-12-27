@@ -2,23 +2,7 @@ import type { Folder } from '@/types/folder'
 import type { Project } from '@/types/project'
 import type { Widget } from '@/types/widget'
 
-/**
- * Overview composite layout — column below 1200px (chart full width,
- * sources underneath), side-by-side at wider widths.
- */
-export const PROJECT_OVERVIEW_LAYOUT_GRID =
-  'grid grid-cols-1 gap-4 min-[1200px]:grid-cols-[1fr_minmax(240px,320px)]'
-
-/** White pane inside the overview tray (chart / sources split). */
-export const PROJECT_OVERVIEW_CHART_PANE =
-  'bg-white rounded-2xl border border-stroke shadow-card flex flex-col min-h-[420px] overflow-hidden'
-
-export const PROJECT_OVERVIEW_SOURCES_PANE =
-  'bg-white rounded-2xl border border-stroke shadow-card flex flex-col min-h-[420px] overflow-hidden'
-
-/** @deprecated Use `PROJECT_OVERVIEW_CHART_PANE` / `PROJECT_OVERVIEW_SOURCES_PANE`. */
-export const PROJECT_OVERVIEW_PANE = PROJECT_OVERVIEW_CHART_PANE
-
+/** A project goes by its website, or its name without one. */
 export function projectDisplayLabel(project: Project): string {
   const url = project.websiteUrl?.trim()
   if (url) {
@@ -33,33 +17,13 @@ export function projectDisplayLabel(project: Project): string {
   return project.name
 }
 
-const OVERVIEW_VIEW_TYPES = new Set(['project_overview', 'project_overview_sources'])
-
+/** Overview's own graph and its sources: they have a fixed place on the page. */
 export function isOverviewWidgetType(type: Widget['type']): boolean {
-  return OVERVIEW_VIEW_TYPES.has(type)
+  return type === 'project_overview' || type === 'project_overview_sources'
 }
 
-export function filterNonOverviewPins(pins: Widget[]): Widget[] {
-  return pins.filter(p => !isOverviewWidgetType(p.type))
-}
-
-export function deriveOverviewComposite(visibleViews: Widget[]) {
-  const chartView = visibleViews.find(v => v.type === 'project_overview')
-  const sourcesView = visibleViews.find(v => v.type === 'project_overview_sources')
-  const hasComposite = !!(chartView && sourcesView)
-  const tileCount = visibleViews.filter(
-    v => v.id !== chartView?.id && v.id !== sourcesView?.id,
-  ).length
-
-  return { chartView, sourcesView, hasComposite, tileCount }
-}
-
-export function getProjectBackPath(
-  projectId: string,
-  currentFolder: Folder | null,
-) {
+/** Where a folder's back link goes: the folder around it, or the project. */
+export function getProjectBackPath(projectId: string, folder: Folder | null): string {
   const base = `/hub/project/${projectId}`
-  return currentFolder?.parentId
-    ? `${base}/folder/${currentFolder.parentId}`
-    : base
+  return folder?.parentId ? `${base}/folder/${folder.parentId}` : base
 }

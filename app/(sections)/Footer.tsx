@@ -8,9 +8,9 @@ import { EVENT, trackEvent } from '@/lib/posthog'
 import { Contact } from './Contact'
 
 /**
- * Site footer: the contact form, then the links, on the orange canvas.
+ * Site footer: the contact form, then the links, on the brand-coloured canvas.
  * Colours follow the hero — white for the large type, black for everything
- * small (white at text size is too faint on this orange).
+ * small (white at text size is too faint on this brand colour).
  */
 
 type Section = 'product' | 'legal' | 'resource' | 'maker'
@@ -61,7 +61,7 @@ export const Footer = () => {
       data-canvas-window
       className="relative overflow-hidden selection:bg-black selection:text-white"
     >
-      {/* Rounds the top of the orange panel like the page frame's corners. */}
+      {/* Rounds the top of the brand-coloured panel like the page frame's corners. */}
       <BezelCorner className="left-3 top-0 -scale-y-100" />
       <BezelCorner className="right-3 top-0 -scale-x-100 -scale-y-100" />
 

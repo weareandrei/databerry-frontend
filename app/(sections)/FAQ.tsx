@@ -3,7 +3,7 @@
 /**
  * FAQ section for the landing page. Nine questions arranged in a
  * 3-column grid (2 cols on tablet, 1 on phone). Each card flips to
- * an orange "active" state on hover — same treatment the Features
+ * a brand-coloured "active" state on hover — same treatment the Features
  * section's badge has, just promoted to the whole tile.
  *
  * Question order — sorted by marketing impact, hook-first:
@@ -46,9 +46,9 @@ import { RevealOnScroll } from '@/app/(components)/RevealOnScroll'
 import { CtaButton } from '@/components/ui/CtaButton'
 
 /**
- * Inline anchor used inside FAQ answers. The default state is orange
+ * Inline anchor used inside FAQ answers. The default state is the brand colour
  * against the white card; on `group-hover` (when the card flips
- * orange-500) it goes white so it stays distinguishable from the
+ * brand colour) it goes white so it stays distinguishable from the
  * surrounding `white/90` body copy. Reused only by the "let us
  * know" link in the "tool not listed" entry today, but exported as
  * a small helper so future inline-link answers don't reinvent the
@@ -166,8 +166,8 @@ const FAQ_JSONLD = {
 
 /**
  * One card. The hover state lives entirely in Tailwind via `group-hover`
- * — no JS state, just CSS transitions. Background flips orange, text
- * flips white, the icon's container flips white (with the orange `?`
+ * — no JS state, just CSS transitions. Background flips the brand colour, text
+ * flips white, the icon's container flips white (with the brand-coloured `?`
  * staying visible against it).
  *
  * `cursor-default` because the card itself isn't interactive — clicking
@@ -182,16 +182,16 @@ function FAQCard({ q, a }: { q: string; a: ReactNode }) {
     <div className="group h-full rounded-2xl border border-border bg-white p-6 transition-colors duration-200 hover:border-transparent hover:bg-secondary cursor-default">
       {/*
         Ring-in-ring icon — same shape as the "Ask a question" CTA.
-        The outer `bg-secondary/10` ring stays peach throughout (visible
-        against the white default card AND the orange hover card),
+        The outer `bg-secondary/10` ring stays the brand colour throughout (visible
+        against the white default card AND the brand-coloured hover card),
         which keeps the icon recognisable as the same element across
         states.
 
-        On hover the icon inverts: inner circle flips orange-500 →
-        white, and the `?` mark flips white → orange-500. That mirrors
-        the card's own white-text-on-orange treatment around it, so
+        On hover the icon inverts: inner circle flips brand colour →
+        white, and the `?` mark flips white → brand colour. That mirrors
+        the card's own white-text-on-brand-coloured treatment around it, so
         the icon reads as the inside-out version of the default
-        state (orange ring around a white disc with an orange mark).
+        state (brand-coloured ring around a white disc with a brand-coloured mark).
 
         Glyph is `QuestionMark` (raw `?`), not `Question` (speech
         bubble with a `?`) — the design calls for the bare mark so
