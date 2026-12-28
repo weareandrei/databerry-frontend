@@ -62,7 +62,7 @@ export function CircleIsland({
 /** Databerry's logo; goes home, or just shows on the home page itself. */
 export function LogoIsland({ onHome }: { onHome?: () => void }) {
   return (
-    <CircleIsland label={onHome ? 'Home' : 'Databerry'} onClick={onHome}>
+    <CircleIsland label={onHome ? 'All projects' : 'Databerry'} onClick={onHome}>
       <Image src={DATABERRY_LOGO_PATH} alt="" width={36} height={36} />
     </CircleIsland>
   )

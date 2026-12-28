@@ -1,12 +1,14 @@
 'use client'
 
 /**
- * The bar at the top on a phone: the menu, where you are, and the dates on
- * pages that have them. On a computer the floating bar does this.
+ * The bar at the top on a phone: the logo (back to all projects), the menu,
+ * where you are, and the dates on pages that have them. On a computer the floating bar does this.
  */
 
+import Image from 'next/image'
 import { CaretDown, List } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/button'
+import { Button, ButtonLink } from '@/components/ui/button'
+import { DATABERRY_LOGO_PATH } from '@/constants/brand'
 import { ProjectIcon } from '@/app/hub/(components)/icons/ProjectIcon'
 import { projectDisplayLabel } from '@/app/hub/project/(components)/projectViewUtils'
 import { useGlobalDates } from '@/hooks/useGlobalDates'
@@ -30,6 +32,9 @@ export function MobileTopBar() {
 
   return (
     <header className="fixed top-0 right-0 left-0 z-30 flex h-[60px] items-center gap-2.5 border-b border-stroke bg-white px-3 lg:hidden">
+      <ButtonLink href="/hub/home" variant="ghost" size="icon-lg" pill aria-label="All projects">
+        <Image src={DATABERRY_LOGO_PATH} alt="" width={28} height={28} />
+      </ButtonLink>
       <Button
         variant="outline"
         size="icon-lg"
