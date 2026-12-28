@@ -24,6 +24,8 @@ export interface MySubscription {
   priceCents: number | null
   currency: string | null
   interval: 'month' | 'year' | null
+  /** A paid plan on the account with no subscription behind it: nothing to pay or cancel. */
+  granted?: boolean
 }
 
 export const billingApi = {

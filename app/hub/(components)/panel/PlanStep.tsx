@@ -12,15 +12,15 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Check } from '@phosphor-icons/react'
+import { Check, Minus } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import {
   CONTACT_EMAIL,
   pickablePlans,
+  planAllowsType,
   planHasTrial,
   planIntegrations,
   planMcpApi,
-  planPriceLine,
   planViews,
   TRIAL_CARD_NOTE,
 } from '@/components/pricing/planDisplay'
@@ -139,7 +139,7 @@ export function PlanStep() {
   )
 }
 
-/** One plan: what it gives and what it costs. */
+/** One plan: what it costs, then what it gives, one point per line. */
 function PlanRow({
   plan,
   current,
@@ -154,38 +154,73 @@ function PlanRow({
   on: boolean
   onPick: () => void
 }) {
-  const price = planPriceLine(plan, trial)
-  const gives = [
-    `${plan.maxProjects} ${plan.maxProjects === 1 ? 'project' : 'projects'}`,
-    planViews(plan),
-    `${plan.maxConnectionsPerType} ${plan.maxConnectionsPerType === 1 ? 'connection' : 'connections'} per tool`,
-    planIntegrations(plan),
-    planMcpApi(plan),
-    plan.support && `${plan.support} support`,
+  const intro =
+    plan.introPriceMonthlyCents != null && plan.introDurationMonths != null
+      ? formatPrice(plan.introPriceMonthlyCents)
+      : null
+  const deal = trial
+    ? intro
+      ? `Free for ${TRIAL_DAYS} days, then ${intro} the first month`
+      : `Free for ${TRIAL_DAYS} days`
+    : intro
+      ? `${intro} the first month`
+      : null
+  const mcpApi = planAllowsType(plan, 'mcp') || planAllowsType(plan, 'webhook')
+  const gives: { text: string; has: boolean }[] = [
+    { text: `${plan.maxProjects} ${plan.maxProjects === 1 ? 'project' : 'projects'}`, has: true },
+    { text: planViews(plan), has: true },
+    {
+      text: `${plan.maxConnectionsPerType} ${plan.maxConnectionsPerType === 1 ? 'connection' : 'connections'} per tool`,
+      has: true,
+    },
+    { text: planIntegrations(plan), has: true },
+    { text: planMcpApi(plan), has: mcpApi },
+    ...(plan.support ? [{ text: `${plan.support} support`, has: true }] : []),
   ]
-    .filter(Boolean)
-    .join(' · ')
-  const title = current
-    ? `${plan.name} · your plan`
-    : trial
-      ? `${plan.name} · ${TRIAL_DAYS}-day free trial`
-      : plan.name
 
   return (
-    <PanelRow on={on} onClick={onPick} className="items-start">
-      <span
-        className={cn(
-          'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out',
-          on ? 'bg-primary text-white' : 'bg-white/10',
-        )}
-      >
-        {on && <Check size={11} weight="bold" aria-hidden />}
+    <PanelRow on={on} onClick={onPick} className="flex-col items-stretch gap-4 p-5">
+      <span className="flex items-center gap-2.5">
+        <span
+          className={cn(
+            'flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out',
+            on ? 'bg-primary text-white' : 'bg-white/10',
+          )}
+        >
+          {on && <Check size={11} weight="bold" aria-hidden />}
+        </span>
+        <span className="text-base font-semibold text-white">{plan.name}</span>
+        {current ? (
+          <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white">
+            Your plan
+          </span>
+        ) : trial ? (
+          <span className="ml-auto rounded-full bg-primary/20 px-2 py-0.5 text-[11px] font-medium text-[#FF8A75]">
+            {TRIAL_DAYS}-day free trial
+          </span>
+        ) : null}
       </span>
-      <PanelRowText title={title} note={price ? `${price} ${gives}` : gives} />
-      <span className="shrink-0 text-sm font-medium text-white tabular-nums">
-        {formatPrice(plan.priceMonthlyCents)}
-        <span className="text-[13px] font-normal text-white/60"> / month</span>
+
+      <span className="block">
+        <span className="block tabular-nums">
+          <span className="text-3xl font-semibold tracking-tight text-white">{formatPrice(plan.priceMonthlyCents)}</span>
+          <span className="text-sm text-white/60"> / month</span>
+        </span>
+        {deal && <span className="mt-1 block text-[13px] text-white/60">{deal}</span>}
       </span>
+
+      <ul className="space-y-2 border-t border-white/10 pt-4">
+        {gives.map(g => (
+          <li key={g.text} className={cn('flex items-start gap-2 text-[13px]', g.has ? 'text-white/85' : 'text-white/45')}>
+            {g.has ? (
+              <Check size={14} weight="bold" className="mt-0.5 shrink-0 text-primary" aria-hidden />
+            ) : (
+              <Minus size={14} weight="bold" className="mt-0.5 shrink-0 text-white/40" aria-hidden />
+            )}
+            {g.text}
+          </li>
+        ))}
+      </ul>
     </PanelRow>
   )
 }

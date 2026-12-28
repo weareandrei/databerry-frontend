@@ -33,6 +33,8 @@ const FEATURE_TYPES: ReadonlySet<string> = new Set(['mcp', 'webhook'])
 /** "All integrations", or the ones the plan allows, each named once (MCP / API aside). */
 export function planIntegrations(plan: Plan): string {
   if (plan.allowedConnectionTypes == null) return 'All integrations'
+  const allowed = new Set<string>(plan.allowedConnectionTypes)
+  if (Object.keys(CONNECTION_LABELS).every(t => allowed.has(t))) return 'All integrations'
   const labels = new Set(
     plan.allowedConnectionTypes
       .filter(t => !FEATURE_TYPES.has(t))

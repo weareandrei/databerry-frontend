@@ -122,6 +122,7 @@ function CurrentPlan({ sub }: { sub: MySubscription }) {
   const { plansById } = usePlans()
   const { cancel, resume } = useSubscriptionMutations()
   const [confirming, setConfirming] = useState(false)
+  const [openingPortal, setOpeningPortal] = useState(false)
 
   const plan = plansById[sub.planId as keyof typeof plansById]
   const name = sub.planName ?? plan?.name ?? 'Your plan'
@@ -140,6 +141,18 @@ function CurrentPlan({ sub }: { sub: MySubscription }) {
         ? formatPlanPrice(sub.priceCents, sub.currency, null)
         : null
   const afterIntro = plan?.introPriceMonthlyCents != null && price ? `, then ${price}` : ''
+
+  if (sub.granted) {
+    return (
+      <Panel>
+        <p className="text-sm font-medium text-foreground">{name}</p>
+        <p className="mt-1 text-sm font-medium text-foreground">Given to your account</p>
+        <p className="mt-1 text-[13px] leading-snug text-muted-foreground text-pretty">
+          There’s nothing to pay or cancel. Email {CONTACT_EMAIL} if that’s not what you expected.
+        </p>
+      </Panel>
+    )
+  }
 
   let status: string
   let detail: string | null = null
@@ -173,7 +186,6 @@ function CurrentPlan({ sub }: { sub: MySubscription }) {
     }
   }
 
-  const [openingPortal, setOpeningPortal] = useState(false)
   const openPortal = async () => {
     setOpeningPortal(true)
     try {
