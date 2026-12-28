@@ -33,6 +33,10 @@ import { useCallback } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { invalidateAccount, useAccountQuery } from '@/lib/queries/account'
 import { asPlanId, type PlanId } from '@/constants/plans'
+import type { DataAccess } from '@/lib/api'
+
+/** Unknown (loading, errored, or a backend that predates the field) reads as active. */
+const ACTIVE: DataAccess = { active: true, pausedReason: null, pausedSince: null }
 
 interface UseAccountResult {
   /**
@@ -45,8 +49,8 @@ interface UseAccountResult {
   planId: PlanId
   /**
    * What the user actually pays for — 'free' until they subscribe.
-   * Only trial plumbing (`TrialKickoff`, `SubscriptionGate`) should
-   * care; feature gating wants `planId`.
+   * The plan picker uses it to mark "your plan"; feature gating wants
+   * `planId`.
    */
   rawPlanId: PlanId
   /**
@@ -59,15 +63,17 @@ interface UseAccountResult {
    * long-time user into the welcome wizard.
    */
   onboardingComplete: boolean | null
-  /**
-   * Trial window. Both `null` until the user's first post-onboarding
-   * dashboard open (`TrialKickoff` stamps them via `startTrial`).
-   * While the fetch is in flight / errored they're also `null` —
-   * consumers must treat `null` as "unknown", which both trial
-   * consumers already do by also requiring `loading === false`.
-   */
+  /** The Starter trial window, when there was one. `null` also while unknown. */
   trialStartedAt: string | null
   trialEndsAt: string | null
+  /**
+   * Whether Databerry pulls new data for this account. Unknown (loading,
+   * errored, or a backend that predates the field) reads as active, so
+   * the paused UI only ever shows on a definite answer.
+   */
+  dataAccess: DataAccess
+  /** Can still start the 7-day Starter trial. Unknown reads as false. */
+  trialEligible: boolean
   loading: boolean
   /** Hard-refresh — used after an upgrade flow completes. */
   refresh: () => void
@@ -108,6 +114,8 @@ export function useAccount(): UseAccountResult {
       onboardingComplete: null,
       trialStartedAt: null,
       trialEndsAt: null,
+      dataAccess: ACTIVE,
+      trialEligible: false,
       // Signed out → not loading, so public pages don't sit in a
       // perpetual loading state.
       loading: !!userId && query.isPending,
@@ -126,6 +134,14 @@ export function useAccount(): UseAccountResult {
     onboardingComplete: account.onboardingComplete === true,
     trialStartedAt: account.trialStartedAt ?? null,
     trialEndsAt: account.trialEndsAt ?? null,
+    dataAccess: account.dataAccess
+      ? {
+          active: account.dataAccess.active !== false,
+          pausedReason: account.dataAccess.pausedReason ?? null,
+          pausedSince: account.dataAccess.pausedSince ?? null,
+        }
+      : ACTIVE,
+    trialEligible: account.trialEligible === true,
     loading: false,
     refresh,
   }

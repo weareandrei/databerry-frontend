@@ -174,17 +174,19 @@ export const EVENT = {
   ONBOARDING_FINISHED: 'onboarding_finished',
   // ── Trial lifecycle ───────────────────────────────────────────────
   /**
-   * The 7-day free trial clock started — fired by `<TrialKickoff>`
-   * right when the popup + confetti show, i.e. the user's FIRST
-   * post-onboarding dashboard open (deliberately not at signup).
+   * The 7-day Starter trial started — fired by `<BillingReturnHandler>`
+   * when the user comes back from Stripe Checkout with a trial running
+   * (card taken, charged on day 8). Parameters: { planId, trialEndsAt }.
    */
   TRIAL_STARTED: 'trial_started',
   /**
-   * The full-screen "trial ended" blocker rendered. Fires once per
-   * mount — roughly once per dashboard visit while expired — so the
-   * count approximates how often lapsed users keep coming back.
+   * The hub's "your data isn't updating" notice rendered. Once per page
+   * load. Parameters: { reason }.
    */
-  TRIAL_ENDED_GATE_SHOWN: 'trial_ended_gate_shown',
+  DATA_PAUSED_NOTICE_SHOWN: 'data_paused_notice_shown',
+  /** Settings → Subscription: cancelled (at period end) or resumed. Parameters: { status }. */
+  SUBSCRIPTION_CANCELLED: 'subscription_cancelled',
+  SUBSCRIPTION_RESUMED: 'subscription_resumed',
   // ── Landing CTAs ──────────────────────────────────────────────────
   LANDING_TIER_CTA_CLICKED: 'landing_tier_cta_clicked',
   LANDING_CONTACT_FORM_SUBMITTED: 'landing_contact_form_submitted',

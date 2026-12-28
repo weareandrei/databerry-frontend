@@ -17,7 +17,8 @@
  * Intl returns, including obscure zones like Pacific/Chatham).
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useScrollToAnchor } from './useScrollToAnchor'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { detectBrowserTimeZone, useUserSettings } from '@/contexts/UserSettingsContext'
@@ -192,23 +193,7 @@ export function TimezonePicker() {
   )
 }
 
-/**
- * One-shot effect: when the page mounts with `#timezone` in the URL, scroll
- * the matching section into view. Used by the sidebar's "Change timezone"
- * deep-link.
- */
+/** Scrolls to the Timezone section when the URL ends in `#timezone` (the sidebar's "Change timezone" link). */
 export function useScrollToTimezoneAnchor() {
-  const sectionRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    if (window.location.hash !== '#timezone') return
-    // Use rAF so the layout has settled by the time we scroll. `block: 'start'`
-    // sits the section right at the top of the viewport.
-    requestAnimationFrame(() => {
-      sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    })
-  }, [])
-
-  return sectionRef
+  return useScrollToAnchor('timezone')
 }

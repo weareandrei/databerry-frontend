@@ -31,7 +31,8 @@ interface SubscriptionRow {
   intro_duration_months: number | null
   features: unknown
   max_projects: number
-  max_views_per_project: number
+  /** NULL = unlimited custom views per project (Pro). */
+  max_views_per_project: number | null
   max_connections_per_type: number
   allowed_connection_types: unknown
   display_order: number
@@ -69,7 +70,7 @@ function rowToPlan(row: SubscriptionRow): Plan {
       ? row.features.filter((s): s is string => typeof s === 'string')
       : [],
     maxProjects: row.max_projects,
-    maxViewsPerProject: row.max_views_per_project,
+    maxViewsPerProject: row.max_views_per_project ?? null,
     maxConnectionsPerType: row.max_connections_per_type,
     allowedConnectionTypes: Array.isArray(row.allowed_connection_types)
       ? (row.allowed_connection_types.filter(

@@ -86,7 +86,8 @@ export interface Plan {
   introDurationMonths: number | null
   features: string[]
   maxProjects: number
-  maxViewsPerProject: number
+  /** Custom views per project; `null` = unlimited (Pro). */
+  maxViewsPerProject: number | null
   maxConnectionsPerType: number
   allowedConnectionTypes: ConnectionType[] | null
   displayOrder: number
@@ -153,12 +154,16 @@ export function asPlanId(value: string | null | undefined): PlanId {
 }
 
 /**
- * Format a cents value as `$X` (no decimals when round, `$X.YY`
- * otherwise). Used in the picker card price line + anywhere else
- * we display plan prices. Centralised so a future currency switch
- * (or locale-aware formatting) lands in one place.
+ * Format a cents value as a plan price in euros: `€9` (no decimals when
+ * round), `€4.50` otherwise. Used by the picker, the landing pricing and
+ * anywhere else we show our own plan prices (never users' revenue, which
+ * carries its own currency). Centralised so a currency change lands here.
  */
 export function formatPrice(cents: number): string {
-  const dollars = cents / 100
-  return Number.isInteger(dollars) ? `$${dollars}` : `$${dollars.toFixed(2)}`
+  const euros = cents / 100
+  return Number.isInteger(euros) ? `€${euros}` : `€${euros.toFixed(2)}`
 }
+
+/** The plan with the free trial, and how long it is. Only Starter, once per account. */
+export const TRIAL_PLAN_ID: PlanId = 'starter'
+export const TRIAL_DAYS = 7

@@ -1,6 +1,7 @@
 /** Shared request pipeline: auth header, session refresh, typed API errors and `apiFetch`. */
 import { createClient } from '@/lib/supabase/client'
 import { reportServerReachable, reportServerUnreachable } from '@/lib/serverHealth'
+import type { DataPausedReason } from './account'
 
 const BASE = process.env.NEXT_PUBLIC_API_URL
 
@@ -138,6 +139,33 @@ export class ApiError extends Error {
     this.status = status
   }
 }
+
+/**
+ * Thrown when a provider-data request is refused because the account has
+ * no active subscription or running trial (HTTP 402, body
+ * `{ error: 'DATA_PAUSED', reason, message }`). Not a failure: Databerry
+ * simply isn't pulling new data for this account. The UI shows a calm
+ * "Paused" state (see `useDataAccess`) and the query client never
+ * retries it.
+ */
+export class DataPausedError extends ApiError {
+  readonly reason: DataPausedReason | null
+  constructor(reason: DataPausedReason | null, message?: string) {
+    super(402, message ?? 'Data is paused')
+    this.name = 'DataPausedError'
+    this.reason = reason
+  }
+}
+
+function isDataPausedBody(body: unknown): body is { reason?: unknown; message?: unknown } {
+  return !!body && typeof body === 'object' && (body as { error?: unknown }).error === 'DATA_PAUSED'
+}
+
+const PAUSED_REASONS: ReadonlySet<string> = new Set([
+  'never_subscribed',
+  'trial_ended',
+  'subscription_ended',
+])
 
 /**
  * Signal handed to the next `apiFetch` call made synchronously inside
@@ -297,6 +325,15 @@ export async function apiRequest(path: string, options: RequestInit = {}): Promi
     // for this view without nuking + recreating it.
     if (res.status === 410 && isConnectionMissingBody(body)) {
       throw new ConnectionMissingError(body.integration, body.connectionId, body.detail)
+    }
+    // The account has no subscription or running trial, so provider data
+    // is paused. Typed so the UI can show "Paused" rather than an error.
+    if (res.status === 402 && isDataPausedBody(body)) {
+      const reason =
+        typeof body.reason === 'string' && PAUSED_REASONS.has(body.reason)
+          ? (body.reason as DataPausedReason)
+          : null
+      throw new DataPausedError(reason, typeof body.message === 'string' ? body.message : undefined)
     }
     const { message, error } = body as { message?: string; error?: string }
     throw new ApiError(res.status, message ?? error ?? `API error ${res.status}`)

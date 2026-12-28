@@ -2,18 +2,23 @@
 
 /**
  * Renders nothing — handles the side-effects of returning from
- * Stripe Checkout. Mounted at the root of the hub shell so it sees
+ * Polar checkout. Mounted at the root of the hub shell so it sees
  * every navigation back into `/hub`.
  *
  * Two query params it reacts to:
  *
- *   `?upgraded=<planId>&session_id=…`  (success)
+ *   `?upgraded=<planId>&checkout_id=…`  (success)
  *     - Shows a "Welcome to <Plan>!" toast.
  *     - Polls `broadcastAccountRefresh()` on a backoff so the
- *       sidebar's plan label updates as soon as the Stripe webhook
- *       lands in our DB. Stripe's `customer.subscription.created`
- *       webhook usually arrives within 1–2 s of the success
- *       redirect; the poll covers up to ~10 s of webhook lag.
+ *       sidebar's plan label (and the paused notice) update as soon as
+ *       the Polar webhook lands in our DB. Polar’s
+ *       `customer.subscription.created` webhook usually arrives within
+ *       1–2 s of the success redirect; the poll covers up to ~10 s of
+ *       webhook lag.
+ *     - Each tick also reads `/billing/subscription`. When it shows a
+ *       running trial (Starter's 7 days, card taken, charged on day 8),
+ *       the toast turns into "Your 7-day free trial started" with its
+ *       end date. Otherwise the generic welcome stays.
  *
  *   `?upgrade_cancelled=1`  (cancelled)
  *     - Shows a neutral "Upgrade cancelled" toast. No state mutation
@@ -23,8 +28,8 @@
  * so a subsequent page reload doesn't re-toast.
  *
  * Why poll instead of a single refetch: the success URL is hit by
- * the browser as soon as Stripe finishes Checkout, which can be
- * BEFORE Stripe sends the webhook to our backend. A single
+ * the browser as soon as Polar finishes checkout, which can be
+ * BEFORE Polar sends the webhook to our backend. A single
  * refetch right after the redirect might read the still-free
  * plan_id and lie to the user. Polling shrinks that race window
  * to "as fast as the webhook actually lands".
@@ -33,8 +38,12 @@
 import { Suspense, useEffect, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
+import { formatShortDate } from '@/app/hub/(components)/billing/billingCopy'
 import { broadcastAccountRefresh } from '@/hooks/useAccount'
 import { useAccount } from '@/hooks/useAccount'
+import { ALGORITHM } from '@/lib/api'
+import { EVENT, trackEvent } from '@/lib/posthog'
+import { invalidateSubscription } from '@/lib/queries/subscription'
 
 // Polling cadence — each tick fires a refetch. 7 ticks over ~10s.
 // More frequent at first (webhook usually lands fast) then sparser.
@@ -82,7 +91,7 @@ function BillingReturnHandlerInner() {
     router.replace(pathname)
 
     if (cancelled) {
-      toast.info('Upgrade cancelled — your plan is unchanged.')
+      toast.info('Checkout cancelled. Nothing changed and you weren’t charged.')
       return
     }
 
@@ -94,10 +103,36 @@ function BillingReturnHandlerInner() {
     // plan id; case-fix it for display.
     const displayName =
       upgradedTo.charAt(0).toUpperCase() + upgradedTo.slice(1)
-    toast.success(`Welcome to ${displayName}! Updating your plan…`)
+    const toastId = toast.success(`Welcome to ${displayName}! Updating your plan…`)
 
     const timers: ReturnType<typeof setTimeout>[] = []
     let cancelledPoll = false
+    // Stop reading the subscription once it has answered for this checkout.
+    let subscriptionSeen = false
+
+    const checkSubscription = async () => {
+      try {
+        const sub = await ALGORITHM.getSubscription()
+        if (cancelledPoll || subscriptionSeen) return
+        if (sub.status === 'trialing') {
+          subscriptionSeen = true
+          const ends = formatShortDate(sub.trialEndsAt)
+          toast.success(
+            ends ? `Your 7-day free trial started. It ends ${ends}.` : 'Your 7-day free trial started.',
+            {
+              id: toastId,
+              description: 'You won’t be charged until it ends. Cancel any time in Settings.',
+            },
+          )
+          trackEvent(EVENT.TRIAL_STARTED, { planId: upgradedTo, trialEndsAt: sub.trialEndsAt })
+        } else if (sub.status === 'active') {
+          subscriptionSeen = true
+          toast.success(`Welcome to ${sub.planName ?? displayName}!`, { id: toastId })
+        }
+      } catch {
+        // Keep the generic toast; the next tick tries again.
+      }
+    }
 
     const scheduleTick = (idx: number) => {
       if (cancelledPoll || idx >= POLL_DELAYS_MS.length) return
@@ -105,6 +140,8 @@ function BillingReturnHandlerInner() {
       timers.push(
         setTimeout(() => {
           broadcastAccountRefresh()
+          void invalidateSubscription()
+          if (!subscriptionSeen) void checkSubscription()
           scheduleTick(idx + 1)
         }, delay),
       )

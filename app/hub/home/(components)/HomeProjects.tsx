@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux'
 import { useOverviewChart } from '@/app/hub/(components)/widgets/data/useOverviewChart'
 import { changeOf } from '@/app/hub/(components)/widgets/overview/keyChange'
 import { SecondaryUnavailableHint } from '@/app/hub/(components)/widgets/overview/OverviewChartStates'
+import { useAccount } from '@/hooks/useAccount'
 import { useHubPanel } from '@/hooks/useHubPanel'
 import { useProjectConnections } from '@/hooks/useProjectConnections'
 import { useOverviewNumbers } from '@/lib/queries/overview'
@@ -42,6 +43,7 @@ function HomeProject({ project }: { project: Project }) {
   )
   const range = { dateFrom: globalDateFrom, dateTo: globalDateTo }
   const panel = useHubPanel()
+  const { dataAccess } = useAccount()
   const { find, loading: connectionsLoading } = useProjectConnections(project.id)
   const { metrics, setMetrics } = useHomeChartMetrics(project.id)
 
@@ -105,6 +107,8 @@ function HomeProject({ project }: { project: Project }) {
       return <Notice text="Set up conversions in the ⋮ menu of the graph on the project’s page." />
     }
     if (!chart || chart.primaryUnavailable) {
+      // Paused data (no subscription or trial) isn't a failure to retry.
+      if (!dataAccess.active) return <Notice text="Data paused. New numbers will load once you subscribe." />
       return <Notice text="Couldn’t load this graph." action="Try again" onClick={refresh} />
     }
     return undefined

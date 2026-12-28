@@ -46,10 +46,10 @@ const SITE_JSONLD = [
     },
     offers: {
       '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'USD',
+      price: '9',
+      priceCurrency: 'EUR',
       availability: 'https://schema.org/InStock',
-      description: '30-day free trial, no credit card required at signup.',
+      description: '7-day free trial on every plan, then €5 for the first month. Card required, cancel any time before day 8.',
     },
     image: `${SITE_ORIGIN}/x_preview.png`,
     screenshot: `${SITE_ORIGIN}/x_preview.png`,

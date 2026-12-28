@@ -87,7 +87,7 @@ const FAQS: FAQEntry[] = [
   {
     q: 'Is it free to try?',
     aText:
-      'Yes — free for the first 30 days, no credit card required. Connect everything, build your dashboard, and decide if it’s worth keeping.',
+      'Yes. Every plan comes with a 7-day free trial. You add a card to start, and pay nothing if you cancel before day 8. Connect everything, build your dashboard, and decide if it’s worth keeping.',
   },
   {
     q: 'Can I use it for multiple projects I track separately?',

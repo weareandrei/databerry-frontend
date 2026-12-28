@@ -7,8 +7,6 @@ import { CreateProjectModal } from '@/app/hub/(components)/modals/CreateProjectM
 import { CreateFolderModal } from '@/app/hub/(components)/modals/CreateFolderModal'
 import { FeedbackWidget } from '@/app/hub/(components)/feedback/FeedbackWidget'
 import { OnboardingGate } from '@/app/hub/(components)/gates/OnboardingGate'
-import { TrialKickoff } from '@/app/hub/(components)/gates/TrialKickoff'
-import { SubscriptionGate } from '@/app/hub/(components)/gates/SubscriptionGate'
 import { ServerStatusGate } from '@/app/hub/(components)/gates/ServerStatusGate'
 import { OAuthReturnHandler } from '@/app/hub/(components)/gates/OAuthReturnHandler'
 
@@ -35,8 +33,6 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
             <BillingReturnHandler />
             <FeedbackWidget />
             <OnboardingGate />
-            <TrialKickoff />
-            <SubscriptionGate />
             <ServerStatusGate />
           </UserSettingsProvider>
         </DashboardProvider>

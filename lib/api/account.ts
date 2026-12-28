@@ -1,5 +1,26 @@
-/** `/accounts/me*` — the signed-in user's account row, onboarding and trial. */
+/** `/accounts/me*` — the signed-in user's account row, onboarding and data access. */
 import { apiFetch } from './client'
+
+/**
+ * Why Databerry stopped pulling new data from the user's tools:
+ *   - `never_subscribed`  — no subscription and no trial yet
+ *   - `trial_ended`       — the Starter trial ran out without a subscription
+ *   - `subscription_ended` — a paid subscription was cancelled or lapsed
+ */
+export type DataPausedReason = 'never_subscribed' | 'trial_ended' | 'subscription_ended'
+
+/**
+ * Whether Databerry is pulling new data from Stripe, PostHog, GA and the
+ * rest for this account. Without an active subscription or a running
+ * trial it isn't: the dashboard stays open, but provider-data requests
+ * answer 402 `DATA_PAUSED`.
+ */
+export interface DataAccess {
+  active: boolean
+  pausedReason: DataPausedReason | null
+  /** When the data stopped updating (trial / subscription end). */
+  pausedSince: string | null
+}
 
 /**
  * The `/accounts/me*` response shape (backend `AccountsService.toCamel`).
@@ -19,13 +40,20 @@ export interface MyAccount {
   effectivePlanId: string
   /** False until the user finishes (or skips) /onboarding. */
   onboardingComplete: boolean
-  /**
-   * NULL until the first post-onboarding dashboard open — that's the
-   * `<TrialKickoff>` cue to call `startTrial` + celebrate. Both set
-   * together, never reset.
-   */
+  /** The Starter trial window, when there was one. */
   trialStartedAt: string | null
   trialEndsAt: string | null
+  /**
+   * Optional until the backend ships it: a missing value means "active"
+   * (never show the paused UI on an unknown). Read it via `useAccount`,
+   * which applies that default.
+   */
+  dataAccess?: DataAccess
+  /**
+   * Whether this account can still start the 7-day Starter trial (once
+   * per account). Missing = false.
+   */
+  trialEligible?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -57,14 +85,6 @@ export const accountApi = {
    */
   completeOnboarding: () =>
     apiFetch<MyAccount>('/accounts/me/onboarding-complete', { method: 'POST' }),
-
-  /**
-   * Start the 7-day free trial (now / now + 7 days). Idempotent and
-   * race-safe server-side; paid plans are exempt (no-op). Returns the
-   * account row either way — callers decide whether to celebrate
-   * based on their own prior read, not the response.
-   */
-  startTrial: () => apiFetch<MyAccount>('/accounts/me/start-trial', { method: 'POST' }),
 
   getFirstSteps: () => apiFetch<FirstStepsResponse>('/accounts/first-steps'),
 }

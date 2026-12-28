@@ -12,9 +12,11 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { InlineErrorBanner } from '@/app/hub/(components)/modals/(components)/InlineErrorBanner'
 import { useDashboard } from '@/contexts/DashboardContext'
+import { usePlanLimits } from '@/hooks/usePlanLimits'
+import { openTierPicker } from '@/hooks/useTierPicker'
 import { ALGORITHM } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { CardChoice, PANEL_SCROLL, PanelButton, PanelCard, PanelFooter } from '../PanelParts'
+import { CardChoice, PANEL_SCROLL, PanelButton, PanelCard, PanelFooter, PanelNote } from '../PanelParts'
 import { ProjectPicker } from '../connect/ProjectPicker'
 import { useUnsaved } from '../useUnsaved'
 import { FORM_FIELD, FormField } from '../view/formParts'
@@ -36,7 +38,31 @@ const isHttpUrl = (value: string) => {
   }
 }
 
-export function AddMcpStep({
+export function AddMcpStep(props: {
+  onAdded: () => void
+  onUnsavedChange: (unsaved: boolean) => void
+}) {
+  // MCP is a Pro feature: on a plan without it, say which plan has it.
+  const { typeAccess } = usePlanLimits()
+  const { allowed, upgradeTo } = typeAccess('mcp')
+  if (!allowed) {
+    return (
+      <>
+        <div className={cn(PANEL_SCROLL, 'pt-2')}>
+          <PanelNote>
+            MCP needs the {upgradeTo?.name ?? 'Pro'} plan. Upgrade to connect MCP servers and use the API.
+          </PanelNote>
+        </div>
+        <PanelFooter>
+          <PanelButton onClick={() => openTierPicker('add_mcp')}>See plans</PanelButton>
+        </PanelFooter>
+      </>
+    )
+  }
+  return <AddMcpForm {...props} />
+}
+
+function AddMcpForm({
   onAdded,
   onUnsavedChange,
 }: {

@@ -109,8 +109,7 @@ export function OnboardingGate() {
     <AnimatePresence>
       {blocked && (
         // Above the sidebar + modals (z-50) so no dashboard chrome peeks
-        // through; below the (currently disabled) SubscriptionGate's
-        // z-[100] tier. Same lockup and fade-out as the landing page's
+        // through. Same lockup and fade-out as the landing page's
         // loading screen; the cream background matches the dashboard so
         // the hand-off is seamless.
         <motion.div

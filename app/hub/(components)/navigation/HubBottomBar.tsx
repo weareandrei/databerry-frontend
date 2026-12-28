@@ -25,7 +25,6 @@ import { useGlobalDates } from '@/hooks/useGlobalDates'
 import { useHubPanel } from '@/hooks/useHubPanel'
 import { projectPagePath, useHubRoute, type HubPage } from '@/hooks/useHubRoute'
 import { usePlanLimits } from '@/hooks/usePlanLimits'
-import { openTierPicker } from '@/hooks/useTierPicker'
 import { broadcastNewChat } from '@/lib/newChatBus'
 import { broadcastViewRefresh } from '@/lib/viewRefreshBus'
 import type { Project } from '@/types/project'
@@ -98,7 +97,11 @@ export function HubBottomBar({ project }: { project: Project | null }) {
             // Always here: the left menu that also has them only shows on wide screens.
             { label: 'Connections', icon: CardsThree, run: openConnections },
             { label: 'Settings', icon: Gear, run: () => router.push('/hub/settings') },
-            { label: 'Subscription', icon: CreditCard, run: () => openTierPicker('bottom_bar') },
+            {
+              label: 'Subscription',
+              icon: CreditCard,
+              run: () => router.push('/hub/settings#subscription'),
+            },
             { label: 'Suggest a feature', icon: Lightbulb, run: () => setDialog('suggest') },
             { label: 'Sign out', icon: SignOut, run: () => void signOut() },
           ],

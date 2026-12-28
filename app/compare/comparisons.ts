@@ -60,7 +60,7 @@ const STARTER_STATS: ComparisonStat[] = [
   { value: '0', label: 'SDKs or tracking code to install' },
   { value: '~10 min', label: 'From sign-up to a live dashboard' },
   { value: '8+', label: 'Tools in one view' },
-  { value: '$0', label: 'To start — 30-day free trial' },
+  { value: '7 days', label: 'Free on Starter, cancel any time' },
 ]
 
 export const AMPLITUDE: Comparison = {

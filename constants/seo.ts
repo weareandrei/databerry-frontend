@@ -36,6 +36,6 @@ export const SOFTWARE_APP_FEATURES = [
   'Read-only by design — minimum OAuth scopes; never writes back to your accounts.',
   'Application-layer AES-256-GCM encryption on every stored credential, with per-user derived keys.',
   'No SDK, no tracking snippets, no code changes — reads from accounts you already have.',
-  '30-day free trial, no credit card required at signup.',
+  '7-day free trial on every plan. Card required, cancel any time before day 8.',
   'Optional AI agent that answers business questions in plain English using your connected data and any MCP server you connect.',
 ] as const

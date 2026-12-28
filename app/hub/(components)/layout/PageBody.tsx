@@ -1,5 +1,7 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
+import { DataPausedNotice } from '@/app/hub/(components)/billing/DataPausedNotice'
 import { ProjectScrollBody } from '@/app/hub/project/(components)/ProjectScrollBody'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +29,11 @@ export function PageSheet({
  * Scrolling page under the floating islands. The left margin and the
  * bottom space are what the resting islands cover, so nothing ends up
  * stuck behind them; the right margin matches the left.
+ *
+ * Every hub page shows `DataPausedNotice` first when the account's data
+ * is paused: inside the page's sheet, or in a sheet of its own on a
+ * `split` page. The landing's demo reuses this frame, so only `/hub`
+ * routes get it.
  */
 export function PageBody({
   title,
@@ -47,6 +54,7 @@ export function PageBody({
   children: React.ReactNode
   onCreateView?: () => void
 }) {
+  const inHub = usePathname()?.startsWith('/hub') ?? false
   return (
     <ProjectScrollBody
       onCreateView={onCreateView}
@@ -58,13 +66,26 @@ export function PageBody({
       <h1 className="sr-only">{title}</h1>
       {top && <div className="mx-auto w-full max-w-[1200px] shrink-0">{top}</div>}
       {split ? (
-        children
+        <>
+          {inHub && <PausedSheet />}
+          {children}
+        </>
       ) : (
         <PageSheet className="flex grow flex-col gap-6 pb-24 md:pb-24 lg:pb-28">
+          {inHub && <DataPausedNotice />}
           {action}
           {children}
         </PageSheet>
       )}
     </ProjectScrollBody>
+  )
+}
+
+/** The paused notice in a sheet of its own, for `split` pages. Nothing when data is flowing. */
+function PausedSheet() {
+  return (
+    <div className={cn(PAGE_SHEET, 'shrink-0 p-2 empty:hidden md:p-3')}>
+      <DataPausedNotice />
+    </div>
   )
 }

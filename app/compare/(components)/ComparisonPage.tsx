@@ -221,7 +221,7 @@ export const ComparisonPage = ({ data }: { data: Comparison }) => {
                     See your whole business on one screen
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Connect your stack in minutes. 30-day free trial, no card required.
+                    Connect your stack in minutes. 7-day free trial, cancel any time.
                   </p>
                 </div>
                 <Link

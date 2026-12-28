@@ -43,8 +43,8 @@ export default function Pricing() {
 
         <RevealOnScroll delay={0.1} y={16}>
           <p className="mt-5 text-base md:text-lg text-muted-foreground leading-relaxed">
-            Start free with the core integrations. Upgrade for every
-            integration and more headroom on views + connections.
+            Try any plan free for 7 days, then €5 for the first month. Go Pro
+            for MCP, the API, more projects and unlimited custom views.
           </p>
         </RevealOnScroll>
       </div>

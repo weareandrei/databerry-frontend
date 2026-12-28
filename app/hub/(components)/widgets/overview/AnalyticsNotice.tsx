@@ -18,12 +18,15 @@
 import { useRouter } from 'next/navigation'
 import {
   ArrowsClockwise,
+  Pause,
   Plugs,
   UsersThree,
   Warning,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
+import { pausedLine } from '@/app/hub/(components)/billing/billingCopy'
 import { useDashboardOptional } from '@/contexts/DashboardContext'
+import { useAccount } from '@/hooks/useAccount'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,7 +36,12 @@ import {
 } from './OverviewProviderIssue'
 
 export interface AnalyticsNoticeContent {
-  tone: 'setup' | 'problem'
+  /**
+   * `paused`: the account's data is paused (no subscription or trial).
+   * Callers don't pick it — a `problem` notice turns into it on its own
+   * while data is paused, since that's why the request failed.
+   */
+  tone: 'setup' | 'problem' | 'paused'
   /** Overrides the tone's default icon. */
   icon?: PhosphorIcon
   title: string
@@ -155,7 +163,15 @@ export function AnalyticsNotice({
   compact?: boolean
   className?: string
 }) {
-  const Icon = content.icon ?? (content.tone === 'problem' ? Warning : Plugs)
+  const { dataAccess } = useAccount()
+  // A failed load while data is paused is the pause (402), not a fault:
+  // say so calmly. The page's paused notice carries the way to fix it.
+  if (content.tone === 'problem' && !dataAccess.active) {
+    content = { tone: 'paused', title: 'Data paused', detail: pausedLine(dataAccess), action: null }
+  }
+  const Icon =
+    content.icon ??
+    (content.tone === 'problem' ? Warning : content.tone === 'paused' ? Pause : Plugs)
 
   if (variant === 'caption') {
     return (

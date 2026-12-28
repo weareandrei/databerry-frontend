@@ -22,13 +22,15 @@ import { viewsApi } from './views'
 export {
   ApiError,
   ConnectionMissingError,
+  DataPausedError,
   IntegrationReauthError,
   apiRequest,
   withSignal,
 } from './client'
 export type { IntegrationReauthProvider } from './client'
 export type { OAuthStartOptions } from './oauthStart'
-export type { MyAccount, FirstStepsResponse } from './account'
+export type { MyAccount, FirstStepsResponse, DataAccess, DataPausedReason } from './account'
+export type { MySubscription, SubscriptionStatus } from './billing'
 export type { Decision, DecisionAnalysis, DecisionInput, DecisionWindowNumbers } from './decisions'
 export type { WebhookEvent, WebhookEventsResponse, WebhookKey } from './connections'
 export type { CalendlyMeeting } from './calendly'

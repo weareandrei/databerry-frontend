@@ -9,21 +9,32 @@
  *   - One card per pickable plan (Starter + Pro today), stacked on
  *     phones, side by side from `md`. Free and Enterprise are left out
  *     (see `pickablePlans`).
- *   - Each card: name (+ "Popular" on Pro), tagline, price, a "Start
- *     7-day free trial" CTA to `/signup`, then what the plan includes.
+ *   - Each card: name (+ "Popular" on Pro), tagline, price and what you
+ *     pay when, a CTA to `/signup` ("Start 7-day free trial", with the
+ *     card note under it),
+ *     then what the plan includes (projects, custom views, MCP + API…).
  *   - Beneath the cards: a small "Need a custom solution? Contact us"
  *     line that scrolls to the landing's contact form.
  */
 
 // import { useState } from 'react' — needed again with the slider
 import Link from 'next/link'
-import { CheckCircle } from '@phosphor-icons/react'
+import { CheckCircle, MinusCircle } from '@phosphor-icons/react'
 import { SkeletonBlock } from '@/app/hub/(components)/widgets/(components)/WidgetSkeleton'
-import { formatPrice, type Plan } from '@/constants/plans'
+import { formatPrice, TRIAL_DAYS, type Plan } from '@/constants/plans'
 import { usePlans } from '@/hooks/usePlans'
 import { EVENT, trackEvent } from '@/lib/posthog'
 import { CtaButton } from '@/components/ui/CtaButton'
-import { CONTACT_EMAIL, pickablePlans, planIntegrations } from './planDisplay'
+import {
+  CONTACT_EMAIL,
+  pickablePlans,
+  planAllowsType,
+  planHasTrial,
+  planIntegrations,
+  planMcpApi,
+  planPriceLine,
+  TRIAL_CARD_NOTE,
+} from './planDisplay'
 import { RollingNumber } from './(components)/RollingNumber'
 // The event-volume slider is hidden for now (see below).
 // import { EventVolumeSlider } from './(components)/EventVolumeSlider'
@@ -183,7 +194,7 @@ function PlanCard({
   // layered look (grey tray, white inner card) is still legible
   // without leaning on colour.
   const highlight = plan.id === 'pro'
-  // Plans with intro pricing get a small tilted "First month $X"
+  // Plans with intro pricing get a small tilted "First month €X"
   // badge anchored to the top-right corner — calls attention to
   // the discount without taking up real estate inside the white
   // card. The intro AMOUNT still flows from the existing
@@ -210,7 +221,7 @@ function PlanCard({
           card's rounded corner cleanly. `-rotate-6` gives the
           playful slant; `z-10` keeps it above the white card's
           drop shadow so the badge doesn't get partially masked.
-          Renders only when the plan has intro pricing — Pro today,
+          Renders only when the plan has intro pricing — Starter and Pro today,
           potentially others later. */}
       {hasIntro && (
         <span
@@ -257,12 +268,8 @@ function PlanCard({
           </p>
         )}
 
-        {/* Price. Intro-pricing line is intentionally absent for now
-            ("first month $5") — the trial replaces it as the
-            cheap-entry mechanic. Easy to re-add later if/when we
-            run promotions; the slot just isn't earning its space
-            today. Slash + lowercase "month" with spaces on both
-            sides matches the screenshot's typography. */}
+        {/* Price: the regular monthly price, big; the line under it says
+            what you pay when (trial, first month, then this). */}
         <div className="mb-5 md:mb-6 flex items-end gap-1.5">
           {/* `$` + rolling digits share the big price type. The whole
               row is `items-end` so the `$`, the odometer digits, and
@@ -270,13 +277,21 @@ function PlanCard({
               roll. `priceCents` is the tier-resolved price from the
               slider — changing tiers animates the figures. */}
           <p className="text-3xl md:text-4xl font-bold text-foreground leading-none tabular-nums flex items-end">
-            <span>$</span>
+            <span>€</span>
             <RollingNumber value={priceCents / 100} />
           </p>
           <p className="text-sm md:text-base text-subtle font-medium">
             / month
           </p>
         </div>
+        {/* What you pay, in order: the trial, the first month,
+            then the regular price. Visitors are new, so the trial always
+            shows here. */}
+        {planPriceLine(plan, true) && (
+          <p className="-mt-3 mb-5 md:-mt-4 md:mb-6 text-sm text-subtle text-pretty">
+            {planPriceLine(plan, true)}
+          </p>
+        )}
 
         {/* CTA lives INSIDE the white card — part of the "main info"
             surface, not in the grey area below. */}
@@ -301,8 +316,16 @@ function PlanCard({
             {plan.maxProjects === 1 ? 'project' : 'projects'}
           </FeatureItem>
           <FeatureItem>
-            <strong className="font-semibold">{plan.maxViewsPerProject}</strong>{' '}
-            views per project
+            {plan.maxViewsPerProject == null ? (
+              <>
+                <strong className="font-semibold">Unlimited</strong> custom views
+              </>
+            ) : (
+              <>
+                <strong className="font-semibold">{plan.maxViewsPerProject}</strong>{' '}
+                custom views per project
+              </>
+            )}
           </FeatureItem>
           <FeatureItem>
             <strong className="font-semibold">
@@ -312,6 +335,11 @@ function PlanCard({
             integration
           </FeatureItem>
           <FeatureItem>{planIntegrations(plan)}</FeatureItem>
+          {/* MCP + the API (custom webhooks), read from the plan's allowed
+              connection types — a plan without them says so. */}
+          <FeatureItem off={!planAllowsType(plan, 'mcp') && !planAllowsType(plan, 'webhook')}>
+            {planMcpApi(plan)}
+          </FeatureItem>
           {plan.support && <FeatureItem>{plan.support} support</FeatureItem>}
         </ul>
       </div>
@@ -319,18 +347,21 @@ function PlanCard({
   )
 }
 
-function FeatureItem({ children }: { children: React.ReactNode }) {
+function FeatureItem({ children, off = false }: { children: React.ReactNode; off?: boolean }) {
   // `CheckCircle weight="fill"` matches the design-inspiration's
   // filled-circle-with-check icon, but in the brand colour instead
   // of the inspiration's black. Larger than the previous bare
   // `Check` icon because it doubles as a visual bullet on the
   // grey surface — has to be readable against a softer background.
+  // `off`: something the plan doesn't include ("No MCP or API") —
+  // a muted minus, so it doesn't read as a perk.
+  const Icon = off ? MinusCircle : CheckCircle
   return (
-    <li className="flex items-start gap-2.5 text-sm text-foreground leading-snug">
-      <CheckCircle
+    <li className={`flex items-start gap-2.5 text-sm leading-snug ${off ? 'text-subtle' : 'text-foreground'}`}>
+      <Icon
         size={18}
         weight="fill"
-        className="text-secondary shrink-0 mt-0.5"
+        className={`shrink-0 mt-0.5 ${off ? 'text-subtle/60' : 'text-secondary'}`}
       />
       <span>{children}</span>
     </li>
@@ -339,29 +370,16 @@ function FeatureItem({ children }: { children: React.ReactNode }) {
 
 // ─── Plan CTA ──────────────────────────────────────────────────────────────
 
-/** "Start 7-day free trial", linking to /signup, with "No card required" under it. */
+/**
+ * The plan's CTA to /signup: "Start 7-day free trial" with the card note
+ * under it (the trial needs a card; nothing is charged before day 8).
+ */
 function PlanCta({ plan }: { plan: Plan }) {
+  const trial = planHasTrial(plan)
   return (
-    // Two-line CTA. The main label is the offer ("Start 7-day
-    // free trial"); the subline answers the most common objection
-    // ("No card required") before the user has to scroll to find
-    // it elsewhere. Stacking them inside ONE button keeps the
-    // promise attached to the action — splitting it into a
-    // separate caption underneath would let users miss the
-    // reassurance entirely.
-    //
-    // Both cards now use the same solid-brand chrome (the
-    // outlined Starter variant is gone) — the card-level
-    // differentiation (Pro's tinted background + Popular badge)
-    // is enough to flag Pro as the recommended tier without the
-    // CTA having to carry that signal too. Identical CTAs also
-    // read as "both are equally easy to start," which is the
-    // truth: same trial, same flow.
-    // Wrapper so the button + the "No card required" caption stay
-    // grouped as one logical action block. The caption sits OUTSIDE
-    // the button now — reads as a quiet reassurance below the CTA,
-    // less visually noisy than the previous inside-the-button
-    // subline. Same promise, calmer placement.
+    // Button + its one-line caption grouped as one action block. The
+    // caption sits under the button so the promise is read before the
+    // click without competing with the CTA.
     <div>
       <CtaButton
         href="/signup"
@@ -375,15 +393,10 @@ function PlanCta({ plan }: { plan: Plan }) {
         tone="brand"
         fullWidth
       >
-        Start 7-day free trial
+        {trial ? `Start ${TRIAL_DAYS}-day free trial` : `Get ${plan.name}`}
       </CtaButton>
-      {/* Reassurance caption — answers "do I need to enter my
-          card?" right under the action so the user sees it
-          before they click. Outside the button so it doesn't
-          compete with the CTA's emphasis; centred to mirror
-          the button's centred label. */}
-      <p className="text-[11px] md:text-xs text-subtle text-center mt-2">
-        No card required
+      <p className="text-[11px] md:text-xs text-subtle text-center text-pretty mt-2">
+        {trial ? TRIAL_CARD_NOTE : 'Cancel any time.'}
       </p>
     </div>
   )

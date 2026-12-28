@@ -30,6 +30,10 @@
 
 import { useCallback } from 'react'
 import { toast } from 'sonner'
+import { pickablePlans, planAllowsType } from '@/components/pricing/planDisplay'
+import { Button } from '@/components/ui/button'
+import { CONNECTION_DISPLAY_NAMES } from '@/constants/connectionLabels'
+import type { Plan } from '@/constants/plans'
 import { useAccount } from '@/hooks/useAccount'
 import { usePlans } from '@/hooks/usePlans'
 import { useDashboard } from '@/contexts/DashboardContext'
@@ -50,11 +54,16 @@ interface UsePlanLimitsResult {
    *  don't fetch here to keep the hook decoupled from per-project
    *  query state. */
   enforceViewLimit: (currentViewsInProject: number) => boolean
+  /**
+   * Whether the user's plan includes this connection type at all, and if
+   * not, the cheapest plan that does (for "MCP needs the Pro plan").
+   */
+  typeAccess: (type: ConnectionType) => { allowed: boolean; upgradeTo: Plan | null }
 }
 
 export function usePlanLimits(): UsePlanLimitsResult {
   const { planId } = useAccount()
-  const { plansById } = usePlans()
+  const { plans, plansById } = usePlans()
   const { projects, connections } = useDashboard()
 
   const plan = plansById[planId]
@@ -84,17 +93,22 @@ export function usePlanLimits(): UsePlanLimitsResult {
     (type: ConnectionType): boolean => {
       if (!plan || isCustomPlan) return true
 
-      // 1. Type-restriction check (Free's whitelist). When
+      // 1. Type-restriction check (Starter has no MCP or API). When
       //    `allowedConnectionTypes` is null, every type is allowed.
-      if (
-        plan.allowedConnectionTypes != null &&
-        !plan.allowedConnectionTypes.includes(type)
-      ) {
+      if (!planAllowsType(plan, type)) {
+        const upgradeTo = cheapestPlanWith(plans, type)
         showLimitToast(
-          <>
-            Your <span className="font-semibold">{plan.name}</span> plan
-            doesn't include this integration.
-          </>,
+          upgradeTo ? (
+            <>
+              {typeNeedsLabel(type)} needs the{' '}
+              <span className="font-semibold">{upgradeTo.name}</span> plan.
+            </>
+          ) : (
+            <>
+              Your <span className="font-semibold">{plan.name}</span> plan
+              doesn't include this integration.
+            </>
+          ),
           // No "remove some" alternative here — removing existing
           // connections doesn't unlock a new type, only an upgrade does.
           'upgrade-only',
@@ -121,12 +135,14 @@ export function usePlanLimits(): UsePlanLimitsResult {
       )
       return false
     },
-    [plan, isCustomPlan, connections.connections],
+    [plan, plans, isCustomPlan, connections.connections],
   )
 
   const enforceViewLimit = useCallback(
     (currentViewsInProject: number): boolean => {
       if (!plan || isCustomPlan) return true
+      // NULL = unlimited custom views (Pro).
+      if (plan.maxViewsPerProject == null) return true
 
       if (currentViewsInProject < plan.maxViewsPerProject) return true
 
@@ -141,14 +157,37 @@ export function usePlanLimits(): UsePlanLimitsResult {
     [plan, isCustomPlan],
   )
 
+  const typeAccess = useCallback(
+    (type: ConnectionType) => {
+      if (!plan || isCustomPlan || planAllowsType(plan, type)) {
+        return { allowed: true, upgradeTo: null }
+      }
+      return { allowed: false, upgradeTo: cheapestPlanWith(plans, type) }
+    },
+    [plan, plans, isCustomPlan],
+  )
+
   return {
     enforceProjectLimit,
     enforceConnectionLimit,
     enforceViewLimit,
+    typeAccess,
   }
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
+
+/** The cheapest plan you can pick that includes `type`. */
+function cheapestPlanWith(plans: Plan[], type: ConnectionType): Plan | null {
+  return pickablePlans(plans).find(p => planAllowsType(p, type)) ?? null
+}
+
+/** "MCP", "The API", "Sentry" — what "… needs the Pro plan" starts with. */
+export function typeNeedsLabel(type: ConnectionType): string {
+  if (type === 'mcp') return 'MCP'
+  if (type === 'webhook') return 'The API'
+  return CONNECTION_DISPLAY_NAMES[type] ?? type
+}
 
 /**
  * Both Stripe variants count toward the same per-type bucket.
@@ -188,18 +227,19 @@ function showLimitToast(
         {suggestion === 'remove-or-upgrade'
           ? 'Remove some that you no longer need, or '
           : ''}
-        <button
-          type="button"
+        <Button
+          variant="link"
+          press="none"
           onClick={() => {
             openTierPicker()
             // sonner auto-dismisses on JSX content click? safer to
             // dismiss explicitly. Done via the global dismiss.
             toast.dismiss()
           }}
-          className="underline underline-offset-2 font-medium text-foreground hover:text-primary transition-colors"
+          className="h-auto p-0 align-baseline text-sm font-medium text-foreground underline underline-offset-2 hover:text-primary"
         >
           upgrade your plan
-        </button>
+        </Button>
         .
       </p>
     </div>,

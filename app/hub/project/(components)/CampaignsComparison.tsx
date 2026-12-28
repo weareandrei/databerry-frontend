@@ -15,6 +15,7 @@ import {
   AnalyticsNotice,
   useIssueNotice,
 } from '@/app/hub/(components)/widgets/overview/AnalyticsNotice'
+import { useAccount } from '@/hooks/useAccount'
 import type { OverviewRange } from '@/lib/queries/overview'
 import { PressableLink } from '@/components/ui/Pressable'
 
@@ -29,6 +30,7 @@ function usd(amount: number, currency: string | null) {
 export function CampaignsComparison({ range }: { range: OverviewRange }) {
   const { projectId, dateFrom, dateTo } = range
   const query = useCampaignsData(projectId, dateFrom, dateTo)
+  const { dataAccess } = useAccount()
   const { data } = query
   const refresh = () => void query.refetch()
 
@@ -69,7 +71,9 @@ export function CampaignsComparison({ range }: { range: OverviewRange }) {
       loading={query.isPending}
       notice={
         query.isError ? (
-          <p className="text-sm text-muted-foreground">Couldn’t load campaigns.</p>
+          <p className="text-sm text-muted-foreground">
+            {dataAccess.active ? 'Couldn’t load campaigns.' : 'Data paused. New campaigns will load once you subscribe.'}
+          </p>
         ) : items.length > 0 ? null : issue ? (
           <AnalyticsNotice variant="plain" className="py-4" content={issue} />
         ) : (

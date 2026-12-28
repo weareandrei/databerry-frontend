@@ -23,7 +23,6 @@ import { useHubPanel } from '@/hooks/useHubPanel'
 import { projectPagePath, useHubRoute } from '@/hooks/useHubRoute'
 import { usePlanLimits } from '@/hooks/usePlanLimits'
 import { useProject } from '@/hooks/useProject'
-import { openTierPicker } from '@/hooks/useTierPicker'
 import { cn } from '@/lib/utils'
 import { MenuCheck, MenuList, MenuProjectLogo, MenuRow } from './MenuParts'
 import { PANEL_SCROLL, PanelNote, PanelRowCaret } from './PanelParts'
@@ -113,10 +112,7 @@ export function MenuStep({ go, onClose }: { go: (step: HubPanelStep) => void; on
         <MenuRow
           icon={<CreditCard size={18} aria-hidden />}
           label="Subscription"
-          onClick={() => {
-            openTierPicker('mobile_menu')
-            onClose()
-          }}
+          onClick={() => to('/hub/settings#subscription')}
         />
         <MenuRow
           icon={<SignOut size={18} aria-hidden />}

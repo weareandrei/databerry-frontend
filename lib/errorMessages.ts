@@ -14,6 +14,7 @@
 
 import {
   ConnectionMissingError,
+  DataPausedError,
   IntegrationReauthError,
 } from '@/lib/api'
 
@@ -42,6 +43,9 @@ export function viewErrorMessage(err: unknown): string {
   }
   if (err instanceof ConnectionMissingError) {
     return 'This connection no longer exists — pick another one.'
+  }
+  if (err instanceof DataPausedError) {
+    return 'Paused until you subscribe.'
   }
   return VIEW_FALLBACK
 }
