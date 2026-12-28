@@ -66,6 +66,8 @@ export function SimpleChart({
             type: 'bar',
             name,
             data,
+            // A few days in a wide card would otherwise be a few slabs.
+            barMaxWidth: 40,
             itemStyle: {
               color: color ?? brandBarGradient(),
               borderRadius: [4, 4, 0, 0],

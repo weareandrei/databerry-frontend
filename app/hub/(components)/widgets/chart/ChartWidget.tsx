@@ -22,6 +22,21 @@ import type { ViewResourceError } from '@/lib/hooks/useViewResource'
 
 export type { ChartPoint }
 
+/**
+ * The top of the y axis, snug above the tallest bar, so its four steps are
+ * round numbers. Counts step by whole numbers, so no tick label repeats.
+ */
+function axisMax(dataMax: number, money: boolean): number {
+  if (!dataMax || dataMax <= 0) return money ? 400 : 4
+  const rawStep = (dataMax * 1.05) / 4
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)))
+  const factors =
+    money || magnitude >= 10 ? [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10] : [1, 2, 3, 4, 5, 6, 8, 10]
+  const factor = factors.find(f => f * magnitude >= rawStep) ?? 10
+  const step = money ? factor * magnitude : Math.max(1, Math.round(factor * magnitude))
+  return step * 4
+}
+
 const VIEW_TITLES: Record<string, string> = {
   stripe_gross_today: "Today's Gross Volume",
   stripe_gross_week: 'This Week Gross Volume',
@@ -135,14 +150,7 @@ export function ChartWidget({
                   data={values}
                   color={barColor.base}
                   yAxisTickFormatter={v => formatChartAxisTick(v, view.type)}
-                  yAxisMax={dataMax => {
-                    if (!dataMax || dataMax <= 0) {
-                      return isMoneyViewType(view.type) ? 400 : 4
-                    }
-                    const padded = dataMax * 1.15
-                    const magnitude = Math.pow(10, Math.floor(Math.log10(padded)))
-                    return Math.ceil(padded / magnitude) * magnitude
-                  }}
+                  yAxisMax={dataMax => axisMax(dataMax, isMoneyViewType(view.type))}
                 />
               )}
             </div>
